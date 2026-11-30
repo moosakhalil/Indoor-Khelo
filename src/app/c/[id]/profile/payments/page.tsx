@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fold, Strip } from "@/components/Dk";
 import Frame from "@/components/Frame";
 import MyPaymentsView, { type MyRow } from "@/components/MyPaymentsView";
 import PbIcon from "@/components/PbIcons";
@@ -47,13 +48,9 @@ export default async function MyPaymentsPage({ params }: { params: Promise<{ id:
     </section>
   );
   return (
-    <Frame communityId={id} title="My payments" subtitle={<small className="muted pb-sub1">Only you can see this</small>} back={`/c/${id}/profile`} panel={panel}>
+    <Frame communityId={id} title="My payments" subtitle={<small className="muted pb-sub1">Only you can see this</small>} back={`/c/${id}/profile`} panel={panel} task>
       <div className="stack pb-page">
-        <section className="card pb-two-big">
-          <div className="pb-statbig"><b className="pb-big3">{money(paid)}</b><small className="muted">I have paid</small></div>
-          <div className="pb-statbig"><b className={`pb-big3${stillSuggested > 0 ? " gold" : ""}`}>{money(stillSuggested)}</b><small className="muted">{stillSuggested > 0 ? "Still suggested" : "Nothing left to cover"}</small></div>
-          <p className="muted small pb-two-note">Paying is a convenience, not a rule. “Still suggested” is only the equal-split suggestion for the bookings you are sharing: the group decides who pays what. Cancelled bookings are not counted.</p>
-        </section>
+        <Strip label="My totals" items={[[money(paid), "I have paid"], [money(stillSuggested), stillSuggested > 0 ? "Still suggested" : "Nothing left to cover"]]} />
         {list.length === 0 ? (
           <div className="card pb-empty">
             <PbIcon name="wallet" size={28} />
@@ -62,6 +59,9 @@ export default async function MyPaymentsPage({ params }: { params: Promise<{ id:
             <Link href={`/c/${id}/payments`} className="btn gold small">See all bookings</Link>
           </div>
         ) : <MyPaymentsView communityId={id} rows={list} />}
+        <Fold title="What “still suggested” means">
+          <small className="muted">The equal split only, for the bookings you are sharing. Paying is a convenience, not a rule: the group decides who pays what. Cancelled bookings are not counted.</small>
+        </Fold>
       </div>
     </Frame>
   );

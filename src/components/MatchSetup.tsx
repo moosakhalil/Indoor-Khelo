@@ -1,10 +1,12 @@
 "use client";
-// Phase C (UI redesign), Builder C1: the controls shared by the Create match wizard and the Edit match page.
+// The controls shared by the Create match wizard and the Edit match page, laid out as drawn.
 // Every control is a plain, controlled field; the parent holds the values (see lib/crSetup.ts) and posts them under the
 // same field names the old form used.
-import { useEffect, useRef, useState } from "react";
-import { IconBell, IconMinus, IconPin, IconReset, IconSwap, IconTeams, IconWhistle } from "@/components/CrIcons";
-import { IconCalendar, IconCheck, IconCross, IconLock, IconPlus, IconWarn } from "@/components/B4Icons";
+import { useEffect, useState } from "react";
+import { IconBell, IconMinus, IconSwap } from "@/components/CrIcons";
+import { IconLock, IconPlus, IconWarn } from "@/components/B4Icons";
+import DateTimeFields from "@/components/DateTimeFields";
+import { Fold, Sec } from "@/components/Dk";
 import TeamBadge from "@/components/TeamBadge";
 import {
   DISMISSALS, OVERS_PRESETS, PLAYERS_MAX, PLAYERS_MIN, SIDE_NAME_MAX, SUPER_OVER_MODES, UMPIRE_MAX, NOTES_MAX, VENUE_MAX,
@@ -30,16 +32,16 @@ export function Count({ n, max }: { n: number; max: number }) {
   return <span className={`cr-count${n > max ? " over" : ""}`} aria-label={`${n} of ${max} characters`}>{n}/{max}</span>;
 }
 
-/** A group of real radio buttons drawn as chips, a segmented bar or cards. */
-export function Choice<T extends string>({ name, label, value, options, onChange, variant = "chips" }: {
-  name: string; label: string; value: T; options: { value: T; label: string; sub?: string }[]; onChange: (v: T) => void; variant?: "chips" | "seg" | "cards";
+/** A group of real radio buttons drawn as chips. `aria` gives a fuller spoken name than the words on the chip. */
+export function Choice<T extends string>({ name, label, value, options, onChange }: {
+  name: string; label: string; value: T; options: { value: T; label: string; aria?: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={`cr-choice ${variant}`}>
+    <div role="radiogroup" aria-label={label} className="cr-choice chips">
       {options.map((o) => (
         <label key={o.value} className={value === o.value ? "on" : ""}>
-          <input type="radio" className="cr-sr" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-          <span className="cr-ctl">{variant === "cards" && <span className="cr-dot" aria-hidden="true" />}<span><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span></span>
+          <input type="radio" className="cr-sr" name={name} value={o.value} aria-label={o.aria} checked={value === o.value} onChange={() => onChange(o.value)} />
+          <span className="cr-ctl">{o.label}</span>
         </label>
       ))}
     </div>
@@ -56,9 +58,11 @@ export function Stepper({ id, label, value, onChange, min, max, unit, error, hin
     <div className="cr-stepper-wrap">
       <div className={`cr-stepper${error ? " bad" : ""}`}>
         <button type="button" className="cr-sb" aria-label={`Fewer: ${label}`} onClick={() => onChange(String(n === null ? min : clamp(n - 1)))} disabled={n !== null && n <= min}><IconMinus /></button>
-        <input id={id} className="cr-num" inputMode="numeric" value={value} placeholder={placeholder ?? "–"} maxLength={3} autoComplete="off" aria-label={label} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />
+        <span className="cr-numbox">
+          <input id={id} className="cr-num" inputMode="numeric" value={value} placeholder={placeholder ?? "–"} maxLength={3} autoComplete="off" aria-label={label} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />
+          {unit && <span className="cr-unit">{unit}</span>}
+        </span>
         <button type="button" className="cr-sb" aria-label={`More: ${label}`} onClick={() => onChange(String(n === null ? min : clamp(n + 1)))} disabled={n !== null && n >= max}><IconPlus size={20} /></button>
-        {unit && <span className="cr-unit">{unit}</span>}
       </div>
       {hint && <p className="cr-hint">{hint}</p>}
       <ErrLine text={error} />
@@ -66,161 +70,209 @@ export function Stepper({ id, label, value, onChange, min, max, unit, error, hin
   );
 }
 
-function IconField({ id, icon, label, value, onChange, max, placeholder, error, hintId }: {
-  id: string; icon: React.ReactNode; label: string; value: string; onChange: (v: string) => void; max: number; placeholder: string; error?: string; hintId?: string;
+/** "Venue · 0/80" above the box. */
+function TextField({ id, title, name, value, onChange, max, placeholder, error, hintId, area }: {
+  id: string; title: string; name: string; value: string; onChange: (v: string) => void; max: number; placeholder: string; error?: string; hintId?: string; area?: boolean;
 }) {
+  const shared = { id, className: `field${error ? " bad" : ""}`, value, placeholder, autoComplete: "off", "aria-label": name, "aria-invalid": !!error, "aria-describedby": hintId, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value) };
   return (
-    <>
-      <div className={`cr-if${error ? " bad" : ""}`}>
-        <span className="cr-ifi">{icon}</span>
-        <input id={id} className="cr-input" value={value} placeholder={placeholder} autoComplete="off" aria-invalid={!!error} aria-describedby={hintId} onChange={(e) => onChange(e.target.value)} />
-        <Count n={value.length} max={max} />
-      </div>
+    <div className="dk-field">
+      <label htmlFor={id}>{title} · <Count n={value.length} max={max} /></label>
+      {area ? <textarea {...shared} rows={3} /> : <input {...shared} />}
       <ErrLine text={error} />
-    </>
+    </div>
   );
 }
 
 /* ---------- step 1: the two sides ---------- */
 
-function TeamRow({ t, selected, bad, onPick }: { t: TeamOpt; selected?: boolean; bad?: boolean; onPick?: () => void }) {
-  const inner = (
-    <>
-      <span className={t.mine ? "cr-mine" : undefined}><TeamBadge name={t.name} size="md" label={t.mine ? `Team ${t.name}, your team` : undefined} /></span>
-      <span className="cr-tx"><b>{t.name}</b><small>{t.squad} player{t.squad === 1 ? "" : "s"} · {leadersText(t)}</small></span>
-      <span className={`cr-radio${selected ? " on" : ""}`} aria-hidden="true" />
-    </>
-  );
-  if (selected) return <div className={`cr-team sel${bad ? " bad" : ""}`}>{inner}</div>;
-  return <button type="button" className={`cr-team${bad ? " bad" : ""}`} onClick={onPick}>{inner}</button>;
-}
+type SideKey = "A" | "B";
+const teamLine = (t: TeamOpt) => `${t.squad} player${t.squad === 1 ? "" : "s"} · ${leadersText(t).replace(/^Captain/, "captain")}${t.mine ? " · your team" : ""}`;
 
-function SidePick({ side, label, v, set, teams, error, locked, other }: {
-  side: "A" | "B"; label: string; v: SetupValues; set: SetFn; teams: TeamOpt[]; error?: string; locked?: boolean; other: { mode: string; team: string };
-}) {
-  const mode = side === "A" ? v.modeA : v.modeB;
-  const team = side === "A" ? v.teamA : v.teamB;
-  const name = side === "A" ? v.nameA : v.nameB;
-  const patch = (m: SetupValues["modeA"], t: string, n: string): Partial<SetupValues> => (side === "A" ? { modeA: m, teamA: t, nameA: n } : { modeB: m, teamB: t, nameB: n });
-  const chosen = teams.find((t) => t.id === team);
-  const dup = mode === "team" && other.mode === "team" && other.team === team;
-  const nameRef = useRef<HTMLInputElement>(null);
-  const prev = useRef(mode);
-  useEffect(() => { if (prev.current !== "own" && mode === "own") nameRef.current?.focus(); prev.current = mode; }, [mode]);
-  return (
-    <section className={`cr-side${error ? " bad" : ""}`} aria-label={label}>
-      <div className="cr-sidehead">
-        <h3>{label}</h3>
-        {mode === "team" && <button type="button" className="cr-mini" onClick={() => set(patch("none", "", ""))}><IconSwap size={16} /> Change</button>}
-        {mode === "own" && <button type="button" className="cr-mini" onClick={() => set(patch("none", "", ""))}><IconTeams size={16} /> Use a community team</button>}
-      </div>
-      {locked ? (
-        <div className="cr-team wait" aria-disabled="true">
-          <span className="cr-q" aria-hidden="true">?</span>
-          <span className="cr-tx"><b>Choose {label}</b><small>Pick Team 1 first</small></span>
-        </div>
-      ) : mode === "none" ? (
-        <div className="cr-list" role="group" aria-label={`Choose ${label}`}>
-          {teams.map((t) => <TeamRow key={t.id} t={t} onPick={() => set(patch("team", t.id, ""))} />)}
-          <button type="button" className="cr-team own" onClick={() => set(patch("own", "", name))}>
-            <span className="cr-q plus" aria-hidden="true">+</span>
-            <span className="cr-tx"><b>Match-only team</b><small>Type a name. Not saved as a team.</small></span>
-            <span className="cr-radio" aria-hidden="true" />
-          </button>
-        </div>
-      ) : mode === "team" && chosen ? (
-        <TeamRow t={chosen} selected bad={dup || !!error} />
-      ) : (
-        <div className={`cr-own-edit${error ? " bad" : ""}`}>
-          <TeamBadge name={name.trim() || "?"} size="sm" label="Badge preview" />
-          <input ref={nameRef} id={`cr-name-${side}`} className="cr-input" value={name} placeholder="Team name" autoComplete="off" aria-label={`${label}: match-only team name`} aria-invalid={!!error}
-            onChange={(e) => set(patch("own", "", e.target.value))} />
-          <Count n={name.length} max={SIDE_NAME_MAX} />
-        </div>
-      )}
-      {mode === "own" && <p className="cr-hint">Match-only teams are not saved as community teams. Stats still count for the players.</p>}
-      <ErrLine text={error} />
-    </section>
-  );
-}
-
+/** One list of teams: the first tap is Team 1, the second Team 2; a tap on a picked team takes it out again. */
 export function TeamsSection({ v, set, teams, errors }: { v: SetupValues; set: SetFn; teams: TeamOpt[]; errors: Errs }) {
+  const side = (s: SideKey) => (s === "A" ? { mode: v.modeA, team: v.teamA, name: v.nameA } : { mode: v.modeB, team: v.teamB, name: v.nameB });
+  const patch = (s: SideKey, mode: SetupValues["modeA"], team: string, name: string): Partial<SetupValues> => (s === "A" ? { modeA: mode, teamA: team, nameA: name } : { modeB: mode, teamB: team, nameB: name });
+  const clear = (s: SideKey) => set(patch(s, "none", "", ""));
+  const slotOf = (id: string): SideKey | null => (v.modeA === "team" && v.teamA === id ? "A" : v.modeB === "team" && v.teamB === id ? "B" : null);
+  const pick = (id: string) => {
+    const s = slotOf(id);
+    if (s) clear(s);
+    else set(patch(v.modeA === "none" ? "A" : "B", "team", id, ""));
+  };
   const swap = () => set({ modeA: v.modeB, teamA: v.teamB, nameA: v.nameB, modeB: v.modeA, teamB: v.teamA, nameB: v.nameA });
-  const lockB = v.modeA === "none" && v.modeB === "none" && !errors.sideB;
+  const firstEmpty: SideKey | null = v.modeA === "none" ? "A" : v.modeB === "none" ? "B" : null;
+  const ownBoxes = (["A", "B"] as const).filter((s) => side(s).mode === "own" || s === firstEmpty);
+  const bad = !!(errors.sideA || errors.sideB);
+  const tag = (s: SideKey) => <span className="cr-slot">Team {s === "A" ? 1 : 2}</span>;
   return (
     <>
-      <SidePick side="A" label="Team 1" v={v} set={set} teams={teams} error={errors.sideA} other={{ mode: v.modeB, team: v.teamB }} />
-      <div className="cr-swapwrap">
-        <button type="button" className="cr-mini" onClick={swap} disabled={v.modeA === "none" && v.modeB === "none"}><IconSwap size={16} /> Swap teams</button>
+      <Sec title="Pick two teams" />
+      <div className={`cr-side${bad ? " bad" : ""}`} tabIndex={bad ? -1 : undefined}>
+        <div className="dk-list" role="group" aria-label="Pick two teams">
+          {teams.map((t) => {
+            const s = slotOf(t.id);
+            return (
+              <button key={t.id} type="button" className={`dk-row cr-team${s ? " on" : ""}`} aria-pressed={!!s} onClick={() => pick(t.id)}>
+                <span className={t.mine ? "cr-mine" : undefined}><TeamBadge name={t.name} size="sm" label={t.mine ? `Team ${t.name}, your team` : undefined} /></span>
+                <span className="dk-grow"><b>{t.name}</b><small>{teamLine(t)}</small></span>
+                {s && tag(s)}
+              </button>
+            );
+          })}
+          {(["A", "B"] as const).filter((s) => side(s).mode === "own").map((s) => (
+            <button key={s} type="button" className="dk-row cr-team own on" aria-pressed onClick={() => clear(s)}>
+              <TeamBadge name={side(s).name.trim() || "?"} size="sm" label="Badge preview" />
+              <span className="dk-grow"><b>{side(s).name.trim() || "Match-only team"}</b><small>Match-only team. Tap to take it out.</small></span>
+              {tag(s)}
+            </button>
+          ))}
+          {teams.length === 0 && v.modeA !== "own" && v.modeB !== "own" && <div className="dk-row"><span className="muted small">No community teams yet. Type a name under “Team for this match only”.</span></div>}
+        </div>
       </div>
-      <SidePick side="B" label="Team 2" v={v} set={set} teams={teams} error={errors.sideB} locked={lockB} other={{ mode: v.modeA, team: v.teamA }} />
+      <ErrLine text={errors.sideA} />
+      <ErrLine text={errors.sideB} />
+      <button type="button" className="btn small cr-wide" onClick={swap} disabled={v.modeA === "none" && v.modeB === "none"}><IconSwap size={16} /> Swap teams</button>
+      <Fold title="Team for this match only" open={teams.length === 0 || v.modeA === "own" || v.modeB === "own" || undefined}>
+        {ownBoxes.length === 0 && <p className="cr-hint">Take a team out above first, then type a name here.</p>}
+        {ownBoxes.map((s) => {
+          const n = s === "A" ? 1 : 2;
+          const name = side(s).mode === "own" ? side(s).name : "";
+          const error = s === "A" ? errors.sideA : errors.sideB;
+          return (
+            <div key={s} className="dk-field">
+              <label htmlFor={`cr-name-${s}`}>Team {n} name · <Count n={name.length} max={SIDE_NAME_MAX} /></label>
+              <input id={`cr-name-${s}`} className={`field${error && side(s).mode === "own" ? " bad" : ""}`} value={name} placeholder="Team name" autoComplete="off" aria-label={`Team ${n}: match-only team name`} aria-invalid={!!error && side(s).mode === "own"}
+                onChange={(e) => set(e.target.value ? patch(s, "own", "", e.target.value) : patch(s, "none", "", ""))} />
+            </div>
+          );
+        })}
+        <p className="cr-hint">Match-only team. Not saved as a community team. Stats still count for the players.</p>
+      </Fold>
     </>
   );
 }
 
 /* ---------- step 2: the format ---------- */
 
-export function FormatSection({ v, set, errors, mode, status, recentVenues, lastWhen, minPlayers, minPlayersWhy }: {
+const MAIN_OVERS = { create: [2, 4, 6, 8, 10], edit: [2, 4, 6, 8] } as const;
+const MAIN_PLAYERS = ["3", "4", "5", "6"];
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** The word on a quick-date chip: Tonight, Tomorrow or the weekday. The full day and time is the chip's spoken name. */
+function shortDay(label: string, value: string): string {
+  const word = label.split(" ")[0]!;
+  if (word === "Tonight" || word === "Tomorrow") return word;
+  const [y, mo, d] = value.slice(0, 10).split("-").map(Number) as [number, number, number];
+  return WEEKDAY[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()]!;
+}
+
+export function FormatSection({ v, set, errors, mode, status, recentVenues, lastWhen, minPlayers, minPlayersWhy, extra, extraOpen }: {
   v: SetupValues; set: SetFn; errors: Errs; mode: "create" | "edit"; status?: string; recentVenues: string[]; lastWhen: string | null; minPlayers?: number; minPlayersWhy?: React.ReactNode;
+  /** More things at the end of "More options" (the edit page puts the locked teams and the rules there). */
+  extra?: React.ReactNode; extraOpen?: boolean;
 }) {
   const [quick, setQuick] = useState<{ label: string; value: string }[]>([]);
   useEffect(() => { setQuick(quickDates(new Date(), lastWhen)); }, [lastWhen]);
-  const dateHint = mode === "create" ? "Leave empty to save as a draft. Nobody is told until the match has a date."
-    : status === "scheduled" ? "Clearing the date turns a scheduled match back into a draft."
+  const [startPreset] = useState(v.oversPreset);
+  const [otherPlayers, setOtherPlayers] = useState(false);
+  const create = mode === "create";
+  const dateHint = status === "scheduled" ? "Clearing the date turns a scheduled match back into a draft."
     : status === "postponed" ? "Choose a date to schedule it again. Leave empty to keep it postponed."
     : "Leave empty to keep it as a draft. Nobody is told until the match has a date.";
   const floor = Math.max(PLAYERS_MIN, minPlayers ?? PLAYERS_MIN);
-  return (
+
+  const main: number[] = [...MAIN_OVERS[mode]];
+  if (!create && OVERS_PRESETS.map(String).includes(startPreset) && !main.includes(Number(startPreset))) main.push(Number(startPreset));
+  const rest: number[] = OVERS_PRESETS.filter((o) => !main.includes(o));
+  const overChip = (o: number) => ({ value: String(o), label: String(o) });
+  const showRest = create && (v.oversPreset === "custom" || rest.includes(Number(v.oversPreset)));
+  const playersOther = otherPlayers || !MAIN_PLAYERS.includes(v.playersPerSide);
+
+  const quickChips = quick.length > 0 && (
+    <div className="dk-chips" role="group" aria-label="Quick dates">
+      {quick.map((q) => <button key={q.value} type="button" className={`dk-chip${v.when === q.value ? " on" : ""}`} aria-pressed={v.when === q.value} aria-label={q.label} onClick={() => set({ when: q.value })}>{shortDay(q.label, q.value)}</button>)}
+    </div>
+  );
+  const dateFields = (
     <>
-      <label className="lb" htmlFor="cr-when">Date and time</label>
-      <div className={`cr-if date${errors.when ? " bad" : ""}`}>
-        <span className="cr-ifi"><IconCalendar size={18} /></span>
-        <input id="cr-when" type="datetime-local" className="cr-input" value={v.when} aria-invalid={!!errors.when} aria-describedby="cr-when-h" onChange={(e) => set({ when: e.target.value })} />
-      </div>
-      <p className="cr-hint" id="cr-when-h">{dateHint}</p>
+      <DateTimeFields id="cr-when" value={v.when} onChange={(when) => set({ when })} bad={!!errors.when} hintId={create ? undefined : "cr-when-h"} fallbackTime={lastWhen?.slice(11, 16) || "20:00"} />
       <ErrLine text={errors.when} />
-      {quick.length > 0 && (
-        <div className="cr-quick" role="group" aria-label="Quick dates">
-          {quick.map((q) => <button key={q.value} type="button" className={`cr-qchip${v.when === q.value ? " on" : ""}`} onClick={() => set({ when: q.value })}>{q.label}</button>)}
-        </div>
-      )}
-
-      <label className="lb" htmlFor="cr-venue">Venue (optional)</label>
-      <IconField id="cr-venue" icon={<IconPin />} label="Venue" value={v.venue} max={VENUE_MAX} placeholder="Hall name or place" error={errors.venue} onChange={(x) => set({ venue: x })} />
-      {recentVenues.filter((x) => x !== v.venue.trim()).length > 0 && (
-        <div className="cr-quick" role="group" aria-label="Recent venues">
-          {recentVenues.filter((x) => x !== v.venue.trim()).map((x) => <button key={x} type="button" className="cr-qchip" onClick={() => set({ venue: x })}><IconPin size={14} /> {x}</button>)}
-        </div>
-      )}
-
-      <label className="lb" id="cr-overs-l">Overs per innings</label>
-      <Choice name="cr-overs" label="Overs per innings" variant="chips" value={v.oversPreset}
-        options={[...OVERS_PRESETS.map((o) => ({ value: String(o), label: String(o) })), { value: "custom", label: "Custom" }]}
+    </>
+  );
+  const venue = <TextField id="cr-venue" title="Venue" name="Venue (optional)" value={v.venue} max={VENUE_MAX} placeholder="Hall name or place" error={errors.venue} onChange={(x) => set({ venue: x })} />;
+  const overs = (
+    <>
+      <Sec title="Overs" />
+      <Choice name="cr-overs" label="Overs per innings" value={v.oversPreset}
+        options={[...main.sort((a, b) => a - b).map(overChip), { value: "custom", label: create ? "Other" : "Custom" }]}
         onChange={(x) => set({ oversPreset: x })} />
+      {showRest && <Choice name="cr-overs" label="Other overs" value={v.oversPreset} options={rest.map(overChip)} onChange={(x) => set({ oversPreset: x })} />}
       {v.oversPreset === "custom" && (
-        <div className={`cr-custom${errors.overs ? " bad" : ""}`}>
-          <input id="cr-overs-custom" className="cr-input" inputMode="numeric" maxLength={2} value={v.oversCustom} placeholder="Custom overs" autoComplete="off" aria-label="Custom overs" aria-invalid={!!errors.overs}
-            onChange={(e) => set({ oversCustom: e.target.value })} />
-          <span className="cr-unit">overs</span>
-        </div>
+        <input id="cr-overs-custom" className={`field${errors.overs ? " bad" : ""}`} inputMode="numeric" maxLength={2} value={v.oversCustom} placeholder="Custom overs" autoComplete="off" aria-label="Custom overs" aria-invalid={!!errors.overs}
+          onChange={(e) => set({ oversCustom: e.target.value })} />
       )}
       <ErrLine text={errors.overs} />
-
-      <label className="lb" htmlFor="cr-pp">Players per side</label>
-      <Stepper id="cr-pp" label="Players per side" value={v.playersPerSide} onChange={(x) => set({ playersPerSide: x })} min={floor} max={PLAYERS_MAX} unit="players" error={errors.playersPerSide}
-        hint={<>From {PLAYERS_MIN} to {PLAYERS_MAX}. Six by default.{minPlayers && minPlayers > PLAYERS_MIN ? <> {minPlayersWhy}</> : null}</>} />
-
-      <label className="lb" htmlFor="cr-ump">Umpire (optional)</label>
-      <IconField id="cr-ump" icon={<IconWhistle />} label="Umpire" value={v.umpire} max={UMPIRE_MAX} placeholder="A name, for the scorecard only" error={errors.umpire} hintId="cr-ump-h" onChange={(x) => set({ umpire: x })} />
+    </>
+  );
+  const stepper = (
+    <Stepper id="cr-pp" label="Players per side" value={v.playersPerSide} onChange={(x) => set({ playersPerSide: x })} min={floor} max={PLAYERS_MAX} unit="players" error={errors.playersPerSide}
+      hint={<>From {PLAYERS_MIN} to {PLAYERS_MAX}. Six by default.{minPlayers && minPlayers > PLAYERS_MIN ? <> {minPlayersWhy}</> : null}</>} />
+  );
+  const players = create ? (
+    <>
+      <Sec title="Players per side" />
+      <Choice name="cr-pp-chip" label="Usual players per side" value={playersOther ? "other" : v.playersPerSide}
+        options={[...MAIN_PLAYERS.map((p) => ({ value: p, label: p })), { value: "other", label: "Other", aria: "Other number of players" }]}
+        onChange={(x) => { if (x === "other") setOtherPlayers(true); else { setOtherPlayers(false); set({ playersPerSide: x }); } }} />
+      {playersOther && stepper}
+    </>
+  ) : (
+    <div className="dk-field">
+      <label htmlFor="cr-pp">Players per side</label>
+      {stepper}
+    </div>
+  );
+  const others = recentVenues.filter((x) => x !== v.venue.trim());
+  const more = (
+    <Fold title="More options" open={!!(v.umpire.trim() || v.notes.trim() || errors.umpire || errors.notes || extraOpen) || undefined}>
+      {!create && <p className="cr-hint" id="cr-when-h">{dateHint}</p>}
+      {!create && rest.length > 0 && <Choice name="cr-overs" label="Other overs" value={v.oversPreset} options={rest.map(overChip)} onChange={(x) => set({ oversPreset: x })} />}
+      {others.length > 0 && (
+        <>
+          <Sec title="Recent venues" />
+          <div className="dk-chips" role="group" aria-label="Recent venues">
+            {others.map((x) => <button key={x} type="button" className="dk-chip cr-venuechip" onClick={() => set({ venue: x })}>{x}</button>)}
+          </div>
+        </>
+      )}
+      <TextField id="cr-ump" title="Umpire (optional)" name="Umpire (optional)" value={v.umpire} max={UMPIRE_MAX} placeholder="A name, for the scorecard only" error={errors.umpire} hintId="cr-ump-h" onChange={(x) => set({ umpire: x })} />
       <p className="cr-hint" id="cr-ump-h">A label only. Any member of the community can score the match.</p>
+      <TextField id="cr-notes" title="Notes (optional)" name="Notes (optional)" value={v.notes} max={NOTES_MAX} placeholder="Anything people should know" error={errors.notes} area onChange={(x) => set({ notes: x })} />
+      {create && <p className="cr-hint">Leave the date empty to save a draft. Nobody is told.</p>}
+      {create && <p className="cr-hint">You can pick the lineups now, later, or on match day. A match can exist with no lineup at all.</p>}
+      {extra}
+    </Fold>
+  );
 
-      <label className="lb" htmlFor="cr-notes">Notes (optional)</label>
-      <div className={`cr-notes${errors.notes ? " bad" : ""}`}>
-        <textarea id="cr-notes" className="cr-input" value={v.notes} placeholder="Anything people should know" aria-invalid={!!errors.notes} onChange={(e) => set({ notes: e.target.value })} />
-        <Count n={v.notes.length} max={NOTES_MAX} />
-      </div>
-      <ErrLine text={errors.notes} />
-      {mode === "create" && <p className="cr-hint">You can pick the lineups now, later, or on match day. A match can exist with no lineup at all.</p>}
+  return create ? (
+    <>
+      <Sec title="When" />
+      {quickChips}
+      {dateFields}
+      {overs}
+      {players}
+      {venue}
+      {more}
+    </>
+  ) : (
+    <>
+      {dateFields}
+      {quickChips}
+      {venue}
+      {overs}
+      {players}
+      {more}
     </>
   );
 }
@@ -229,17 +281,18 @@ export function FormatSection({ v, set, errors, mode, status, recentVenues, last
 
 function SwitchRow({ f, on, onChange }: { f: (typeof FLAGS)[number]; on: boolean; onChange: (b: boolean) => void }) {
   return (
-    <label className="switch cr-sw">
-      <span><b>{f.label}</b>{f.hint && <small className="muted">{f.hint}</small>}</span>
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
-      <span className="track" aria-hidden="true" />
+    <label className="dk-row cr-sw">
+      <span className="dk-grow">{f.label}{f.hint && <small>{f.hint}</small>}</span>
+      <input type="checkbox" className="cr-sr" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span className="cr-onoff" aria-hidden="true">{on ? "On" : "Off"}</span>
     </label>
   );
 }
 
 const LIMIT_OPTIONS: { value: LimitMode; label: string }[] = [
-  { value: "none", label: "No limit" }, { value: "max", label: "Max per bowler" }, { value: "pattern", label: "Pattern" },
+  { value: "none", label: "No limit" }, { value: "max", label: "Maximum each" }, { value: "pattern", label: "Pattern" },
 ];
+const SUPER_SHORT: Record<string, string> = { ask: "Ask", always: "Always", never: "Never" };
 
 export function RulesSection({ v, set, errors, onReset }: { v: SetupValues; set: SetFn; errors: Errs; onReset: () => void }) {
   const n = changeCount(v);
@@ -247,78 +300,89 @@ export function RulesSection({ v, set, errors, onReset }: { v: SetupValues; set:
   const players = playersOf(v);
   const warn = setupWarning(v);
   const bowlers = patternBowlers(v);
-  const flagGroup = (g: "extras" | "batbowl") => FLAGS.filter((f) => f.group === g).map((f) => (
-    <SwitchRow key={f.key} f={f} on={v.flags[f.key]} onChange={(b) => set({ flags: { ...v.flags, [f.key]: b } })} />
-  ));
+  const flags = (keys: (typeof FLAGS)[number][]) => (
+    <div className="dk-list">
+      {keys.map((f) => <SwitchRow key={f.key} f={f} on={v.flags[f.key]} onChange={(b) => set({ flags: { ...v.flags, [f.key]: b } })} />)}
+    </div>
+  );
   const toggleDismissal = (d: string) => set({ dismissals: v.dismissals.includes(d) ? v.dismissals.filter((x) => x !== d) : [...v.dismissals, d] });
   return (
     <>
-      <p className="cr-hint first">Traditional indoor rules. Saved with this match only; changing them later never changes old matches.</p>
-      <div className="cr-badges">
-        <span className={`cr-pill ${n === 0 ? "green" : "orange"}`}>{n === 0 ? "Traditional rules" : `${n} change${n === 1 ? "" : "s"} from traditional`}</span>
-        <button type="button" className="cr-mini" onClick={onReset} disabled={n === 0}><IconReset size={16} /> Reset to traditional</button>
+      <div className="card cr-ruleshead">
+        <span className="dk-grow"><b>{n === 0 ? "Traditional rules" : "Changed rules"}</b><small>{n} change{n === 1 ? "" : "s"} from traditional</small></span>
+        <button type="button" className="btn small" onClick={onReset} disabled={n === 0}>Reset to traditional</button>
       </div>
 
-      <h4 className="cr-gh">Innings per team</h4>
-      <Choice name="cr-innings" label="Innings per team" variant="seg" value={v.innings} onChange={(x) => set({ innings: x })}
-        options={[{ value: "2", label: "Each team bats once" }, { value: "1", label: "One innings" }]} />
-      <ErrLine text={errors.innings} />
+      <Fold title="Runs and extras" open={!!(errors.innings || errors.ballsPerOver || errors.wideRuns || errors.noBallRuns) || undefined}>
+        <Sec title="Innings per team" />
+        <Choice name="cr-innings" label="Innings per team" value={v.innings} onChange={(x) => set({ innings: x })}
+          options={[{ value: "2", label: "Each team bats once" }, { value: "1", label: "One innings" }]} />
+        <ErrLine text={errors.innings} />
+        <div className="dk-field">
+          <label htmlFor="cr-bpo">Balls per over (1 to 12)</label>
+          <Stepper id="cr-bpo" label="Balls per over" value={v.ballsPerOver} onChange={(x) => set({ ballsPerOver: x })} min={1} max={12} unit="balls" error={errors.ballsPerOver} hint="Six is traditional." />
+        </div>
+        <div className="dk-field">
+          <label htmlFor="cr-wide">Wide runs</label>
+          <Stepper id="cr-wide" label="Wide runs" value={v.wideRuns} onChange={(x) => set({ wideRuns: x })} min={0} max={5} unit="run" error={errors.wideRuns} hint="0 to 5." />
+        </div>
+        <div className="dk-field">
+          <label htmlFor="cr-nb">No-ball runs</label>
+          <Stepper id="cr-nb" label="No-ball runs" value={v.noBallRuns} onChange={(x) => set({ noBallRuns: x })} min={0} max={5} unit="run" error={errors.noBallRuns} hint="0 to 5." />
+        </div>
+        {flags(FLAGS.filter((f) => f.group === "extras"))}
+      </Fold>
 
-      <h4 className="cr-gh"><label htmlFor="cr-bpo">Balls per over</label></h4>
-      <Stepper id="cr-bpo" label="Balls per over" value={v.ballsPerOver} onChange={(x) => set({ ballsPerOver: x })} min={1} max={12} unit="balls" error={errors.ballsPerOver} hint="1 to 12. Six is traditional." />
-      <h4 className="cr-gh"><label htmlFor="cr-wide">Wide runs</label></h4>
-      <Stepper id="cr-wide" label="Wide runs" value={v.wideRuns} onChange={(x) => set({ wideRuns: x })} min={0} max={5} unit="run" error={errors.wideRuns} hint="0 to 5." />
-      <h4 className="cr-gh"><label htmlFor="cr-nb">No-ball runs</label></h4>
-      <Stepper id="cr-nb" label="No-ball runs" value={v.noBallRuns} onChange={(x) => set({ noBallRuns: x })} min={0} max={5} unit="run" error={errors.noBallRuns} hint="0 to 5." />
+      <Fold title="Batting and wickets" open={!!errors.dismissals || undefined}>
+        {flags(FLAGS.filter((f) => f.group === "batbowl" && f.key !== "sameBowlerTwoInARow"))}
+        <Sec title="Ways of getting out (at least one)" />
+        <div className="dk-chips" role="group" aria-label="Ways of getting out">
+          {DISMISSALS.map((d) => {
+            const on = v.dismissals.includes(d.value);
+            return (
+              <label key={d.value} className={`dk-chip cr-d${on ? " on" : " off"}`}>
+                <input type="checkbox" className="cr-sr" checked={on} onChange={() => toggleDismissal(d.value)} />
+                <span className="w">{d.label}</span><span className="cr-sr">{on ? " (on)" : " (off)"}</span>
+              </label>
+            );
+          })}
+        </div>
+        <ErrLine text={errors.dismissals} />
+      </Fold>
 
-      <h4 className="cr-gh">Extras</h4>
-      <div className="cr-switches">{flagGroup("extras")}</div>
-      <h4 className="cr-gh">Batting and bowling</h4>
-      <div className="cr-switches">{flagGroup("batbowl")}</div>
+      <Fold title="Bowling and super over" open={!!(errors.limitMode || errors.limitMax || errors.limitPattern || errors.superOver || warn) || undefined}>
+        <Sec title="Bowler limit" />
+        <Choice name="cr-limit" label="Bowler over limit" value={v.limitMode} onChange={(x) => set({ limitMode: x })} options={LIMIT_OPTIONS} />
+        {v.limitMode === "max" && (
+          <div className="dk-field">
+            <label htmlFor="cr-lmax">Maximum overs per bowler</label>
+            <Stepper id="cr-lmax" label="Maximum overs per bowler" value={v.limitMax} onChange={(x) => set({ limitMax: x })} min={1} max={overs ?? OVERS_MAX} unit="overs" error={errors.limitMax}
+              hint={overs !== null && players !== null ? `At least ${limitFloor(overs, players)} over${limitFloor(overs, players) === 1 ? "" : "s"} each, so ${players} players can finish a ${overs}-over innings. Never more than ${overs}.` : undefined} />
+          </div>
+        )}
+        {v.limitMode === "pattern" && (
+          <div className="dk-field">
+            <label htmlFor="cr-lpat">Over pattern</label>
+            <input id="cr-lpat" className={`field cr-pat${errors.limitPattern ? " bad" : ""}`} value={v.limitPattern} placeholder="2-1-1" maxLength={40} autoComplete="off" aria-invalid={!!errors.limitPattern} aria-describedby="cr-lpat-h" onChange={(e) => set({ limitPattern: e.target.value })} />
+            <p className="cr-hint" id="cr-lpat-h">Type 2-1-1, 2 1 1, 2,1,1 or 2/1/1. They all mean the same.</p>
+            <ErrLine text={errors.limitPattern} />
+            {bowlers && (
+              <p className="cr-preview" aria-live="polite"><b>{bowlers.text}.</b> <span>Total {bowlers.sum}{overs !== null ? ` of ${overs} overs` : ""}.</span></p>
+            )}
+            {warn && <p className="cr-warn" role="status"><IconWarn size={16} /><span>{warn}</span></p>}
+          </div>
+        )}
+        <ErrLine text={errors.limitMode} />
+        <p className="cr-lock"><IconLock size={14} /><span>Once chosen, the limit is locked: a bowler who used their overs cannot be picked.</span></p>
+        {flags(FLAGS.filter((f) => f.key === "sameBowlerTwoInARow"))}
 
-      <h4 className="cr-gh">Bowler over limit</h4>
-      <Choice name="cr-limit" label="Bowler over limit" variant="seg" value={v.limitMode} onChange={(x) => set({ limitMode: x })} options={LIMIT_OPTIONS} />
-      {v.limitMode === "max" && (
-        <>
-          <label className="lb" htmlFor="cr-lmax">Maximum overs per bowler</label>
-          <Stepper id="cr-lmax" label="Maximum overs per bowler" value={v.limitMax} onChange={(x) => set({ limitMax: x })} min={1} max={overs ?? OVERS_MAX} unit="overs" error={errors.limitMax}
-            hint={overs !== null && players !== null ? `At least ${limitFloor(overs, players)} over${limitFloor(overs, players) === 1 ? "" : "s"} each, so ${players} players can finish a ${overs}-over innings. Never more than ${overs}.` : undefined} />
-        </>
-      )}
-      {v.limitMode === "pattern" && (
-        <>
-          <label className="lb" htmlFor="cr-lpat">Over pattern</label>
-          <input id="cr-lpat" className={`field cr-pat${errors.limitPattern ? " bad" : ""}`} value={v.limitPattern} placeholder="2-1-1" maxLength={40} autoComplete="off" aria-invalid={!!errors.limitPattern} aria-describedby="cr-lpat-h" onChange={(e) => set({ limitPattern: e.target.value })} />
-          <p className="cr-hint" id="cr-lpat-h">Type 2-1-1, 2 1 1, 2,1,1 or 2/1/1. They all mean the same.</p>
-          <ErrLine text={errors.limitPattern} />
-          {bowlers && (
-            <p className="cr-preview" aria-live="polite"><b>{bowlers.text}.</b> <span>Total {bowlers.sum}{overs !== null ? ` of ${overs} overs` : ""}.</span></p>
-          )}
-          {warn && <p className="cr-warn" role="status"><IconWarn size={16} /><span>{warn}</span></p>}
-        </>
-      )}
-      <ErrLine text={errors.limitMode} />
-      <p className="cr-lock"><IconLock size={14} /><span>Once chosen, the limit is locked: a bowler who used their overs cannot be picked.</span></p>
-
-      <h4 className="cr-gh">Ways of getting out</h4>
-      <div className="cr-dis" role="group" aria-label="Ways of getting out">
-        {DISMISSALS.map((d) => {
-          const on = v.dismissals.includes(d.value);
-          return (
-            <label key={d.value} className={`cr-d ${on ? "on" : "off"}`}>
-              <input type="checkbox" className="cr-sr" checked={on} onChange={() => toggleDismissal(d.value)} />
-              <span>{on ? <IconCheck size={16} /> : <IconCross size={16} />}<span className="w">{d.label}</span><span className="cr-sr">{on ? " (on)" : " (off)"}</span></span>
-            </label>
-          );
-        })}
-      </div>
-      <p className="cr-hint">Keep at least one.</p>
-      <ErrLine text={errors.dismissals} />
-
-      <h4 className="cr-gh">If the match ends level</h4>
-      <Choice name="cr-so" label="If the match ends level" variant="cards" value={v.superOver} onChange={(x) => set({ superOver: x })}
-        options={SUPER_OVER_MODES.map((m) => { const [a, b] = m.label.split(/ \((.*)\)$/); return { value: m.value, label: a!, sub: b ? b.charAt(0).toUpperCase() + b.slice(1) : undefined }; })} />
-      <ErrLine text={errors.superOver} />
+        <Sec title="Super over" />
+        <Choice name="cr-so" label="If the match ends level" value={v.superOver} onChange={(x) => set({ superOver: x })}
+          options={SUPER_OVER_MODES.map((m) => ({ value: m.value, label: SUPER_SHORT[m.value] ?? m.label, aria: m.label }))} />
+        <p className="cr-hint">{SUPER_OVER_MODES.find((m) => m.value === v.superOver)?.label}</p>
+        <ErrLine text={errors.superOver} />
+      </Fold>
+      <p className="cr-hint">Traditional indoor rules. Saved with this match only; changing them later never changes old matches.</p>
     </>
   );
 }

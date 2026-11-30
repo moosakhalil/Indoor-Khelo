@@ -21,16 +21,6 @@ async function signOutHere() {
   try { await authClient.signOut(); } finally { window.location.href = "/"; }
 }
 
-/** The small log-out icon in the top bar. It has a text label for screen readers. */
-export function PfLogoutIcon() {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button type="button" className="pf-iconbtn" aria-label="Log out" disabled={busy} onClick={() => { setBusy(true); void signOutHere(); }}>
-      <PfIcon name="logout" size={22} />
-    </button>
-  );
-}
-
 /** "Log out" and "Log out of all devices". */
 export function PfLogoutCard() {
   const [busy, setBusy] = useState(false);

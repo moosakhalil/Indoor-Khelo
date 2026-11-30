@@ -1,7 +1,6 @@
 // The pieces of the Home screen. Plain server markup (no data loading here), so each piece can be tested and
 // looked at on its own. src/app/c/[id]/page.tsx loads the data and puts them in order.
 import Link from "next/link";
-import ActionMenu from "@/components/ActionMenu";
 import CommunityLogo from "@/components/CommunityLogo";
 import HmIcon, { type HmIconName } from "@/components/HmIcons";
 import ReplyBox from "@/components/ReplyBox";
@@ -10,7 +9,12 @@ import TeamBadge from "@/components/TeamBadge";
 import type { LineupEntry, MatchRow } from "@/lib/matches";
 import { formatWhen } from "@/lib/matchRules";
 import { scoreText, type ScoreLine } from "@/lib/scoreLine";
+import type { MyNumbers, TopScorer } from "@/lib/standings";
 import "./home.css";
+import "./standings.css";
+import "./r6.css";
+import { PomName } from "@/components/Awards";
+import { ShortLink, shortNames } from "@/components/R6Names";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -26,26 +30,25 @@ export function formatDay(d: Date | null, tz: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(d);
 }
 
-/* ---------- banners: join requests (Admin) and new alerts ---------- */
+/* ---------- one notice at most: join requests come first (Admin), otherwise new alerts (the bell shows them too) ---------- */
 export function Banners({ id, pending, alerts, isAdmin }: { id: string; pending: number; alerts: number; isAdmin: boolean }) {
-  return (
-    <>
-      {isAdmin && pending > 0 && (
-        <Link href={`/c/${id}/requests`} className="hm-banner">
-          <HmIcon name="userplus" size={22} />
-          <span className="t grow"><b>{plural(pending, "join request", "join requests")}</b><small>Approve or reject</small></span>
-          <span className="btn gold small" aria-hidden="true">Review</span>
-        </Link>
-      )}
-      {alerts > 0 && (
-        <Link href={`/c/${id}/alerts`} className="hm-banner">
-          <HmIcon name="bell" size={22} />
-          <span className="t grow"><b>{plural(alerts, "new alert", "new alerts")}</b><small>New matches, reminders and changes</small></span>
-          <span className="btn ghost small" aria-hidden="true">Open</span>
-        </Link>
-      )}
-    </>
-  );
+  if (isAdmin && pending > 0) {
+    return (
+      <Link href={`/c/${id}/requests`} className="hm-banner">
+        <span className="t grow"><b>{plural(pending, "join request", "join requests")}</b></span>
+        <span className="btn gold small" aria-hidden="true">Review</span>
+      </Link>
+    );
+  }
+  if (alerts > 0) {
+    return (
+      <Link href={`/c/${id}/alerts`} className="hm-banner">
+        <span className="t grow"><b>{plural(alerts, "new alert", "new alerts")}</b></span>
+        <span className="btn ghost small" aria-hidden="true">Open</span>
+      </Link>
+    );
+  }
+  return null;
 }
 
 /* ---------- live match: a broadcast score bug ---------- */
@@ -95,11 +98,12 @@ export function NextMatchCard({ id, next, tz }: { id: string; next: MatchRow; tz
         <small className="muted">{formatWhen(next.scheduled_at, tz)}{next.venue ? ` · ${next.venue}` : ""}</small>
       </Link>
       <ReplyBox communityId={id} matchId={next.id} answer={next.my_answer} />
+      <Link href={`/c/${id}/matches/${next.id}/score`} className="btn ghost small hm-fill"><HmIcon name="pencil" /> Start scoring</Link>
     </section>
   );
 }
 
-/* ---------- match day: lineups as lists, three actions ---------- */
+/* ---------- match day: one big button; the lineups are on the match page ---------- */
 export function MatchDayCard({ id, today, lineup, tz, mySide }: { id: string; today: MatchRow; lineup: LineupEntry[]; tz: string; mySide: 1 | 2 | null }) {
   return (
     <section className="card gold hm-day" aria-label="Match day">
@@ -109,59 +113,23 @@ export function MatchDayCard({ id, today, lineup, tz, mySide }: { id: string; to
       <div className="hm-sides">
         {([1, 2] as const).map((pos) => {
           const name = pos === 1 ? today.side1_name : today.side2_name;
-          const side = lineup.filter((l) => l.position === pos);
+          const count = lineup.filter((l) => l.position === pos).length;
           const mine = mySide === pos;
           return (
-            <div key={pos} className="hm-side">
-              <div className="row">
-                <span className={`hm-ringwrap${mine ? " mine" : ""}`}><TeamBadge name={name} size="sm" label={mine ? `Team ${name}, your team` : undefined} /></span>
-                <b className="grow hm-trunc">{name}{mine && <small className="muted"> · your team</small>}</b>
-                <span className="hm-count" aria-label={plural(side.length, "player", "players")}>{side.length}</span>
-              </div>
-              {side.length > 0 ? (
-                <ul className="hm-lineup">
-                  {side.map((l) => (
-                    <li key={l.id}>
-                      <Shirt number={l.player_number} size="normal" label={l.kind === "guest" ? "Guest, no player number" : undefined} />
-                      <span className="grow hm-trunc">{l.name}{l.kind === "guest" && <small className="muted"> · guest</small>}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="hm-nolineup">
-                  <span className="muted">No lineup yet</span>
-                  <Link href={`/c/${id}/matches/${today.id}/lineup`} className="btn ghost small"><HmIcon name="list" /> Pick lineup</Link>
-                </div>
-              )}
+            <div key={pos} className="row hm-side">
+              <span className={`hm-ringwrap${mine ? " mine" : ""}`}><TeamBadge name={name} size="sm" label={mine ? `Team ${name}, your team` : undefined} /></span>
+              <b className="grow hm-trunc">{name}{mine && <small className="muted"> · your team</small>}</b>
+              <small className="muted">{count ? plural(count, "player", "players") : "No lineup yet"}</small>
             </div>
           );
         })}
       </div>
-      <div className="stack" style={{ gap: 8, marginTop: 14 }}>
-        <Link href={`/c/${id}/matches/${today.id}/score`} className="btn gold"><HmIcon name="pencil" /> Start scoring</Link>
-        <Link href={`/c/${id}/matches/${today.id}/lineup`} className="btn ghost"><HmIcon name="list" /> Pick lineups</Link>
-        <Link href={`/c/${id}/matches/${today.id}#toss`} className="btn ghost"><HmIcon name="coin" /> Toss the coin</Link>
+      <Link href={`/c/${id}/matches/${today.id}/score`} className="btn gold hm-fill"><HmIcon name="pencil" /> Start scoring</Link>
+      <div className="hm-three">
+        <Link href={`/c/${id}/matches/${today.id}#toss`} className="btn ghost small"><HmIcon name="coin" /> Toss the coin</Link>
+        <Link href={`/c/${id}/matches/${today.id}/lineup`} className="btn ghost small"><HmIcon name="list" /> Pick lineups</Link>
+        <Link href={`/c/${id}/matches/${today.id}`} className="btn ghost small"><HmIcon name="eye" /> Match page</Link>
       </div>
-    </section>
-  );
-}
-
-/* ---------- quick actions: always the same three, so nothing jumps ---------- */
-export function QuickActions({ id, live, next }: { id: string; live: MatchRow | null; next: MatchRow | null }) {
-  const target = live ?? next;
-  return (
-    <section className="card hm-quick" aria-label="Quick actions">
-      <b>Quick actions</b>
-      {target ? (
-        <Link href={`/c/${id}/matches/${target.id}/score`} className="btn gold"><HmIcon name="pencil" /> {live ? "Continue scoring" : "Start scoring"}</Link>
-      ) : (
-        <div>
-          <button type="button" className="btn gold hm-disabled" disabled aria-describedby="hm-noscore"><HmIcon name="pencil" /> Start scoring</button>
-          <small id="hm-noscore" className="muted hm-reason">Create a match first</small>
-        </div>
-      )}
-      <Link href={`/c/${id}/matches/new`} className="btn ghost"><HmIcon name="plus" /> New match</Link>
-      <Link href={`/c/${id}/invite`} className="btn ghost hm-outline"><HmIcon name="userplus" /> Invite friends</Link>
     </section>
   );
 }
@@ -169,53 +137,52 @@ export function QuickActions({ id, live, next }: { id: string; live: MatchRow | 
 /* ---------- empty state: no match planned ---------- */
 export function NoMatchCard({ id }: { id: string }) {
   return (
-    <section className="card hm-empty" aria-label="No match planned">
-      <span className="hm-empty-ic" aria-hidden="true"><HmIcon name="coin" size={30} /></span>
-      <b>No match planned yet</b>
-      <p className="muted small" style={{ margin: 0 }}>Create one and everyone is asked if they are coming.</p>
-      <Link href={`/c/${id}/matches/new`} className="btn gold"><HmIcon name="plus" /> New match</Link>
+    <section className="card hm-none" aria-label="No match planned">
+      <span className="t grow"><b>No match planned</b><small className="muted">Everyone is asked when you create one</small></span>
+      <Link href={`/c/${id}/matches/new`} className="btn gold small"><HmIcon name="plus" /> New match</Link>
     </section>
   );
 }
 
 /* ---------- recent results with both scores and a three-dots menu ---------- */
-export type ResultItem = { id: string; n1: string; n2: string; text: string; when: Date | null; line: ScoreLine | null };
+export type ResultItem = { id: string; n1: string; n2: string; text: string; when: Date | null; line: ScoreLine | null; pom?: string | null; overs?: number; winner?: number | null; matchNo?: number };
 
 export function ResultsCard({ id, results, tz }: { id: string; results: ResultItem[]; tz: string }) {
   return (
-    <section className="card hm-results" aria-label="Recent results">
-      <div className="row space"><b>Recent results</b>{results.length > 0 && <Link href={`/c/${id}/matches`} className="hm-seeall">See all</Link>}</div>
+    <section className="hm-results" aria-label="Recent results">
+      <div className="hm-sec"><h2>Results</h2>{results.length > 0 && <Link href={`/c/${id}/matches`}>All matches</Link>}</div>
       {results.length === 0 ? (
-        <div className="hm-noresults"><b>No results yet</b><small className="muted">Finished matches show up here with both scores.</small></div>
+        <div className="card hm-noresults"><b>No results yet</b><small className="muted">Finished matches show up here with both scores.</small></div>
       ) : (
-        <div className="hm-reslist">
-          {results.map((r) => (
-            <div key={r.id} className="hm-res">
-              <Link href={`/c/${id}/matches/${r.id}/report`} className="grow hm-resbody" aria-label={`${r.n1} v ${r.n2}${r.text ? `, ${r.text}` : ""}. Open the report`}>
-                <small className="muted hm-trunc">{[formatDay(r.when, tz), r.text].filter(Boolean).join(" · ")}</small>
-                {([r.n1, r.n2] as const).map((n, i) => {
-                  const s = r.line?.sides[i];
-                  return (
-                    <span key={i} className="hm-resrow">
-                      <TeamBadge name={n} size="sm" />
-                      <b className="grow hm-trunc">{n}</b>
-                      <b className="score-num hm-rscore">{s ? scoreText(s) : ""}</b>
-                    </span>
-                  );
-                })}
-              </Link>
-              <ActionMenu
-                label={`More for ${r.n1} v ${r.n2}`}
-                items={[
-                  { label: "Open report", href: `/c/${id}/matches/${r.id}/report` },
-                  { label: "View PDF", href: `/api/matches/${r.id}/pdf?communityId=${id}` },
-                ]}
-              />
-            </div>
-          ))}
-        </div>
+        <MatchRows id={id} results={results} tz={tz} />
       )}
     </section>
+  );
+}
+
+/** The match rows themselves (Home, and the Matches tab of a team and of a series). */
+export function MatchRows({ id, results, tz }: { id: string; results: ResultItem[]; tz: string }) {
+  return (
+    <div className="hm-mlist">
+      {results.map((r) => (
+        <Link key={r.id} href={`/c/${id}/matches/${r.id}/report`} className="hm-mrow" aria-label={`${r.n1} v ${r.n2}${r.text ? `, ${r.text}` : ""}. Open the report`}>
+          <small>{[formatDay(r.when, tz), r.overs ? `${r.overs} overs` : "", r.matchNo ? `Match ${r.matchNo}` : ""].filter(Boolean).join(" · ")}</small>
+          {([r.n1, r.n2] as const).map((n, i) => {
+            const s = r.line?.sides[i];
+            return (
+              <span key={i} className={`hm-mteam${r.winner === i + 1 ? " win" : ""}`}>
+                <TeamBadge name={n} size="sm" />
+                <span className="grow">{n}</span>
+                <b>{s ? scoreText(s) : ""}</b>
+                <em>{s?.batted ? s.overs : ""}</em>
+              </span>
+            );
+          })}
+          <span className="hm-mres">{r.text}</span>
+          {r.pom && <PomName name={r.pom} />}
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -260,9 +227,50 @@ export function LinkList({ id, members, alerts, pending, isAdmin }: { id: string
   );
 }
 
-/** Floating "New match" button, phones only (the CSS hides it from 640 px up). */
-export function NewMatchFab({ id }: { id: string }) {
+/** The one New match button, under a live or planned match (the empty card has its own). */
+export function NewMatchButton({ id }: { id: string }) {
+  return <Link href={`/c/${id}/matches/new`} className="btn ghost hm-new"><HmIcon name="plus" /> New match</Link>;
+}
+
+/* ---------- your own figures ---------- */
+export function NumbersCard({ id, mine }: { id: string; mine: MyNumbers }) {
+  const rank = (n: number | null) => (n === null ? "–" : `#${n}`);
   return (
-    <Link href={`/c/${id}/matches/new`} className="hm-fab"><HmIcon name="plus" size={20} /> New match</Link>
+    <section className="hm-numbers" aria-label="Your numbers">
+      <div className="hm-sec"><h2>Your numbers</h2><Link href={`/c/${id}/profile`}>My profile</Link></div>
+      <dl className="card hm-nums">
+        <div><dd>{mine.runs}</dd><dt>Runs</dt></div>
+        <div><dd>{rank(mine.battingRank)}</dd><dt>Batting rank</dt></div>
+        <div><dd>{mine.wickets}</dd><dt>Wickets</dt></div>
+        <div><dd>{rank(mine.bowlingRank)}</dd><dt>Bowling rank</dt></div>
+      </dl>
+    </section>
+  );
+}
+
+/* ---------- top scorers as a plain table, your row highlighted ---------- */
+export function TopScorers({ id, rows, meId }: { id: string; rows: TopScorer[]; meId: string }) {
+  if (rows.length === 0) return null;
+  const short = shortNames(rows.map((r) => r.name));
+  return (
+    <section className="hm-top" aria-label="Top scorers">
+      <div className="hm-sec"><h2>Top scorers</h2><Link href={`/c/${id}/leaderboard`}>All stats</Link></div>
+      <div className="hm-tablebox">
+        <table className="hm-table">
+          <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Strike rate">SR</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.userId} className={r.userId === meId ? "me" : undefined}>
+                <td>{i + 1}</td>
+                <td><span className="hm-who"><Shirt number={r.number} size="small" /><span><ShortLink href={`/c/${id}/players/${r.userId}`} name={r.name} short={short(r.name)} />{r.userId === meId && <i> you</i>}</span></span></td>
+                <td><b>{r.runs}</b></td>
+                <td>{r.strikeRate === null ? "–" : r.strikeRate.toFixed(1)}</td>
+                <td>{r.wickets}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

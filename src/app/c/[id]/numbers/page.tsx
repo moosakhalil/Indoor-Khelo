@@ -20,12 +20,14 @@ export default async function NumbersPage({ params }: { params: Promise<{ id: st
       communityId={id}
       title="Player numbers"
       back={`/c/${id}/community`}
-      subtitle={<small className="muted">{used.length} of {COMMUNITY_MEMBER_CAP} numbers in use</small>}
+      subtitle={<small className="muted">{used.length} of {COMMUNITY_MEMBER_CAP} in use · {COMMUNITY_MEMBER_CAP - used.length} free</small>}
+      task
       panel={<NumberMap used={used} />}
     >
       <CnNumbers
         communityId={id}
         communityName={community.name}
+        meId={user.id}
         members={members.map((m) => ({ user_id: m.user_id, name: m.name, player_number: m.player_number }))}
       />
     </Frame>

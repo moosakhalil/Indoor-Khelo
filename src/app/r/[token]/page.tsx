@@ -5,6 +5,7 @@ import { ReportTabs } from "@/components/ReportClient";
 import { AppMark } from "@/components/RpBrand";
 import { AppPromoCard, BallsTab, ChangesTab, OversTab, PdfCard, REPORT_TABS, ScoreHeader, ScorecardTab, StatsTab, SummaryTab, WinPanel, WormPanel, reportTab } from "@/components/ReportParts";
 import RpIcon from "@/components/RpIcons";
+import TeamColors from "@/components/TeamColors";
 import { buildState } from "@/lib/engine/engine";
 import { getOrigin } from "@/lib/origin";
 import { formatWhen } from "@/lib/matchRules";
@@ -12,6 +13,7 @@ import { matchByShareToken } from "@/lib/reports";
 import { loadEvents, scorersOf } from "@/lib/scoring";
 import { getZone } from "@/lib/zone";
 import "@/components/rp.css";
+import "@/components/r6.css";
 
 // A shared match report: read-only, opens without signing in, never listed by search engines.
 // It shows exactly what it showed before (names, scores, scorecards, every ball, the log); only the look is new.
@@ -32,9 +34,10 @@ export default async function PublicReport({ params, searchParams }: { params: P
   const title = `${match.side1} v ${match.side2}`;
   return (
     <main className="app rp-pub">
+      <TeamColors communityId={match.community_id} />
       <header className="rp-pub-bar">
-        <Link href="/" className="rp-pub-brand"><AppMark /> <span>Indoor Khelo</span></Link>
-        <span className="rp-pub-ro"><RpIcon name="eye" size={14} /> Shared report · read only</span>
+        <Link href="/" className="rp-pub-brand" aria-label="Indoor Khelo"><AppMark /></Link>
+        <span className="rp-pub-title"><b>Match report</b><small>Shared · read only</small></span>
       </header>
       <h1 className="rp-sr">Match report: {title}</h1>
       <div className="rp-pub-grid">
@@ -53,7 +56,10 @@ export default async function PublicReport({ params, searchParams }: { params: P
           </div>
         </div>
         <aside className="rp-pub-side" aria-label="PDF and Indoor Khelo">
-          <PdfCard pdfBase={`/r/${token}/pdf`} shareUrl={`${origin}/r/${token}`} title={title} fileName={`${match.side1}-v-${match.side2}.pdf`.replace(/[^A-Za-z0-9.-]+/g, "-")} />
+          <details className="rp-more">
+            <summary>PDF report</summary>
+            <PdfCard bare pdfBase={`/r/${token}/pdf`} shareUrl={`${origin}/r/${token}`} title={title} fileName={`${match.side1}-v-${match.side2}.pdf`.replace(/[^A-Za-z0-9.-]+/g, "-")} />
+          </details>
           <AppPromoCard />
           <p className="rp-pub-foot muted">This link shows the scorecard and ball-by-ball record with player names. Nothing else in the community can be reached from it.</p>
         </aside>

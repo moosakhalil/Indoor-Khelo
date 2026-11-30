@@ -146,7 +146,7 @@ export function WormChart({ m }: { m: MatchState }) {
   const maxY = niceMax(maxRuns);
   const x = (b: number) => PAD.l + ((W - PAD.l - PAD.r) * b) / maxBalls;
   const y = (r: number) => PAD.t + inner - (inner * r) / maxY;
-  const colours = ["var(--gold)", "var(--blue)"];
+  const colours = ["var(--gold-text)", "var(--blue)"];
   const overs = Math.ceil(maxBalls / bpo);
   const every = overs > 12 ? 2 : 1;
   const words = lines.map((l) => `${l.side} ${l.total}`).join(", ");
@@ -198,8 +198,8 @@ export function WinChart({ m }: { m: MatchState }) {
           <text key={o} x={x(o * bpo)} y={h - 8} textAnchor="middle" fontSize="10" fill="var(--mute)" aria-hidden="true">{o}</text>
         ))}
         <text x={W - PAD.r} y={h - 8} textAnchor="end" fontSize="9" fill="var(--mute)" aria-hidden="true">overs</text>
-        <polyline fill="none" stroke="var(--gold)" strokeWidth="2.5" strokeLinejoin="round" points={pts} />
-        <circle cx={x(last.x)} cy={y(last.p)} r="4.5" fill="var(--gold)" stroke="var(--night)" strokeWidth="1.5" />
+        <polyline fill="none" stroke="var(--gold-text)" strokeWidth="2.5" strokeLinejoin="round" points={pts} />
+        <circle cx={x(last.x)} cy={y(last.p)} r="4.5" fill="var(--gold-text)" stroke="var(--night)" strokeWidth="1.5" />
       </svg>
       <p style={{ margin: "8px 0 0" }}><b>{w.chasing}</b> chase: <b>{pct(first.p)}</b> at the start, <b>{pct(last.p)}</b> at the end.</p>
       <p className="muted small" style={{ margin: "6px 0 0", lineHeight: 1.5 }}>
@@ -328,7 +328,7 @@ export function RecordsList({ lines, communityId }: { lines: RecordLine[]; commu
             <b style={{ fontSize: "1.05rem" }}>{r.holder ? (r.userId ? <Link href={`/c/${communityId}/players/${r.userId}`}>{r.holder}</Link> : r.holder) : "Nobody yet"}</b>
             <small>{r.detail}{r.matchId && <> · <Link href={`/c/${communityId}/matches/${r.matchId}/report`} style={{ textDecoration: "underline" }}>see the match</Link></>}</small>
           </span>
-          <b style={{ fontSize: "1.2rem", color: "var(--gold)" }}>{r.figure}</b>
+          <b style={{ fontSize: "1.2rem", color: "var(--gold-text)" }}>{r.figure}</b>
         </div>
       ))}
     </section>

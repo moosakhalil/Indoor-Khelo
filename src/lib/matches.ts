@@ -1,5 +1,6 @@
 // Phase 4: creating and planning matches. Any approved member can create and change matches (open community) and every
 // change shows who made it. Rules are checked here on the server, and again by database constraints.
+import { nameNow } from "@/lib/teamNames";
 import type { PoolClient } from "pg";
 import { isUniqueViolation, one, query, tx } from "@/lib/db";
 import { isUuid } from "@/lib/community";
@@ -76,8 +77,8 @@ const SELECT = `
   select m.id, m.community_id, m.status, m.scheduled_at, m.venue, m.overs, m.players_per_side, m.rules, m.umpire, m.notes,
          m.toss_winner_side, m.toss_decision, m.batting_first_side, m.rematch_of, m.last_reminder_at,
          m.created_by, ab.name as created_by_name, cb.name as changed_by_name, m.created_at, m.updated_at,
-         s1.id as side1_id, s1.name as side1_name, s1.team_id as side1_team,
-         s2.id as side2_id, s2.name as side2_name, s2.team_id as side2_team,
+         s1.id as side1_id, ${nameNow("s1")} as side1_name, s1.team_id as side1_team,
+         s2.id as side2_id, ${nameNow("s2")} as side2_name, s2.team_id as side2_team,
          (select count(*)::int from match_availability a join community_member cm on cm.community_id = m.community_id and cm.user_id = a.user_id and cm.status = 'approved'
            where a.match_id = m.id and a.answer = 'in') as in_count,
          (select count(*)::int from match_availability a join community_member cm on cm.community_id = m.community_id and cm.user_id = a.user_id and cm.status = 'approved'
@@ -269,7 +270,7 @@ async function openMatch(c: PoolClient, userId: string, communityId: string, mat
     "select status, overs, players_per_side, rules, scheduled_at, last_reminder_at, created_by from cricket_match where id = $1 and community_id = $2 for update", [matchId, communityId]);
   if (!r.rows.length) return { ok: false, outcome: "not_found" };
   const m = r.rows[0]!;
-  const sides = await c.query<{ name: string }>("select name from match_side where match_id = $1 order by position", [matchId]);
+  const sides = await c.query<{ name: string }>(`select ${nameNow("s")} as name from match_side s where s.match_id = $1 order by s.position`, [matchId]);
   return { ok: true, status: m.status, overs: m.overs, playersPerSide: m.players_per_side, rules: m.rules, scheduledAt: m.scheduled_at, sideNames: sides.rows.map((s) => s.name), lastReminderAt: m.last_reminder_at, createdBy: m.created_by, admin: await isAdminMember(c, communityId, userId) };
 }
 
@@ -281,7 +282,7 @@ export type TooMany = { side: string; max: number };
 
 async function sideCounts(c: PoolClient, matchId: string, max: number) {
   const r = await c.query<{ name: string; n: number }>(
-    `select s.name, count(p.id)::int as n from match_side s left join match_player p on p.side_id = s.id where s.match_id = $1 group by s.id, s.name`, [matchId]);
+    `select ${nameNow("s")} as name, count(p.id)::int as n from match_side s left join match_player p on p.side_id = s.id where s.match_id = $1 group by s.id, s.name`, [matchId]);
   for (const row of r.rows) if (row.n > max) throw new LineupFull(row.name, max);
 }
 

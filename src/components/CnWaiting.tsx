@@ -6,12 +6,14 @@ import { leaveAction } from "@/app/actions2";
 import CnIc from "@/components/CnIcons";
 import CommunityLogo from "@/components/CommunityLogo";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Fold, Foot, Steps } from "@/components/Dk";
 import Shirt from "@/components/Shirt";
-import "./cn.css";
+import "./ft6.css";
 
 /**
- * Waiting for approval. A status timeline (request sent, Admin approves, pick your number), the Admin who will decide,
- * one big primary button (Check again) and a quieter Cancel that asks first. Cancel still uses the existing `leaveAction`.
+ * Waiting for approval. "Request sent", where the request is (Sent, Approval, Number), Cancel (which asks first) and Back,
+ * one big primary button (Check again) at the bottom. The Admin who will decide is in the fold. Cancel still uses `leaveAction`.
+ * The community's name is the title of the page (the top bar).
  */
 export function WaitingCard({
   communityId, communityName, adminName, adminNumber,
@@ -26,43 +28,37 @@ export function WaitingCard({
   const form = useRef<HTMLFormElement>(null);
   const who = adminName ?? "The Admin";
   return (
-    <div className="cn-wrap">
-      <section className="cn-card cn-wait" aria-labelledby="cn-wait-h">
-        <div className="cn-id">
-          <CommunityLogo name={communityName} big />
-          <div className="cn-idt">
-            <small className="cn-eyebrow">Request sent to</small>
-            <h1 id="cn-wait-h">{communityName}</h1>
-            <span className="cn-badge gold"><CnIc name="clock" />Pending</span>
-          </div>
-        </div>
-        <p className="muted cn-lead">{who} will approve you soon. Come back and check, or we will show it here as soon as you are in.</p>
-        <ol className="cn-steps" aria-label="Where your request is">
-          <li className="done">
-            <i aria-hidden="true"><CnIc name="check" /></i>
-            <span><b>Request sent</b><small>Your name was sent to the Admin.</small></span>
-          </li>
-          <li className="now" aria-current="step">
-            <i aria-hidden="true"><CnIc name="clock" /></i>
-            <span><b>Admin approves</b><small>Waiting for {who}</small></span>
-          </li>
-          <li className="later">
-            <i aria-hidden="true"><CnIc name="user" /></i>
-            <span><b>Pick your player number</b><small>From 1 to 99, after you are approved.</small></span>
-          </li>
-        </ol>
-        <div className="cn-admin">
-          <Shirt number={adminNumber} size="small" />
-          <span className="cn-admin-t"><b>{adminName ?? "Admin"}</b><small>Admin</small></span>
-          <span className="cn-badge gold"><i className="cn-dot" aria-hidden="true" />Waiting</span>
-        </div>
+    <div className="dk-form">
+      <section className="ft6-brand" aria-labelledby="cn-wait-h">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icons/icon-192.png" alt="" width={70} height={70} />
+        <h2 id="cn-wait-h">Request sent</h2>
+        <p>{who} will approve you.</p>
       </section>
-
-      <Link className="btn gold cn-big" href={`/c/${communityId}/waiting`}><CnIc name="refresh" />Check again</Link>
-      <div className="cn-pair">
-        <button type="button" className="btn cn-quiet-red" onClick={() => setAsking(true)}>Cancel my request</button>
-        <Link className="btn ghost" href="/choose">Back</Link>
+      <Steps steps={["Sent", "Approval", "Number"]} at={1} />
+      <div className="ft6-two">
+        <button type="button" className="btn red small" onClick={() => setAsking(true)}>Cancel my request</button>
+        <Link className="btn small" href="/choose">Back to Create or Join</Link>
       </div>
+
+      <Fold title="About your request">
+        <div className="ft6-req">
+          <CommunityLogo name={communityName} />
+          <span className="ft6-prev-t"><small>Request sent to</small><b>{communityName}</b></span>
+          <span className="chip gold">Pending</span>
+        </div>
+        <p>{who} will approve you soon. Come back and check, or we will show it here as soon as you are in.</p>
+        <ol className="ft6-timeline" aria-label="Where your request is">
+          <li className="done"><b>Request sent</b><small>Your name was sent to the Admin.</small></li>
+          <li className="now" aria-current="step"><b>Admin approves</b><small>Waiting for {who}</small></li>
+          <li className="later"><b>Pick your player number</b><small>From 1 to 99, after you are approved.</small></li>
+        </ol>
+        <div className="ft6-req">
+          <Shirt number={adminNumber} size="small" />
+          <span className="ft6-prev-t"><b>{adminName ?? "Admin"}</b><small>Admin</small></span>
+          <span className="chip gold">Waiting</span>
+        </div>
+      </Fold>
 
       <form ref={form} action={leaveAction} hidden>
         <input type="hidden" name="communityId" value={communityId} />
@@ -77,6 +73,8 @@ export function WaitingCard({
         onConfirm={() => { form.current?.requestSubmit(); }}
         onClose={() => setAsking(false)}
       />
+
+      <Foot><Link className="btn gold" href={`/c/${communityId}/waiting`}>Check again</Link></Foot>
     </div>
   );
 }
@@ -84,15 +82,17 @@ export function WaitingCard({
 /** The request was not approved: a clear red outcome, with Ask again as the main action (it links back to the invite). */
 export function RejectedCard({ communityName, inviteCode }: { communityName: string; inviteCode: string }) {
   return (
-    <div className="cn-wrap">
-      <section className="cn-card cn-rej" aria-labelledby="cn-rej-h">
-        <span className="cn-rej-x" aria-hidden="true"><CnIc name="close" /></span>
+    <div className="dk-form">
+      <section className="dk-empty" aria-labelledby="cn-rej-h">
+        <span className="ft6-rejx cn-rej-x" aria-hidden="true"><CnIc name="close" /></span>
         <CommunityLogo name={communityName} big />
-        <h1 id="cn-rej-h">Your request was not approved</h1>
-        <p className="muted">The Admin of {communityName} did not approve this request. You can ask again later.</p>
-        <Link className="btn gold cn-big" href={`/join/${inviteCode}`}><CnIc name="refresh" />Ask again</Link>
-        <Link className="btn ghost" href="/choose">Back</Link>
+        <h2 id="cn-rej-h">Your request was not approved</h2>
+        <p>The Admin of {communityName} did not approve this request. You can ask again later.</p>
       </section>
+      <Foot>
+        <Link className="btn" href="/choose">Back</Link>
+        <Link className="btn gold" href={`/join/${inviteCode}`}>Ask again</Link>
+      </Foot>
     </div>
   );
 }

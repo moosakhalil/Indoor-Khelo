@@ -1,13 +1,14 @@
 "use client";
-// Phase C (UI redesign), Builder C1: Edit match. One page: the teams (locked), the format and the rules, a "What will change" panel
-// (a live old-to-new list and who will be alerted) and "Manage this match" (postpone, cancel, delete).
-// It posts to the SAME server action (updateMatchAction) with the SAME field names and validation as the old MatchForm (mode "edit").
+// Edit match, as drawn: date, venue and overs first; everything else (with the locked teams and the rules) under "More options";
+// then "What will change" (a live old-to-new list and who will be alerted) and the fold "Postpone, cancel or delete".
+// It posts to the SAME server action (updateMatchAction) with the SAME field names and validation as before.
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { updateMatchAction } from "@/app/actions4";
 import type { FormState } from "@/app/actions";
 import { IconClock } from "@/components/CrIcons";
 import { IconLock, IconWarn } from "@/components/B4Icons";
+import { Fold, Foot } from "@/components/Dk";
 import MatchManage from "@/components/MatchManage";
 import { AlertBox, FormatSection, RulesSection, type Errs } from "@/components/MatchSetup";
 import TeamBadge from "@/components/TeamBadge";
@@ -68,6 +69,7 @@ export default function MatchEditor({ communityId, matchId, status, sideA, sideB
   const effect = editEffect(status, initialValues.when, v.when, title);
   const rows = diffRows(initialValues, v);
   const maxLineup = Math.max(lineup.a, lineup.b);
+  const ruleError = ["innings", "ballsPerOver", "wideRuns", "noBallRuns", "dismissals", "limitMode", "limitMax", "limitPattern", "superOver"].some((k) => !!errors[k]);
 
   const submit = () => {
     if (pending || hasErrors) return;
@@ -90,7 +92,7 @@ export default function MatchEditor({ communityId, matchId, status, sideA, sideB
 
   return (
     <div className="cr-root cr-editor">
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate aria-busy={pending}>
+      <form className="dk-form" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate aria-busy={pending}>
         {hardFailure && (
           <div className="cr-fail" role="alert" ref={failure}>
             <div className="cr-notice red">
@@ -102,40 +104,39 @@ export default function MatchEditor({ communityId, matchId, status, sideA, sideB
           </div>
         )}
         {status === "postponed" && (
-          <div className="cr-alert info cr-post"><IconClock size={18} /><span><b>This match is postponed.</b> Choose a new date and time to schedule it again.</span></div>
+          <div className="cr-alert info"><IconClock size={18} /><span><b>This match is postponed.</b> Choose a new date and time to schedule it again.</span></div>
         )}
 
         <fieldset className="cr-fs" disabled={pending}>
           <div className="cr-grid">
             <div className="cr-main">
-              <section className="cr-card" aria-labelledby="ed-teams-h">
-                <h2 id="ed-teams-h">Teams <span className="cr-pill lock">Locked</span></h2>
-                <div className="cr-locked">
-                  <span className={sideA.mine ? "cr-mine" : undefined}><TeamBadge name={sideA.name} size="lg" label={sideA.mine ? `Team ${sideA.name}, your team` : undefined} /></span>
-                  <span aria-hidden="true" className="cr-v">v</span>
-                  <span className={sideB.mine ? "cr-mine" : undefined}><TeamBadge name={sideB.name} size="lg" label={sideB.mine ? `Team ${sideB.name}, your team` : undefined} /></span>
-                  <b className="cr-lname">{title}</b>
-                </div>
-                <p className="cr-lockline"><IconLock size={14} /><span>Teams cannot be changed after the match is created. To use different teams, cancel this match and create a new one, or use Rematch.</span></p>
-              </section>
-
-              <section className="cr-card" aria-labelledby="ed-format-h">
-                <h2 id="ed-format-h">Format</h2>
-                <FormatSection v={v} set={set} errors={errors} mode="edit" status={status} recentVenues={recentVenues} lastWhen={lastWhen}
-                  minPlayers={maxLineup > 2 ? maxLineup : undefined}
-                  minPlayersWhy={<>At least {maxLineup}, because a lineup already has {maxLineup} players. <Link href={`${base}/lineup`} className="cr-link">Pick lineups</Link></>} />
-              </section>
-
-              <section className="cr-card" aria-labelledby="ed-rules-h">
-                <h2 id="ed-rules-h">Rules</h2>
-                <RulesSection v={v} set={set} errors={errors} onReset={() => setV(resetRules(v))} />
-              </section>
+              <FormatSection v={v} set={set} errors={errors} mode="edit" status={status} recentVenues={recentVenues} lastWhen={lastWhen}
+                minPlayers={maxLineup > 2 ? maxLineup : undefined}
+                minPlayersWhy={<>At least {maxLineup}, because a lineup already has {maxLineup} players. <Link href={`${base}/lineup`} className="cr-link">Pick lineups</Link></>}
+                extraOpen={ruleError}
+                extra={(
+                  <>
+                    <Fold title={<span>Rules<small className="cr-foldsub">Full editor and Reset</small></span>} open={ruleError || undefined}>
+                      <RulesSection v={v} set={set} errors={errors} onReset={() => setV(resetRules(v))} />
+                    </Fold>
+                    <section className="cr-teams" aria-labelledby="ed-teams-h">
+                      <h2 id="ed-teams-h">Teams <span className="cr-pill lock">Locked</span></h2>
+                      <div className="cr-locked">
+                        <span className={sideA.mine ? "cr-mine" : undefined}><TeamBadge name={sideA.name} size="md" label={sideA.mine ? `Team ${sideA.name}, your team` : undefined} /></span>
+                        <span aria-hidden="true" className="cr-v">v</span>
+                        <span className={sideB.mine ? "cr-mine" : undefined}><TeamBadge name={sideB.name} size="md" label={sideB.mine ? `Team ${sideB.name}, your team` : undefined} /></span>
+                        <b className="cr-lname">{title}</b>
+                      </div>
+                      <p className="cr-lockline"><IconLock size={14} /><span>Teams cannot be changed after the match is created. To use different teams, cancel this match and create a new one, or use Rematch.</span></p>
+                    </section>
+                  </>
+                )} />
             </div>
 
             <div className="cr-sidecol">
-            <section className="cr-card cr-diff" aria-labelledby="ed-diff-h">
+            <section className="card cr-diff" aria-labelledby="ed-diff-h">
               <header>
-                <h2 id="ed-diff-h" className="cr-eyebrow">What will change</h2>
+                <h2 id="ed-diff-h">What will change</h2>
                 <span className={`cr-status ${statusClass}`}>{nextLabel}</span>
               </header>
               {rows.length === 0 && effect.nextStatus === status ? (
@@ -168,18 +169,15 @@ export default function MatchEditor({ communityId, matchId, status, sideA, sideB
               )}
             </section>
 
-            <section className="cr-card cr-managecard" aria-labelledby="ed-manage-h">
-              <h2 id="ed-manage-h" className="cr-eyebrow">Manage this match</h2>
+            <Fold title="Postpone, cancel or delete">
               <MatchManage communityId={communityId} matchId={matchId} status={status} title={title} whenLabel={whenLabel} keys={["postpone", "cancel", "delete"]} comingCount={comingCount} canManage={canManage} />
-            </section>
-            <div className="cr-bar">
-              <Link href={base} className="btn ghost">Cancel</Link>
-              <button type="submit" className="btn gold" disabled={pending || hasErrors}>{pending ? "Saving…" : "Save changes"}</button>
-            </div>
-
+            </Fold>
             </div>
           </div>
         </fieldset>
+        <Foot>
+          <button type="submit" className="btn gold" disabled={pending || hasErrors}>{pending ? "Saving…" : "Save changes"}</button>
+        </Foot>
       </form>
     </div>
   );

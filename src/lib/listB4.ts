@@ -1,4 +1,5 @@
 // Phase B (UI redesign), Builder 4: read-only queries for the matches list and the teams list. Nothing is written here.
+import { nameNow, retitle } from "@/lib/teamNames";
 import { query } from "@/lib/db";
 import { buildState } from "@/lib/engine/engine";
 import type { ScoreEvent } from "@/lib/engine/types";
@@ -29,9 +30,16 @@ export async function matchSummaries(matches: { id: string; status: MatchStatus 
     }
   }
   if (pastIds.length) {
-    const rows = await query<{ id: string; text: string | null; scores: Parameters<typeof pastSummary>[0] }>(
-      "select id, result->>'text' as text, scores from cricket_match where id = any($1::uuid[])", [pastIds]);
-    for (const r of rows) out.set(r.id, pastSummary(r.scores, r.text));
+    const rows = await query<{ id: string; text: string | null; scores: Parameters<typeof pastSummary>[0]; saved1: string; saved2: string; n1: string; n2: string; winner: number | null; pom: string | null; bpo: number | null; matchNo: number | null }>(
+      `select m.id, m.result->>'text' as text, (m.result->>'winner')::int as winner, (select string_agg(p.name, ', ' order by p.name) from match_stat p where p.match_id = m.id and p.pom) as pom, m.scores, s1.name as saved1, s2.name as saved2, ${nameNow("s1")} as n1, ${nameNow("s2")} as n2,
+              (m.rules->>'ballsPerOver')::int as bpo,
+              case when m.status = 'completed' then (select count(*)::int from cricket_match x where x.community_id = m.community_id and x.status = 'completed' and coalesce(x.started_at, x.scheduled_at) <= coalesce(m.started_at, m.scheduled_at)) end as "matchNo"
+         from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
+        where m.id = any($1::uuid[])`, [pastIds]);
+    for (const r of rows) {
+      const card = pastSummary(r.scores, r.text === null ? null : retitle(r.text, [[r.saved1, r.n1], [r.saved2, r.n2]]), r.bpo || 6);
+      out.set(r.id, { ...card, ...(r.winner === 1 || r.winner === 2 ? { winner: r.winner } : {}), ...(r.pom ? { pom: r.pom } : {}), ...(r.matchNo ? { matchNo: r.matchNo } : {}) });
+    }
   }
   return out;
 }

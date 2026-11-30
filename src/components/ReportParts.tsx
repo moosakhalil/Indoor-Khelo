@@ -3,23 +3,28 @@
 // public view (no links into the community, nothing the public page did not show before).
 import Link from "next/link";
 import PdfActions from "@/components/PdfActions";
-import { AppMark } from "@/components/RpBrand";
 import { OversChart, WinView, WormView } from "@/components/ReportCharts";
-import { BallsView, PomSheet, type BallRow, type InningsGroup } from "@/components/ReportClient";
+import { BallBubble, BallsView, InningsTabs, PomSheet, type BallRow, type InningsGroup } from "@/components/ReportClient";
+import { AwardTags } from "@/components/Awards";
+import { Strip } from "@/components/Dk";
+import { You, shortNames } from "@/components/R6Names";
 import RpIcon, { type RpIconName } from "@/components/RpIcons";
 import Shirt from "@/components/Shirt";
 import TeamBadge from "@/components/TeamBadge";
+import WideTable from "@/components/WideTable";
 import { dismissalText, economy, oversText, runRate, strikeRate, totalExtras } from "@/lib/engine/engine";
 import type { BallRecord, InningsState, MatchState, Side } from "@/lib/engine/types";
 import type { CorrectionRecord } from "@/lib/corrections";
 import { formatWhen } from "@/lib/matchRules";
 import { POM_POINTS, computeMatchStats, matchFigures, oversSummary, partnershipsOf } from "@/lib/stats";
+import { initials } from "@/lib/validation";
 import "./rp.css";
+import "./r6.css";
 
 type Common = { m: MatchState; communityId: string | null; matchId?: string };   // null = public view: no links into the community
 
 /** The eight tabs of the report, in order. The same on the member page and the public page. */
-export const REPORT_TABS = [["summary", "Summary"], ["scorecard", "Scorecard"], ["balls", "Ball by ball"], ["overs", "Over by over"], ["stats", "Match stats"], ["worm", "Worm"], ["win", "Win chance"], ["changes", "Changes"]] as const;
+export const REPORT_TABS = [["summary", "Summary"], ["scorecard", "Scorecard"], ["balls", "Balls"], ["overs", "Overs"], ["stats", "Stats"], ["worm", "Worm"], ["win", "Chance"], ["changes", "Changes"]] as const;
 export type ReportTab = (typeof REPORT_TABS)[number][0];
 export const reportTab = (raw: string | undefined): ReportTab => (REPORT_TABS.find(([k]) => k === raw)?.[0] ?? "summary");
 
@@ -32,12 +37,17 @@ export const PUBLIC_SHIRT_NUMBERS = true;
 const side = (m: MatchState, s: Side) => m.sides[s - 1];
 
 /* ---------- people ---------- */
-export function PlayerName({ m, id, communityId, matchId }: { m: MatchState; id: string; communityId: string | null; matchId?: string }) {
+export function PlayerName({ m, id, communityId, matchId, short }: { m: MatchState; id: string; communityId: string | null; matchId?: string; short?: (full: string) => string }) {
   const p = m.players[id];
   if (!p) return <>Player</>;
-  if (p.userId && communityId) return <Link href={`/c/${communityId}/players/${p.userId}${matchId ? `?match=${matchId}` : ""}`} className="rp-plink">{p.name}</Link>;
-  return <>{p.name}{p.kind === "guest" && <span className="rp-guest">Guest</span>}</>;
+  const shown = short ? short(p.name) : p.name;
+  const full = shown === p.name ? {} : { "aria-label": p.name, title: p.name };
+  if (p.userId && communityId) return <Link href={`/c/${communityId}/players/${p.userId}${matchId ? `?match=${matchId}` : ""}`} className="rp-plink pl" {...full}>{shown}</Link>;
+  return <><span title={shown === p.name ? undefined : p.name}>{shown}</span>{p.kind === "guest" && <span className="rp-guest">Guest</span>}</>;
 }
+
+/** The short names of everyone in this match (kept full where two would read the same). */
+const shortsOf = (m: MatchState) => shortNames(Object.values(m.players).map((p) => p.name));
 
 /** The gold shirt of a player (grey and a dash for a guest). Nothing at all on the public page when PUBLIC_SHIRT_NUMBERS is off. */
 export function PlayerShirt({ m, id, size = "small", communityId }: { m: MatchState; id: string; size?: "small" | "normal"; communityId: string | null }) {
@@ -64,41 +74,45 @@ export function ScoreHeader({ m, whenText, venue, overs, mySide }: { m: MatchSta
   const kind = m.result?.kind;
   const rows: { side: Side; score: InningsState | null }[] = regular.length ? regular.map((i) => ({ side: i.batting, score: i })) : ([1, 2] as Side[]).map((s) => ({ side: s, score: null }));
   const decided = kind === "win" || kind === "innings";
-  const resultIcon: RpIconName = kind === "tie" ? "equal" : decided ? "trophy" : "info";
   return (
     <section className="rp-head" aria-label="Result">
       <div className="rp-head-meta">
         <span className={`rp-status ${st.tone}`}>{st.word}</span>
         <span className="muted small">{overs} overs · {whenText}{venue ? ` · ${venue}` : ""}</span>
       </div>
-      {rows.map(({ side: s, score }) => {
-        const won = decided && m.result?.winner === s;
-        const me = mySide === s;
-        return (
-          <div key={s} className={`rp-team${won ? " won" : ""}${me ? " me" : ""}`}>
-            <TeamBadge name={side(m, s)} size="md" />
-            <span className="rp-team-name">
-              <b>{side(m, s)}</b>
-              {won && <><RpIcon name="trophy" size={16} className="rp-trophy" /><span className="rp-sr"> (won)</span></>}
-              {me && <small className="rp-mine">Your team</small>}
-            </span>
-            {score ? (
-              <span className="rp-team-score" aria-label={`${score.runs} for ${score.wickets} in ${oversText(score.legalBalls, bpo)} overs`}>
-                <b className="score-num rp-score">{score.runs}<span>/{score.wickets}</span></b>
-                <small className="muted">{oversText(score.legalBalls, bpo)} ov</small>
+      <div className="rp-teams">
+        {rows.map(({ side: s, score }) => {
+          const won = decided && m.result?.winner === s;
+          const me = mySide === s;
+          return (
+            <div key={s} className={`rp-team${won ? " won" : ""}${me ? " me" : ""}`}>
+              <TeamBadge name={side(m, s)} size="sm" />
+              <span className="rp-team-name">
+                <b>{side(m, s)}</b>
+                {won && <><RpIcon name="trophy" size={15} className="rp-trophy" /><span className="rp-sr"> (won)</span></>}
+                {me && <small className="rp-mine">Your team</small>}
               </span>
-            ) : <span className="muted small">No score</span>}
-          </div>
-        );
-      })}
-      {m.result && <p className={`rp-result ${kind === "tie" ? "tie" : decided ? "win" : "neutral"}`} role="status"><RpIcon name={resultIcon} size={16} /> <b>{m.result.text}</b></p>}
+              {score ? (
+                <span className="rp-team-score" aria-label={`${score.runs} for ${score.wickets} in ${oversText(score.legalBalls, bpo)} overs`}>
+                  <b className="score-num rp-score">{score.runs}/{score.wickets}</b>
+                  <small>{oversText(score.legalBalls, bpo)}</small>
+                </span>
+              ) : <span className="muted small">No score</span>}
+            </div>
+          );
+        })}
+      </div>
+      {m.result && <p className={`rp-result ${kind === "tie" ? "tie" : decided ? "win" : "neutral"}`} role="status">{!decided && <RpIcon name={kind === "tie" ? "equal" : "info"} size={15} />} <b>{m.result.text}</b></p>}
       {m.toss && <p className="muted small rp-toss">{side(m, m.toss.winner)} won the toss and chose to {m.toss.decision}</p>}
     </section>
   );
 }
 
 /* ---------- Player of the Match ---------- */
-export function PomCard({ m, communityId, matchId }: Common) {
+export function PomCard({ m, communityId, matchId, compact }: Common & {
+  /** On the match page: the winner and points only, with the reasons folded under "Why this player". */
+  compact?: boolean;
+}) {
   const { pom, players } = computeMatchStats(m);
   if (!pom || pom.winners.length === 0) {   // (no winners: points level and nobody to separate them; shown as no award rather than an empty card)
     return (
@@ -112,106 +126,140 @@ export function PomCard({ m, communityId, matchId }: Common) {
     );
   }
   const winners = players.filter((p) => pom.winners.includes(p.entryId));
-  return (
-    <section className="rp-card rp-pom">
-      <p className="rp-eyebrow"><RpIcon name="trophy" size={16} /> Player of the Match{winners.length > 1 ? " (shared)" : ""}</p>
-      {winners.map((w) => {
-        const p = m.players[w.entryId];
-        return (
-          <div key={w.entryId} className="rp-pom-win">
-            <div className="rp-pom-top">
-              {p && (communityId !== null || PUBLIC_SHIRT_NUMBERS) && <Shirt number={p.kind === "guest" ? null : p.number} size="big" name={p.name} label={`${p.name}, ${p.kind === "guest" ? "guest" : p.number === null ? "no shirt number" : `shirt number ${p.number}`}`} />}
-              <div className="grow">
-                <b className="rp-pom-name"><PlayerName m={m} id={w.entryId} communityId={communityId} matchId={matchId} /></b>
-                <span className="rp-who-team"><TeamBadge name={side(m, w.side)} size="sm" /> {side(m, w.side)}</span>
-              </div>
-              <div className="rp-pom-pts">
-                <span className="rp-sr">{w.points} points</span>
-                <span aria-hidden="true"><b className="score-num">{w.points}</b><small>POINTS</small></span>
-              </div>
-            </div>
-            <div className="rp-chips">
-              {(pom.breakdown[w.entryId] ?? []).map((x, i) => <span key={i} className="rp-chip">{x.label} <b>{x.points > 0 ? "+" : ""}{x.points}</b></span>)}
-            </div>
-            {p?.kind === "guest" && <p className="muted small" style={{ margin: "8px 0 0" }}>Guest (shown here; not counted in a career unless linked)</p>}
-          </div>
-        );
-      })}
-      <div className="rp-pom-foot">
-        <p className="small" style={{ margin: 0 }}><b>Top three:</b> {pom.top.map((t, i) => `${i + 1}. ${t.name} ${t.points}`).join(" · ")}</p>
-        <p className="muted small" style={{ margin: "2px 0 0" }}>Worked out from the balls scored. Nobody picks the winner.</p>
-        <div style={{ marginTop: 8 }}>
-          <PomSheet>
-            <p className="muted small" style={{ margin: "0 0 8px" }}>The app adds up points from the balls scored in this match. Nobody picks the winner.</p>
-            <dl className="rp-rules">
-              <div><dt>Batting runs</dt><dd>{POM_POINTS.run} per run</dd></div>
-              <div><dt>Boundaries</dt><dd>+{POM_POINTS.four} per four, +{POM_POINTS.six} per six</dd></div>
-              <div><dt>Strike-rate bonus</dt><dd>6 or more balls faced: 120+ +3, 150+ +6, 200+ +10</dd></div>
-              <div><dt>Wickets</dt><dd>{POM_POINTS.wicket} each (not run-outs)</dd></div>
-              <div><dt>Dot balls</dt><dd>+{POM_POINTS.dot} each</dd></div>
-              <div><dt>Maidens</dt><dd>+{POM_POINTS.maiden} each</dd></div>
-              <div><dt>Economy bonus</dt><dd>1 over or more: 6 or less +6, 4 or less +12</dd></div>
-              <div><dt>Fielding</dt><dd>+{POM_POINTS.fielding} per catch, stumping or run-out</dd></div>
-              <div><dt>Winning side</dt><dd>+{POM_POINTS.win} (+{POM_POINTS.tie} each in a tie)</dd></div>
-            </dl>
-            <p className="small" style={{ margin: "10px 0 4px" }}><b>Top three:</b> {pom.top.map((t, i) => `${i + 1}. ${t.name} ${t.points}`).join(" · ")}</p>
-            <p className="muted small" style={{ margin: 0 }}>If points are level: the player on the winning side, then more runs, then more wickets, then the better economy. If still level, the award is shared. If the match is corrected later, the award is worked out again by itself.</p>
-          </PomSheet>
-        </div>
+  const why = (id: string) => (
+    <div className="rp-chips">
+      {(pom.breakdown[id] ?? []).map((x, i) => <span key={i} className="rp-chip">{x.label} <b>{x.points > 0 ? "+" : ""}{x.points}</b></span>)}
+    </div>
+  );
+  const foot = (
+    <div className="rp-pom-foot">
+      <p className="small"><b>Top three:</b> {pom.top.map((t, i) => `${i + 1}. ${t.name} ${t.points}`).join(" · ")}</p>
+      <p className="muted small">Worked out from the balls scored. Nobody picks the winner.</p>
+      <div style={{ marginTop: 8 }}>
+        <PomSheet>
+          <p className="muted small" style={{ margin: "0 0 8px" }}>The app adds up points from the balls scored in this match. Nobody picks the winner.</p>
+          <dl className="rp-rules">
+            <div><dt>Batting runs</dt><dd>{POM_POINTS.run} per run</dd></div>
+            <div><dt>Boundaries</dt><dd>+{POM_POINTS.four} per four, +{POM_POINTS.six} per six</dd></div>
+            <div><dt>Strike-rate bonus</dt><dd>6 or more balls faced: 120+ +3, 150+ +6, 200+ +10</dd></div>
+            <div><dt>Wickets</dt><dd>{POM_POINTS.wicket} each (not run-outs)</dd></div>
+            <div><dt>Dot balls</dt><dd>+{POM_POINTS.dot} each</dd></div>
+            <div><dt>Maidens</dt><dd>+{POM_POINTS.maiden} each</dd></div>
+            <div><dt>Economy bonus</dt><dd>1 over or more: 6 or less +6, 4 or less +12</dd></div>
+            <div><dt>Fielding</dt><dd>+{POM_POINTS.fielding} per catch, stumping or run-out</dd></div>
+            <div><dt>Winning side</dt><dd>+{POM_POINTS.win} (+{POM_POINTS.tie} each in a tie)</dd></div>
+          </dl>
+          <p className="small" style={{ margin: "10px 0 4px" }}><b>Top three:</b> {pom.top.map((t, i) => `${i + 1}. ${t.name} ${t.points}`).join(" · ")}</p>
+          <p className="muted small" style={{ margin: 0 }}>If points are level: the player on the winning side, then more runs, then more wickets, then the better economy. If still level, the award is shared. If the match is corrected later, the award is worked out again by itself.</p>
+        </PomSheet>
       </div>
-    </section>
+    </div>
+  );
+  return (
+    <div className="r6-pom">
+      <section className="rp-card rp-pom" aria-label="Player of the Match">
+        {winners.map((w) => {
+          const p = m.players[w.entryId];
+          return (
+            <div key={w.entryId} className="rp-pom-win">
+              <div className="rp-pom-top">
+                {p && (communityId !== null || PUBLIC_SHIRT_NUMBERS) && <Shirt number={p.kind === "guest" ? null : p.number} size="small" label={`${p.name}, ${p.kind === "guest" ? "guest" : p.number === null ? "no shirt number" : `shirt number ${p.number}`}`} />}
+                <div className="grow">
+                  <small className="muted">Player of the Match{winners.length > 1 ? " (shared)" : ""} · {side(m, w.side)}</small>
+                  <b className="rp-pom-name"><PlayerName m={m} id={w.entryId} communityId={communityId} matchId={matchId} /><AwardTags pom={1} series={0} /></b>
+                  {p?.kind === "guest" && <small className="muted">Guest (shown here; not counted in a career unless linked)</small>}
+                </div>
+                <div className="rp-pom-pts">
+                  <span className="rp-sr">{w.points} points</span>
+                  <span aria-hidden="true"><b className="score-num">{w.points}</b><small>pts</small></span>
+                </div>
+              </div>
+              {!compact && why(w.entryId)}
+            </div>
+          );
+        })}
+        {!compact && foot}
+      </section>
+      {compact && (
+        <details className="rp-more rp-why">
+          <summary>Why this player</summary>
+          {winners.map((w) => <div key={w.entryId}>{why(w.entryId)}</div>)}
+          {foot}
+        </details>
+      )}
+    </div>
   );
 }
 
 /* ---------- small shared pieces ---------- */
-function Strip({ m, id, communityId, matchId, figure, note }: { m: MatchState; id: string; communityId: string | null; matchId?: string; figure: React.ReactNode; note?: React.ReactNode }) {
-  const p = m.players[id];
-  return (
-    <div className="rp-strip">
-      <PlayerShirt m={m} id={id} communityId={communityId} />
-      <span className="grow">
-        <b><PlayerName m={m} id={id} communityId={communityId} matchId={matchId} /></b>
-        {p && <span className="rp-who-team"><TeamBadge name={side(m, p.side)} size="sm" /> {side(m, p.side)}</span>}
-        {note}
-      </span>
-      <span className="rp-fig">{figure}</span>
-    </div>
-  );
-}
-
 function Tiles({ m }: { m: MatchState }) {
   const f = matchFigures(m);
   const extras = f.extras.wide + f.extras.noball + f.extras.bye + f.extras.legbye + f.extras.penalty;
+  return <Strip label="Match figures" items={[[f.fours, "Fours"], [f.sixes, "Sixes"], [`${f.dotPercent}%`, "Dot balls"], [extras, "Extras"]]} />;
+}
+
+/** A small table of players: rank, shirt and short name (opens the player) and the figures. */
+function PlayerTable({ m, communityId, matchId, label, who, head, rows, pom, meId }: Common & { label: string; who: string; head: string[]; rows: { id: string; cells: React.ReactNode[] }[]; pom?: ReadonlySet<string>; meId?: string | null }) {
+  if (!rows.length) return null;
+  const short = shortsOf(m);
   return (
-    <div className="rp-tiles">
-      <div className="rp-tile"><b className="score-num">{f.fours}</b><span>Fours</span></div>
-      <div className="rp-tile"><b className="score-num">{f.sixes}</b><span>Sixes</span></div>
-      <div className="rp-tile"><b className="score-num">{f.dotPercent}%</b><span>Dot balls</span></div>
-      <div className="rp-tile"><b className="score-num">{extras}</b><span>Extras</span></div>
-    </div>
+    <WideTable className="r6-tbl r6-lead">
+      <table className="rp-tbl" aria-label={label}>
+        <thead><tr><th scope="col">#</th><th scope="col">{who}</th>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.id} className={meId === r.id ? "me" : undefined}>
+              <td>{i + 1}</td>
+              <td><div className="rp-who"><PlayerShirt m={m} id={r.id} communityId={communityId} /><span><b><PlayerName m={m} id={r.id} communityId={communityId} matchId={matchId} short={short} />{meId === r.id && <You />}</b>{pom?.has(r.id) && <AwardTags pom={1} series={0} />}</span></div></td>
+              {r.cells.map((c, k) => <td key={k}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </WideTable>
   );
 }
 
-const batFigure = (p: { bat: { runs: number; balls: number }[] }) => <><b>{p.bat.reduce((a, b) => a + b.runs, 0)}</b> <small className="muted">({p.bat.reduce((a, b) => a + b.balls, 0)})</small></>;
-const bowlFigure = (m: MatchState, p: { bowl: { wickets: number; runs: number; balls: number }[] }, withOvers: boolean) => (
-  <><b>{p.bowl.reduce((a, b) => a + b.wickets, 0)}/{p.bowl.reduce((a, b) => a + b.runs, 0)}</b>{withOvers && <> <small className="muted">({oversText(p.bowl.reduce((a, b) => a + b.balls, 0), m.rules.ballsPerOver)} ov)</small></>}</>
-);
+function Performers({ m, communityId, matchId, meId }: Common & { meId?: string | null }) {
+  const f = matchFigures(m), bpo = m.rules.ballsPerOver;
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  return (
+    <>
+      {f.topBatters.length > 0 && <h2 className="r6-sec">Top batters</h2>}
+      <PlayerTable m={m} communityId={communityId} matchId={matchId} meId={meId} label="Top batters" who="Batter" head={["R", "B"]}
+        rows={f.topBatters.map((p) => ({ id: p.entryId, cells: [<b key="r">{sum(p.bat.map((x) => x.runs))}</b>, sum(p.bat.map((x) => x.balls))] }))} />
+      {f.topBowlers.length > 0 && <h2 className="r6-sec">Top bowlers</h2>}
+      <PlayerTable m={m} communityId={communityId} matchId={matchId} meId={meId} label="Top bowlers" who="Bowler" head={["O", "R", "W"]}
+        rows={f.topBowlers.map((p) => ({ id: p.entryId, cells: [oversText(sum(p.bowl.map((x) => x.balls)), bpo), sum(p.bowl.map((x) => x.runs)), <b key="w">{sum(p.bowl.map((x) => x.wickets))}</b>] }))} />
+    </>
+  );
+}
 
 /* ---------- Summary ---------- */
-export function SummaryTab({ m, communityId, matchId, scorers, createdBy, showResult = true }: Common & { scorers: { name: string; balls: number }[]; createdBy: string | null; showResult?: boolean }) {
-  const f = matchFigures(m);
+export function SummaryTab({ m, communityId, matchId, scorers, createdBy, showResult = true, meId, after }: Common & {
+  scorers: { name: string; balls: number }[]; createdBy: string | null; showResult?: boolean;
+  /** The viewer's entry in this match (member report only). */
+  meId?: string | null;
+  /** Drawn between the folded points and the "Created by" line (the share fold of the member report). */
+  after?: React.ReactNode;
+}) {
+  const { players, pom } = computeMatchStats(m);
+  const winners = new Set(pom?.winners ?? []);
+  const ranked = [...players].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   return (
     <div className="stack">
       {showResult && m.result && <div className="banner green" role="status"><b style={{ fontSize: "1.05rem" }}>{m.result.text}</b></div>}
-      <PomCard m={m} communityId={communityId} matchId={matchId} />
-      <section className="rp-card">
-        <b>Top performers</b>
-        <div className="rp-strips">
-          {f.topBatters.map((p) => <Strip key={`b${p.entryId}`} m={m} id={p.entryId} communityId={communityId} matchId={matchId} figure={batFigure(p)} />)}
-          {f.topBowlers.map((p) => <Strip key={`w${p.entryId}`} m={m} id={p.entryId} communityId={communityId} matchId={matchId} figure={bowlFigure(m, p, true)} />)}
-        </div>
-      </section>
+      <PomCard m={m} communityId={communityId} matchId={matchId} compact />
       <Tiles m={m} />
+      <Performers m={m} communityId={communityId} matchId={matchId} meId={meId} />
+      {ranked.length > 0 && (
+        <details className="rp-more">
+          <summary>All player points</summary>
+          <PlayerTable m={m} communityId={communityId} matchId={matchId} meId={meId} label="All player points" who="Player" head={["Pts"]} pom={winners}
+            rows={ranked.map((p) => ({ id: p.entryId, cells: [<b key="p">{p.points}</b>] }))} />
+        </details>
+      )}
+      {after}
       <p className="rp-by muted small">
         Created by <b>{createdBy ?? "—"}</b>
         {scorers.length > 0 && <> · Scored by <b>{scorers.map((s) => `${s.name} (${s.balls} ball${s.balls === 1 ? "" : "s"})`).join(", ")}</b></>}
@@ -221,7 +269,9 @@ export function SummaryTab({ m, communityId, matchId, scorers, createdBy, showRe
 }
 
 /* ---------- Scorecard ---------- */
-function InningsCard({ m, inn, communityId, matchId }: { m: MatchState; inn: InningsState; communityId: string | null; matchId?: string }) {
+function InningsCard({ m, inn, communityId, matchId, pom, meId }: { m: MatchState; inn: InningsState; communityId: string | null; matchId?: string; pom: ReadonlySet<string>; meId?: string | null }) {
+  // a dot: a legal ball faced with no runs off the bat
+  const dots = (id: string) => inn.balls.filter((r) => r.striker === id && r.counted && r.batRuns === 0).length;
   const bpo = m.rules.ballsPerOver;
   const team = side(m, inn.batting);
   const batted = Object.values(inn.batters).sort((a, b) => a.order - b.order);
@@ -229,50 +279,59 @@ function InningsCard({ m, inn, communityId, matchId }: { m: MatchState; inn: Inn
   const bowlers = Object.values(inn.bowlers);
   const label = inn.superOver ? "Super over" : `Innings ${inn.index + 1}`;
   const name = inn.superOver ? `Super over: ${team}` : `${team}, innings ${inn.index + 1}`;
+  const short = shortsOf(m);
+  // the bowler's dot balls, fours and sixes given (members only: the shared report keeps the columns it had)
+  const stats = communityId === null ? null : computeMatchStats(m).players;
+  const given = (id: string) => stats?.find((p) => p.entryId === id)?.bowl.find((x) => x.innings === inn.index);
   return (
-    <section className="rp-card rp-innings">
+    <section className="rp-innings">
+      <p className="rp-inn-meta">{inn.superOver ? <span className="rp-so">Super over</span> : label} · run rate {runRate(inn, bpo).toFixed(2)}</p>
       <div className="rp-inn-head">
-        <TeamBadge name={team} size="md" />
-        <div className="rp-inn-title"><small>{inn.superOver ? <span className="rp-so">Super over</span> : label.toUpperCase()}</small><b>{team}</b></div>
-        <div className="rp-inn-score"><b className="score-num">{inn.runs}<span>/{inn.wickets}</span></b><small className="muted">{oversText(inn.legalBalls, bpo)} ov · RR {runRate(inn, bpo).toFixed(2)}</small></div>
+        <TeamBadge name={team} size="sm" />
+        <div className="rp-inn-title"><b>{team}</b></div>
+        <div className="rp-inn-score"><b className="score-num">{inn.runs}/{inn.wickets}</b> <small className="muted">{oversText(inn.legalBalls, bpo)} ov</small></div>
       </div>
-      <table className="rp-tbl" aria-label={`${name} batting`}>
-        <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
-        <tbody>
-          {batted.map((b) => (
-            <tr key={b.id}>
-              <td>
-                <div className="rp-who">
-                  <PlayerShirt m={m} id={b.id} communityId={communityId} />
-                  <span><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} />{b.status === "batting" && <span className="rp-star" aria-hidden="true">*</span>}</b><small className="muted">{dismissalText(m, b)}</small></span>
-                </div>
-              </td>
-              <td className={b.runs >= 30 ? "hi" : undefined}><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b).toFixed(1)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <WideTable className="r6-tbl r6-card">
+        <table className="rp-tbl" aria-label={`${name} batting`}>
+          <thead><tr><th scope="col">Batter</th><th scope="col">R</th><th scope="col">B</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col">0s</th><th scope="col">SR</th></tr></thead>
+          <tbody>
+            {batted.map((b) => (
+              <tr key={b.id} className={meId === b.id ? "me" : undefined}>
+                <td>
+                  <div className="rp-who">
+                    <PlayerShirt m={m} id={b.id} communityId={communityId} />
+                    <span><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} short={short} />{b.status === "batting" && <span className="rp-star" aria-hidden="true">*</span>}{meId === b.id && <You />}{pom.has(b.id) && <AwardTags pom={1} series={0} />}</b><small className="muted">{dismissalText(m, b)}</small></span>
+                  </div>
+                </td>
+                <td className={b.runs >= 30 ? "hi" : undefined}><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{dots(b.id)}</td><td>{strikeRate(b).toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </WideTable>
       {dnb.length > 0 && <p className="muted small rp-line">Did not bat: {dnb.map((p) => p.name).join(", ")}</p>}
-      <p className="small rp-line rp-extras"><span className="muted">Extras</span> <b>{totalExtras(inn)}</b> <span className="muted">(wides {inn.extras.wide}, no balls {inn.extras.noball}, byes {inn.extras.bye}, leg-byes {inn.extras.legbye}{inn.extras.penalty ? `, penalty ${inn.extras.penalty}` : ""})</span></p>
+      <p className="small rp-line"><span className="muted">Extras</span> <b>{totalExtras(inn)}</b> <span className="muted">(wides {inn.extras.wide}, no balls {inn.extras.noball}, byes {inn.extras.bye}, leg-byes {inn.extras.legbye}, penalty {inn.extras.penalty})</span></p>
       {inn.fow.length > 0 && (
-        <div className="rp-fow">
-          <p className="rp-eyebrow quiet">Fall of wickets</p>
-          <ul>
-            {inn.fow.map((w) => <li key={w.n} className="rp-chip"><b>{w.n}-{w.runs}</b> {m.players[w.player]?.name ?? "Player"} · {w.over} ov</li>)}
-          </ul>
-        </div>
+        <p className="muted small rp-line">Fall of wickets: {inn.fow.map((w, i) => <span key={w.n}>{i > 0 && ", "}{w.n}-{w.runs} (<PlayerName m={m} id={w.player} communityId={communityId} matchId={matchId} short={short} />, {w.over})</span>)}</p>
       )}
-      <table className="rp-tbl" aria-label={`${name} bowling`}>
-        <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
-        <tbody>
-          {bowlers.map((b) => (
-            <tr key={b.id}>
-              <td><div className="rp-who"><PlayerShirt m={m} id={b.id} communityId={communityId} /><span><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} /></b></span></div></td>
-              <td>{oversText(b.legalBalls, bpo)}</td><td>{b.maidens}</td><td>{b.runs}</td><td className={b.wickets > 0 ? "hi" : undefined}><b>{b.wickets}</b></td><td>{economy(b, bpo).toFixed(1)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <WideTable className="r6-tbl r6-lead r6-one">
+        <table className="rp-tbl" aria-label={`${name} bowling`}>
+          <thead><tr><th scope="col">Bowler</th><th scope="col">O</th><th scope="col">M</th><th scope="col">R</th><th scope="col">W</th>{stats && <><th scope="col">0s</th><th scope="col">4s</th><th scope="col">6s</th></>}<th scope="col">Econ</th></tr></thead>
+          <tbody>
+            {bowlers.map((b) => {
+              const g = given(b.id);
+              return (
+                <tr key={b.id} className={meId === b.id ? "me" : undefined}>
+                  <td><div className="rp-who"><PlayerShirt m={m} id={b.id} communityId={communityId} /><span><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} short={short} />{meId === b.id && <You />}</b></span></div></td>
+                  <td>{oversText(b.legalBalls, bpo)}</td><td>{b.maidens}</td><td>{b.runs}</td><td className={b.wickets > 0 ? "hi" : undefined}><b>{b.wickets}</b></td>
+                  {stats && <><td>{g?.dots ?? "–"}</td><td>{g?.fours ?? "–"}</td><td>{g?.sixes ?? "–"}</td></>}
+                  <td>{economy(b, bpo).toFixed(1)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </WideTable>
     </section>
   );
 }
@@ -283,8 +342,8 @@ function PartnershipCard({ m, inn, communityId, matchId }: { m: MatchState; inn:
   const max = Math.max(1, ...parts.map((p) => p.runs));
   const best = Math.max(...parts.map((p) => p.runs));
   return (
-    <section className="rp-card">
-      <b>Partnerships: {inn.superOver ? "super over" : `innings ${inn.index + 1}`}</b>
+    <section>
+      <b className="rp-sr">Partnerships: {inn.superOver ? "super over" : `innings ${inn.index + 1}`}</b>
       <ul className="rp-parts">
         {parts.map((p, i) => (
           <li key={i}>
@@ -300,16 +359,24 @@ function PartnershipCard({ m, inn, communityId, matchId }: { m: MatchState; inn:
   );
 }
 
-export function ScorecardTab({ m, communityId, matchId }: Common) {
-  const regular = m.innings.filter((i) => !i.superOver);
-  const supers = m.innings.filter((i) => i.superOver);
-  return (
+const inningsTab = (m: MatchState, i: InningsState) => `${i.superOver ? "Super over · " : ""}${side(m, i.batting)} ${i.runs}/${i.wickets}`;
+/** The words on an innings tab: the team's initials, as drawn (the full names when both teams share them). */
+const shortTab = (m: MatchState, team: string, score: string, superOver: boolean) => `${superOver ? "Super over · " : ""}${initials(m.sides[0]) === initials(m.sides[1]) ? team : initials(team)} ${score}`;
+const tabOf = (m: MatchState, i: InningsState) => ({ label: shortTab(m, side(m, i.batting), `${i.runs}/${i.wickets}`, !!i.superOver), name: inningsTab(m, i) });
+
+/** One innings at a time, as a cricket score site does. */
+export function ScorecardTab({ m, communityId, matchId, meId }: Common & { meId?: string | null }) {
+  const pom = new Set(computeMatchStats(m).pom?.winners ?? []);
+  const one = (inn: InningsState) => (
     <div className="stack">
-      <div className="rp-innings-cols">{regular.map((inn) => <InningsCard key={inn.index} m={m} inn={inn} communityId={communityId} matchId={matchId} />)}</div>
-      {supers.length > 0 && <div className="rp-innings-cols">{supers.map((inn) => <InningsCard key={inn.index} m={m} inn={inn} communityId={communityId} matchId={matchId} />)}</div>}
-      <div className="rp-innings-cols">{m.innings.map((inn) => <PartnershipCard key={inn.index} m={m} inn={inn} communityId={communityId} matchId={matchId} />)}</div>
+      <InningsCard m={m} inn={inn} communityId={communityId} matchId={matchId} pom={pom} meId={meId} />
+      {partnershipsOf(inn).length > 0 && (
+        <details className="rp-more"><summary>Partnerships</summary><PartnershipCard m={m} inn={inn} communityId={communityId} matchId={matchId} /></details>
+      )}
     </div>
   );
+  if (m.innings.length < 2) return m.innings[0] ? one(m.innings[0]) : null;
+  return <InningsTabs tabs={m.innings.map((i) => ({ key: `inn${i.index}`, ...tabOf(m, i), content: one(i) }))} />;
 }
 
 /* ---------- Ball by ball ---------- */
@@ -348,113 +415,112 @@ export function ballGroups(m: MatchState): InningsGroup[] {
 
 /** Every delivery in order, grouped by over, with the over and ball, who bowled to whom and what happened. */
 export function BallsTab({ m, communityId, matchId }: Common & { matchId: string }) {
+  const short = shortsOf(m);
+  const groups = ballGroups(m).map((g, i) => ({
+    ...g, tab: shortTab(m, g.team, g.score, !!m.innings[i]?.superOver),
+    overs: g.overs.map((o) => ({ ...o, short: short(o.bowler) })),
+  }));
   return (
     <div className="stack">
+      <BallsView innings={groups} communityId={communityId} matchId={matchId} />
       {communityId && <p className="muted small" style={{ margin: 0 }}>Every delivery, in order. Spotted a mistake? Tap the pencil on that ball: any member can, and the change is logged with their name.</p>}
-      <BallsView innings={ballGroups(m)} communityId={communityId} matchId={matchId} />
     </div>
   );
 }
 
 /* ---------- Over by over ---------- */
-export function OversTab({ m }: { m: MatchState }) {
+export function OversTab({ m, communityId = null, matchId }: { m: MatchState; communityId?: string | null; matchId?: string }) {
   const all = oversSummary(m);
-  const max = Math.max(1, ...all.map((o) => o.runs));
-  return (
-    <div className="stack">
-      <OversChart m={m} />
-      <div className="rp-innings-cols">
-        {m.innings.map((inn) => {
-          const overs = all.filter((o) => o.innings === inn.index);
-          return (
-            <section key={inn.index} className="rp-card">
-              <div className="rp-inn-head compact">
-                <TeamBadge name={side(m, inn.batting)} size="sm" />
-                <b>{inn.superOver ? "Super over" : `Innings ${inn.index + 1}`}: {side(m, inn.batting)}</b>
-              </div>
-              <ul className="rp-over-rows">
-                {overs.map((o) => (
-                  <li key={o.over}>
-                    <b className="rp-over-lbl">Over {o.over + 1}</b>
-                    <span className="rp-bar grow" aria-hidden="true"><span className={o.wickets ? "red" : "blue"} style={{ width: `${Math.max(4, (o.runs * 100) / max)}%` }} /></span>
-                    <span className="rp-over-fig small"><b>{o.runs}</b> runs{o.wickets ? <b className="rp-wk">, {o.wickets} wkt{o.wickets === 1 ? "" : "s"}</b> : ""}<br /><span className="muted">{m.players[o.bowler]?.name}</span></span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+  const short = shortsOf(m);
+  const one = (inn: InningsState) => {
+    let total = 0;
+    const groups = ballGroups(m).find((g) => g.key === `i${inn.index}`)!;
+    const overs = all.filter((o) => o.innings === inn.index);
+    return (
+      <div className="stack">
+        <OversChart team={side(m, inn.batting)} overs={overs} />
+        <WideTable className="r6-tbl r6-lead">
+          <table className="rp-tbl rp-overtbl" aria-label={`Overs, ${inningsTab(m, inn)}`}>
+            <thead><tr><th scope="col"><abbr title="Over">Ov</abbr></th><th scope="col">Bowler</th><th scope="col">R</th><th scope="col">W</th><th scope="col">Total</th><th scope="col">Balls</th></tr></thead>
+            <tbody>
+              {overs.map((o) => {
+                total += o.runs;
+                const balls = groups.overs.find((g) => g.number === o.over + 1)?.balls ?? [];
+                return (
+                  <tr key={o.over} aria-label={`Over ${o.over + 1}`}>
+                    <td>{o.over + 1}</td><td><PlayerName m={m} id={o.bowler} communityId={communityId} matchId={matchId} short={short} /></td><td><b>{o.runs}</b></td>
+                    <td className={o.wickets ? "rp-wk" : undefined}>{o.wickets}</td><td>{total}</td>
+                    <td><span className="rp-overballs">{balls.map((b) => <BallBubble key={b.id} b={b} />)}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </WideTable>
       </div>
-      <p className="muted small" style={{ margin: 0 }}>Blue bars are runs in the over. A red bar means a wicket fell (W).</p>
-    </div>
-  );
+    );
+  };
+  if (m.innings.length < 2) return m.innings[0] ? one(m.innings[0]) : null;
+  return <InningsTabs tabs={m.innings.map((i) => ({ key: `ov${i.index}`, ...tabOf(m, i), content: one(i) }))} />;
 }
 
 /* ---------- Match stats ---------- */
-export function StatsTab({ m, communityId, matchId }: Common) {
+export function StatsTab({ m, communityId, matchId, meId }: Common & { meId?: string | null }) {
   const f = matchFigures(m);
-  const regular = m.innings.filter((i) => !i.superOver);
   const bpo = m.rules.ballsPerOver;
-  const rates = regular.map((i) => ({ i, rate: i.legalBalls ? (i.runs * bpo) / i.legalBalls : 0 }));
-  const maxRate = Math.max(1, ...rates.map((r) => r.rate));
-  const ex = f.extras;
-  const parts = [
-    { k: "wide", label: "Wides", n: ex.wide, colour: "var(--gold)" },
-    { k: "noball", label: "No balls", n: ex.noball, colour: "var(--red)" },
-    { k: "bye", label: "Byes", n: ex.bye, colour: "var(--blue)" },
-    { k: "legbye", label: "Leg-byes", n: ex.legbye, colour: "#a78bfa" },
-    ...(ex.penalty ? [{ k: "penalty", label: "Penalty", n: ex.penalty, colour: "var(--orange)" }] : []),
-  ];
-  const total = parts.reduce((a, p) => a + p.n, 0);
-  const bestMax = Math.max(1, ...f.bestPartnerships.map((p) => p.runs));
+  const sides = [1, 2] as const;
+  const of = (s: Side) => m.innings.filter((i) => !i.superOver && i.batting === s);
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const figures = sides.map((s) => {
+    const inns = of(s), balls = inns.flatMap((i) => i.balls), legal = balls.filter((b) => b.counted);
+    const bat = balls.filter((b) => b.extra === null || b.extra === "noball");
+    const runs = sum(inns.map((i) => i.runs)), faced = sum(inns.map((i) => i.legalBalls));
+    const dots = legal.filter((b) => b.teamRuns === 0).length;
+    const extra = (k: "wide" | "noball" | "bye" | "legbye" | "penalty") => sum(inns.map((i) => i.extras[k]));
+    return {
+      score: inns.map((i) => `${i.runs}/${i.wickets}`).join(" & ") || "–", overs: oversText(faced, bpo), rate: faced ? ((runs * bpo) / faced).toFixed(2) : "–",
+      fours: bat.filter((b) => b.batRuns === 4).length, sixes: bat.filter((b) => b.batRuns === 6).length, dots, dotPct: legal.length ? `${Math.round((dots * 100) / legal.length)}%` : "–",
+      extras: sum(inns.map(totalExtras)), wide: extra("wide"), noball: extra("noball"), bye: extra("bye"), legbye: extra("legbye"), penalty: extra("penalty"),
+    };
+  });
+  const table = (label: string, rows: [string, keyof (typeof figures)[number]][]) => (
+    <WideTable className="r6-tbl">
+      <table className="rp-tbl rp-cmp" aria-label={label}>
+        <thead><tr><th scope="col">Measure</th>{sides.map((s) => <th key={s} scope="col">{side(m, s)}</th>)}</tr></thead>
+        <tbody>{rows.map(([name, key]) => <tr key={name}><td>{name}</td>{figures.map((x, i) => <td key={i}>{x[key]}</td>)}</tr>)}</tbody>
+      </table>
+    </WideTable>
+  );
+  const short = shortsOf(m);
   return (
     <div className="stack">
       <Tiles m={m} />
-      <section className="rp-card">
-        <b>Run rate</b>
-        <ul className="rp-rates">
-          {rates.map(({ i, rate }, k) => (
-            <li key={i.index}>
-              <TeamBadge name={side(m, i.batting)} size="sm" />
-              <span className="rp-rate-name">Run rate, {side(m, i.batting)}</span>
-              <span className="rp-bar grow" aria-hidden="true"><span className={k % 2 ? "blue" : "gold"} style={{ width: `${Math.max(3, (rate * 100) / maxRate)}%` }} /></span>
-              <b>{rate.toFixed(2)}</b>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="rp-card">
-        <b>Extras</b>
-        {total > 0 ? (
-          <span className="rp-stack" aria-hidden="true">{parts.filter((p) => p.n > 0).map((p) => <span key={p.k} style={{ flex: p.n, background: p.colour }} />)}</span>
-        ) : <p className="muted small" style={{ margin: "6px 0 0" }}>No extras.</p>}
-        <ul className="rp-legend tight">
-          {parts.map((p) => <li key={p.k}><span className="rp-swatch" style={{ background: p.colour }} aria-hidden="true" />{p.label} {p.n}</li>)}
-        </ul>
-        <p className="rp-sr">Wides {ex.wide} · no balls {ex.noball} · byes {ex.bye} · leg-byes {ex.legbye}{ex.penalty ? ` · penalty ${ex.penalty}` : ""}</p>
-      </section>
-      <section className="rp-card">
-        <b>Best partnerships</b>
-        <ul className="rp-parts">
-          {f.bestPartnerships.map((p, i) => (
-            <li key={i}>
-              <div className="rp-part-top">
-                <span><PlayerName m={m} id={p.a} communityId={communityId} matchId={matchId} />{p.b && <> &amp; <PlayerName m={m} id={p.b} communityId={communityId} matchId={matchId} /></>}</span>
-                <b>{p.runs} <small className="muted">({p.balls})</small></b>
-              </div>
-              <span className="rp-bar" aria-hidden="true"><span className={i === 0 ? "gold" : ""} style={{ width: `${Math.max(3, (p.runs * 100) / bestMax)}%` }} /></span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="rp-card">
-        <b>Top batters</b>
-        <div className="rp-strips">{f.topBatters.map((p) => <Strip key={p.entryId} m={m} id={p.entryId} communityId={communityId} matchId={matchId} figure={batFigure(p)} />)}</div>
-      </section>
-      <section className="rp-card">
-        <b>Top bowlers</b>
-        <div className="rp-strips">{f.topBowlers.map((p) => <Strip key={p.entryId} m={m} id={p.entryId} communityId={communityId} matchId={matchId} figure={bowlFigure(m, p, false)} />)}</div>
-      </section>
+      {table("The teams side by side", [["Score", "score"], ["Overs", "overs"], ["Run rate", "rate"], ["Fours", "fours"], ["Sixes", "sixes"], ["Dot balls", "dots"], ["Dot ball %", "dotPct"], ["Extras", "extras"]])}
+      <details className="rp-more">
+        <summary>Extras in detail</summary>
+        {table("Extras in detail", [["Wides", "wide"], ["No balls", "noball"], ["Byes", "bye"], ["Leg-byes", "legbye"], ["Penalty", "penalty"]])}
+      </details>
+      <details className="rp-more">
+        <summary>Best partnerships</summary>
+        <WideTable className="r6-tbl r6-wrap">
+          <table className="rp-tbl r6-pairs" aria-label="Best partnerships">
+            <thead><tr><th scope="col">#</th><th scope="col">Partnership</th><th scope="col">Runs</th><th scope="col">Balls</th></tr></thead>
+            <tbody>
+              {f.bestPartnerships.map((x, i) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td><PlayerName m={m} id={x.a} communityId={communityId} matchId={matchId} short={short} />{x.b && <> &amp; <PlayerName m={m} id={x.b} communityId={communityId} matchId={matchId} short={short} /></>}</td>
+                  <td><b>{x.runs}</b></td><td>{x.balls}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </WideTable>
+      </details>
+      <details className="rp-more">
+        <summary>Top batters and bowlers</summary>
+        <div className="stack"><Performers m={m} communityId={communityId} matchId={matchId} meId={meId} /></div>
+      </details>
     </div>
   );
 }
@@ -476,26 +542,30 @@ function iconFor(m: MatchState, text: string): RpIconName {
   return "dot";
 }
 
-function Correction({ c, tz }: { c: CorrectionRecord; tz?: string }) {
+function Correction({ c, tz, by }: { c: CorrectionRecord; tz?: string; by?: string | null }) {
+  const saved = tz && c.at ? when(c.at, tz) : "";
   return (
-    <div className="rp-corr">
-      {c.ballText && <p className="rp-corr-ball">{c.inningsLabel ? `${c.inningsLabel} · ` : ""}{c.ballText}</p>}
+    <section className="rp-card rp-corr" aria-label="Correction">
+      <span className="rp-corr-tag">Correction</span>
+      {c.ballText && <p className="rp-corr-ball"><b>{c.inningsLabel ? `${c.inningsLabel} · ` : ""}{c.ballText}</b></p>}
       {c.changes.length === 0 && <p className="rp-corr-ba"><span className="muted">Was</span> {c.before} <RpIcon name="swap" size={14} /> <span className="muted">Now</span> <b>{c.after}</b></p>}
-      {c.changes.length > 0 && (
-        <ul className="rp-corr-list">
-          {c.changes.map((x) => <li key={x.label}><span className="muted">{x.label}:</span> {x.from} &rarr; <b>{x.to}</b></li>)}
-        </ul>
+      {(c.changes.length > 0 || c.scores.length > 0 || (c.resultBefore && c.resultAfter && c.resultBefore !== c.resultAfter) || c.pomBefore !== c.pomAfter) && (
+        <WideTable className="r6-tbl r6-wrap">
+          <table className="rp-tbl rp-corr-tbl" aria-label="What the correction changed">
+            <thead><tr><th scope="col">Field</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
+            <tbody>
+              {[
+                ...c.changes.map((x) => [x.label, x.from, x.to] as const),
+                ...c.scores.map((x) => [x.label, x.before, x.after] as const),
+                ...(c.resultBefore && c.resultAfter && c.resultBefore !== c.resultAfter ? [["Result", c.resultBefore, c.resultAfter] as const] : []),
+                ...(c.pomBefore !== c.pomAfter ? [["Player of the Match", c.pomBefore ?? "none", c.pomAfter ?? "none"] as const] : []),
+              ].map(([label, was, now], i) => <tr key={i}><td>{label}</td><td>{was}</td><td><b>{now}</b></td></tr>)}
+            </tbody>
+          </table>
+        </WideTable>
       )}
-      {c.reason && <p className="rp-corr-why"><span className="muted">Reason:</span> {c.reason}</p>}
-      {(c.scores.length > 0 || (c.resultBefore && c.resultAfter && c.resultBefore !== c.resultAfter) || (c.pomBefore !== c.pomAfter)) && (
-        <ul className="rp-corr-list effect">
-          {c.scores.map((s) => <li key={s.label}><span className="muted">{s.label}:</span> {s.before} &rarr; <b>{s.after}</b></li>)}
-          {c.resultBefore && c.resultAfter && c.resultBefore !== c.resultAfter && <li><span className="muted">Result:</span> {c.resultBefore} &rarr; <b>{c.resultAfter}</b></li>}
-          {c.pomBefore !== c.pomAfter && <li><span className="muted">Player of the Match:</span> {c.pomBefore ?? "none"} &rarr; <b>{c.pomAfter ?? "none"}</b></li>}
-        </ul>
-      )}
-      {tz && c.at && <p className="muted small" style={{ margin: "4px 0 0" }}>Saved {when(c.at, tz)}</p>}
-    </div>
+      <p className="muted small rp-corr-why">{[c.reason ? `Reason: ${c.reason}` : "", by ? `by ${by}` : "", saved ? `Saved ${saved}` : ""].filter(Boolean).join(" · ")}</p>
+    </section>
   );
 }
 
@@ -506,54 +576,59 @@ function when(iso: string, tz: string): string {
 
 /**
  * The match log: what happened, who did it, and every correction made after the match. `corrections` (member report only)
- * adds what each correction changed; without it the list is the plain timeline, exactly the facts the public report always showed.
+ * adds what each correction changed (drawn above the list); without it the list is the plain log, exactly the facts the
+ * public report always showed.
  */
 export function ChangesTab({ m, corrections, tz }: { m: MatchState; corrections?: CorrectionRecord[]; tz?: string }) {
   let next = 0;
+  const details: { c: CorrectionRecord; by?: string | null }[] = [];
+  for (const t of m.timeline) {
+    if (!t.text.startsWith(CORRECTED) || !corrections) continue;
+    const c = corrections[next++];
+    if (c) details.push({ c, by: t.by });
+  }
   return (
-    <section className="rp-card">
-      <b>Changes during the match, and corrections after it</b>
-      {m.timeline.length === 0 ? <p className="muted small" style={{ margin: "6px 0 0" }}>Nothing was changed.</p> : (
+    <div className="stack">
+      <h2 className="rp-sr">Changes during the match, and corrections after it</h2>
+      {details.map((d, i) => <Correction key={i} c={d.c} tz={tz} by={d.by} />)}
+      {m.timeline.length === 0 ? <p className="rp-info">Nothing was changed.</p> : (
         <ol className="rp-tl">
           {m.timeline.map((t, i) => {
             const isCorr = t.text.startsWith(CORRECTED);
-            const c = isCorr && corrections ? corrections[next++] : undefined;
             const shownTime = tz && !isCorr && t.at ? when(t.at, tz) : "";
             return (
               <li key={i} className={`rp-tl-item${isCorr ? " corr" : ""}`}>
                 <span className="rp-tl-ic"><RpIcon name={iconFor(m, t.text)} size={16} /></span>
                 <div className="rp-tl-body">
                   <b>{t.text}</b>
-                  {t.by && <small className="muted">by {t.by}</small>}
-                  {shownTime && <small className="muted">{shownTime}</small>}
-                  {c && <Correction c={c} tz={tz} />}
+                  {(t.by || shownTime) && <small className="muted">{[t.by ? `by ${t.by}` : "", shownTime].filter(Boolean).join(" · ")}</small>}
                 </div>
               </li>
             );
           })}
         </ol>
       )}
-    </section>
+    </div>
   );
 }
 
 /* ---------- cards at the end of the page ---------- */
-export function PdfCard({ pdfBase, shareUrl, title, fileName, idSuffix = "" }: { pdfBase: string; shareUrl: string; title: string; fileName: string; idSuffix?: string }) {
+export function PdfCard({ pdfBase, shareUrl, title, fileName, idSuffix = "", bare }: { pdfBase: string; shareUrl: string; title: string; fileName: string; idSuffix?: string; /** Inside a fold that already says "PDF report". */ bare?: boolean }) {
   return (
-    <section className="rp-card" id={`pdf${idSuffix}`}>
-      <div className="rp-card-head"><b><RpIcon name="doc" size={18} /> PDF report</b></div>
+    <section className={bare ? "rp-pdf" : "rp-card rp-pdf"} id={`pdf${idSuffix}`}>
+      {!bare && <div className="rp-card-head"><b><RpIcon name="doc" size={18} /> PDF report</b></div>}
       <p className="muted small" style={{ margin: "4px 0 10px" }}>Open it, save it, or send it to WhatsApp or another app.</p>
       <PdfActions pdfBase={pdfBase} shareUrl={shareUrl} title={title} fileName={fileName} />
     </section>
   );
 }
 
-/** The "Scored with Indoor Khelo" call to action of the public report. */
+/** The call to action of the public report. */
 export function AppPromoCard() {
   return (
-    <section className="rp-card rp-promo">
-      <div className="rp-promo-head"><AppMark /><div><b>Scored with Indoor Khelo</b><p className="muted small" style={{ margin: "2px 0 0" }}>Score your own indoor cricket matches, with live scoring, stats and leaderboards.</p></div></div>
-      <Link href="/" className="btn gold">Open Indoor Khelo</Link>
+    <section className="rp-promo" aria-label="Indoor Khelo">
+      <Link href="/" className="btn gold">Open in Indoor Khelo</Link>
+      <p className="muted small">Scored with Indoor Khelo: live scoring, stats and leaderboards for your own indoor cricket matches.</p>
     </section>
   );
 }

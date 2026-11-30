@@ -6,7 +6,7 @@ import "./pp.css";
 import { useState } from "react";
 import CoinToss from "@/components/CoinToss";
 import { Chip, type Add } from "@/components/PadSheets";
-import { openersLine, chaseFor } from "@/components/padInfo";
+import { ballTone, openersLine, chaseFor } from "@/components/padInfo";
 import { IcAlert, IcCheck } from "@/components/PpIcons";
 import type { PadProps } from "@/components/ScoringPad";
 import Shirt from "@/components/Shirt";
@@ -14,8 +14,24 @@ import TeamBadge from "@/components/TeamBadge";
 import { battingSideFor } from "@/lib/engine/engine";
 import type { MatchState, PlayerEntry, ScoreEventBody, Side } from "@/lib/engine/types";
 
+/** The last over of the innings that has just ended, so a mistake in it is seen before the next one starts. */
+export function LastOver({ m }: { m: MatchState }) {
+  const prev = m.innings[m.innings.length - 1];
+  const last = prev?.balls[prev.balls.length - 1];
+  if (!prev || !last) return null;
+  return (
+    <div className="pp-lastover">
+      <small>LAST OVER · {m.sides[prev.batting - 1]} {prev.runs}/{prev.wickets}</small>
+      <div className="pp-balls">
+        {prev.balls.filter((b) => b.over === last.over).map((b) => <span key={b.eventId} className={`pp-ball ${ballTone(b)}`}>{b.label}</span>)}
+      </div>
+      <small className="muted">History also lets you correct any ball.</small>
+    </div>
+  );
+}
+
 /* ---------- starting the match, and each later innings ---------- */
-export function StartPanel({ mode, m, start, add }: { mode: "match" | "innings"; m: MatchState; start: PadProps["start"]; add: Add }) {
+export function StartPanel({ mode, m, start, add, extra }: { mode: "match" | "innings"; m: MatchState; start: PadProps["start"]; add: Add; extra?: React.ReactNode }) {
   const [winner, setWinner] = useState<"" | "1" | "2">(start.toss ? String(start.toss.winner) as "1" | "2" : "");
   const [decision, setDecision] = useState<"" | "bat" | "bowl">(start.toss?.decision ?? "");
   const [first, setFirst] = useState<"" | "1" | "2">(start.battingFirst ? String(start.battingFirst) as "1" | "2" : "");
@@ -102,10 +118,11 @@ export function StartPanel({ mode, m, start, add }: { mode: "match" | "innings";
           )}
           {winner && !decision && <p className="err pp-err"><IcAlert size={16} /> Choose what the toss winner decided.</p>}
           {!tossBat && (
-            <>
+            <details className="pp-notoss" open={tossMode === "manual" || !!first || undefined}>
+              <summary>Start with no toss</summary>
               <label className="lb" htmlFor="st-f">Batting first</label>
               <select id="st-f" className="field" value={first} onChange={(e) => { setFirst(e.target.value as "" | "1" | "2"); setStriker(""); setNon(""); setBowler(""); }}><option value="">Choose</option><option value="1">{sides[0]}</option><option value="2">{sides[1]}</option></select>
-            </>
+            </details>
           )}
         </>
       )}
@@ -114,6 +131,7 @@ export function StartPanel({ mode, m, start, add }: { mode: "match" | "innings";
           ? <div className="pp-card gold"><div><b>{sides[battingSide - 1]} need {chase} to win</b><span>from {overs} over{overs === 1 ? "" : "s"}. Choose the openers and the bowler.</span></div></div>
           : <div className="pp-card gold"><div><b>{sides[battingSide - 1]} bat{idx >= 2 ? ". One over each" : ""}.</b><span>{idx >= 2 ? "There is no bowler limit in a super over." : "Choose the openers and the bowler."}</span></div></div>
       )}
+      {extra}
       {battingSide && (
         <>
           <b className="pp-group-h">Striker (faces the first ball)</b>

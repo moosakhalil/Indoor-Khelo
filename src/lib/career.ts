@@ -69,7 +69,7 @@ export function careerOf(lines: MatchLine[]) {
     },
     fielding: { ...field, total: fieldTotal, matchesRecorded: lines.filter((l) => l.field.catches + l.field.caughtBowled + l.field.runOuts + l.field.stumpings > 0).length },
     record: { played, won, lost, tied, winPercent: ratio((won) * 100, played) },
-    awards: { count: awards.length, points: sum(awards, (l) => l.points), averagePoints: ratio(sum(lines, (l) => l.points), played), list: awards.map((l) => ({ matchId: l.matchId, points: l.points, when: l.when, opponent: l.opponent })) },
+    awards: { series: 0, count: awards.length, points: sum(awards, (l) => l.points), averagePoints: ratio(sum(lines, (l) => l.points), played), list: awards.map((l) => ({ matchId: l.matchId, points: l.points, when: l.when, opponent: l.opponent })) },
   };
 }
 
@@ -108,12 +108,14 @@ export const STATS: StatDef[] = [
   { key: "maidens", label: "Maidens", group: "bowling", value: (c) => c.bowling.maidens },
   { key: "threew", label: "3-wicket hauls", group: "bowling", value: (c) => c.bowling.threeWicketHauls },
   { key: "best", label: "Best bowling (wickets)", group: "bowling", value: (c) => c.bowling.best?.wickets ?? 0 },
+  { key: "dismissals", label: "All dismissals", group: "fielding", value: (c) => c.fielding.total },
   { key: "catches", label: "Catches", group: "fielding", value: (c) => c.fielding.catches + c.fielding.caughtBowled },
   { key: "runouts", label: "Run-outs", group: "fielding", value: (c) => c.fielding.runOuts },
   { key: "stumpings", label: "Stumpings", group: "fielding", value: (c) => c.fielding.stumpings },
-  { key: "dismissals", label: "All dismissals", group: "fielding", value: (c) => c.fielding.total },
   { key: "pom", label: "Player of the Match awards", group: "awards", value: (c) => c.awards.count },
   { key: "pom_points", label: "Player of the Match points", group: "awards", value: (c) => c.awards.points },
+  { key: "pos", label: "Player of the Series awards", group: "awards", value: (c) => c.awards.series },
+  { key: "won", label: "Matches won", group: "matches", value: (c) => c.record.won },
   { key: "played", label: "Matches played", group: "matches", value: (c) => c.matches },
   { key: "win_pct", label: "Win percentage", group: "matches", value: (c) => c.record.winPercent, qualifies: matchQ, rule: "Needs at least 3 matches", decimals: 1, suffix: "%" },
 ];
@@ -124,7 +126,33 @@ export const GROUPS: { key: StatDef["group"]; label: string }[] = [
 
 export type BoardRow = { userId: string; name: string; number: number | null; value: number | null; ranked: boolean; rank: number | null; tied: boolean; note: string | null };
 
-/** Every member is listed. Ranked members come first; rate stats below the minimum are listed last with a note. Ties share a rank. */
+/** How equal figures are split (decided 2026-11-29): runs then strike rate; wickets then average then economy. true = lower is better. */
+export const TIE_BREAKS: Record<StatDef["group"], readonly (readonly [string, boolean?])[]> = {
+  batting: [["runs"], ["bat_sr"]],
+  bowling: [["wickets"], ["bowl_avg", true], ["economy", true]],
+  fielding: [["dismissals"], ["catches"]],
+  awards: [["pom"], ["pom_points"]],
+  matches: [["won"], ["win_pct"]],
+};
+export const TIE_TEXT: Record<StatDef["group"], string> = {
+  batting: "Equal figures: more runs first, then strike rate.",
+  bowling: "Equal figures: more wickets, then the better average, then economy.",
+  fielding: "Equal figures: more dismissals, then catches.",
+  awards: "Equal figures: more awards, then points.",
+  matches: "Equal figures: more wins, then win percentage.",
+};
+
+/** The tie-break figures of one career, worked out without the minimums so they can always be compared. */
+function tieValues(c: Career, group: StatDef["group"]): number[] {
+  return TIE_BREAKS[group].map(([key, low]) => {
+    const v = STATS.find((s) => s.key === key)!.value(c);
+    return v === null ? Number.NEGATIVE_INFINITY : low ? -v : v;
+  });
+}
+const byTie = (a: number[], b: number[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! > b[i]! ? -1 : 1; return 0; };
+
+/** Every member is listed. Ranked members come first; rate stats below the minimum are listed last with a note. Equal figures
+ *  are split by the tie-breaks; a rank is shared only when those are equal too. */
 export function buildBoard(
   members: { userId: string; name: string; number: number | null; career: Career }[], def: StatDef, flip = false,
 ): BoardRow[] {
@@ -134,10 +162,11 @@ export function buildBoard(
     const ranked = def.qualifies ? def.qualifies(m.career) && v !== null : true;
     return { userId: m.userId, name: m.name, number: m.number, value: v ?? (def.qualifies ? null : 0), ranked, rank: null as number | null, tied: false, note: ranked ? null : def.rule ?? "No data yet" };
   });
-  const rankedRows = rows.filter((r) => r.ranked).sort((a, b) => (lowFirst ? a.value! - b.value! : b.value! - a.value!) || a.name.localeCompare(b.name));
+  const ties = new Map(members.map((m) => [m.userId, tieValues(m.career, def.group)] as const));
+  const rankedRows = rows.filter((r) => r.ranked).sort((a, b) => (lowFirst ? a.value! - b.value! : b.value! - a.value!) || byTie(ties.get(a.userId)!, ties.get(b.userId)!) || a.name.localeCompare(b.name));
   let rank = 0;
   rankedRows.forEach((r, i) => {
-    if (i === 0 || r.value !== rankedRows[i - 1]!.value) rank = i + 1;
+    if (i === 0 || r.value !== rankedRows[i - 1]!.value || byTie(ties.get(r.userId)!, ties.get(rankedRows[i - 1]!.userId)!) !== 0) rank = i + 1;
     r.rank = rank;
   });
   for (const r of rankedRows) r.tied = rankedRows.filter((x) => x.rank === r.rank).length > 1;

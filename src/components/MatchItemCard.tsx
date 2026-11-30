@@ -1,15 +1,17 @@
-// One match in the list. Both team badges, the status, when and where, the score or the result, and the viewer's own reply.
-// The list card is deliberately quiet: it shows only YOUR reply, never how many people said yes, no or nothing.
+// One match in the list, as drawn. Live: a red-edged card with both scores. Upcoming: a tag with the time, the two teams
+// on one line and the viewer's own reply. Results: a compact row (date · overs, both scores, the result in gold).
+// The list is deliberately quiet: it shows only YOUR reply, never how many people said yes, no or nothing.
 import "./b4.css";
+import "./standings.css";
+import "./m6.css";
 import Link from "next/link";
 import { setAvailabilityAction } from "@/app/actions4";
 import { IconCheck, IconCross } from "@/components/B4Icons";
 import MatchRowMenu from "@/components/MatchRowMenu";
+import { PomName } from "@/components/Awards";
 import TeamBadge from "@/components/TeamBadge";
 import { STATUS_LABEL } from "@/lib/matchRules";
-import { isNotStarted, titleOf, type MatchItem } from "@/lib/matchList";
-
-const TONE: Record<string, string> = { draft: "", scheduled: "gold", live: "green", paused: "gold", completed: "green", postponed: "", cancelled: "red", abandoned: "red" };
+import { GROUP_OF, isNotStarted, titleOf, type MatchItem } from "@/lib/matchList";
 
 export function ReplyLine({ communityId, m }: { communityId: string; m: MatchItem }) {
   if (!isNotStarted(m.status)) return null;
@@ -18,15 +20,15 @@ export function ReplyLine({ communityId, m }: { communityId: string; m: MatchIte
       <input type="hidden" name="communityId" value={communityId} />
       <input type="hidden" name="matchId" value={m.id} />
       <input type="hidden" name="next" value="list" />
-      <button name="answer" value="in" className="ml-btn in" aria-label={`I’m in for ${titleOf(m)}`}>I’m in</button>
-      <button name="answer" value="out" className="ml-btn out" aria-label={`Can’t make it to ${titleOf(m)}`}>Can’t make it</button>
+      <button name="answer" value="in" className="btn gold small" aria-label={`I’m in for ${titleOf(m)}`}>I’m in</button>
+      <button name="answer" value="out" className="btn small" aria-label={`Can’t make it to ${titleOf(m)}`}>Can’t make it</button>
     </form>
   );
   if (!m.myAnswer) {
     return (
       <div className="ml-reply">
-        <span className="ml-pill none">{"You have not replied"}</span>
         {buttons}
+        <small className="m6-noreply">{"You have not replied"}</small>
       </div>
     );
   }
@@ -42,37 +44,80 @@ export function ReplyLine({ communityId, m }: { communityId: string; m: MatchIte
   );
 }
 
-export default function MatchItemCard({ communityId, m }: { communityId: string; m: MatchItem }) {
+export default function MatchItemCard({ communityId, m, showVenue }: {
+  communityId: string; m: MatchItem;
+  /** Result rows show the venue only while searching (otherwise it is on the match page). */
+  showVenue?: boolean;
+}) {
   const title = titleOf(m);
-  const live = m.status === "live" || m.status === "paused";
-  const past = m.status === "completed" || m.status === "abandoned";
+  const group = GROUP_OF[m.status];
+  const live = group === "live";
+  const past = group === "past";
+  const upcoming = group === "upcoming";
+  const overs = `${m.overs} overs`;
+
+  // The small line on top: what it says depends on the group.
+  let tag: React.ReactNode = null;
+  let line: string;
+  if (live) {
+    tag = <span className="m6-tag red">{m.status === "paused" ? "PAUSED" : "LIVE"}<span className="m6-sr"> {STATUS_LABEL[m.status]}</span></span>;
+    line = [overs, m.venue].filter(Boolean).join(" · ");
+  } else if (upcoming) {
+    const scheduled = m.status === "scheduled";
+    tag = <span className={`m6-tag${m.status === "postponed" ? " orange" : ""}`}>{scheduled ? <><span className="m6-sr">{STATUS_LABEL[m.status]} </span>{m.when}</> : STATUS_LABEL[m.status]}</span>;
+    line = [scheduled ? "" : m.when, overs, m.venue].filter(Boolean).join(" · ");
+  } else {
+    if (m.status !== "completed") tag = <span className="m6-tag out">{STATUS_LABEL[m.status]}</span>;
+    line = [m.day || m.when, overs, m.matchNo ? `Match ${m.matchNo}` : "", showVenue ? m.venue : ""].filter(Boolean).join(" · ");
+  }
+
+  const mineRing = (own: boolean, name: string) => (
+    <span className={own ? "ml-mine" : undefined}><TeamBadge name={name} size="sm" label={own ? `Team ${name}, your team` : undefined} /></span>
+  );
+  const side = (pos: 1 | 2) => {
+    const name = pos === 1 ? m.side1 : m.side2;
+    const own = pos === 1 ? m.mine1 : m.mine2;
+    const score = m.sideScores?.[pos - 1];
+    const strong = live ? m.batting === pos : m.winner === pos;
+    const dim = live ? !!m.batting && m.batting !== pos : !!m.winner && m.winner !== pos;
+    return (
+      <span className={`ml-line${m.winner === pos ? " won" : strong ? " bat" : ""}${dim ? " dim" : ""}`}>
+        {mineRing(own, name)}
+        <span className="ml-team">{name}</span>
+        {score ? <b className="ml-fig">{score}</b> : null}
+        {m.sideScores ? <em>{m.sideOvers?.[pos - 1] ?? ""}</em> : null}
+      </span>
+    );
+  };
+
   return (
-    <article className={`ml-card${m.mine1 || m.mine2 ? " mine" : ""}`} data-status={m.status}>
-      <div className="ml-badges">
-        <span className={m.mine1 ? "ml-mine" : undefined}><TeamBadge name={m.side1} size="sm" label={m.mine1 ? `Team ${m.side1}, your team` : undefined} /></span>
-        <span className={m.mine2 ? "ml-mine" : undefined}><TeamBadge name={m.side2} size="sm" label={m.mine2 ? `Team ${m.side2}, your team` : undefined} /></span>
-      </div>
-      <div className="ml-body">
-        <div className="ml-head">
-          <Link href={`/c/${communityId}/matches/${m.id}`} className="ml-title">{title}</Link>
-          <MatchRowMenu communityId={communityId} matchId={m.id} status={m.status} side1={m.side1} side2={m.side2} canManage={m.canManage} />
-        </div>
+    <article className={`ml-card m6-${group}${m.mine1 || m.mine2 ? " mine" : ""}`} data-status={m.status}>
+      <div className="ml-head">
         <div className="ml-meta">
-          <span className={`chip ${TONE[m.status] ?? ""} ml-status`}>{m.status === "live" && <span className="ml-dot" aria-hidden="true" />}{STATUS_LABEL[m.status]}</span>
-          {m.isNew && <span className="chip gold ml-status">New</span>}
+          {tag}
+          {m.isNew && <span className="m6-tag gold">New</span>}
+          <small className="ml-when">{line}</small>
         </div>
-        <small className="ml-when">{m.when}{m.venue ? ` · ${m.venue}` : ""} · {m.overs} overs</small>
-        {live && m.score && (
-          <div className="ml-score"><b>{m.score}</b>{m.scoreSub && <small>{m.scoreSub}</small>}{m.chase && <span className="ml-chase">{m.chase}</span>}</div>
-        )}
-        {live && m.status === "paused" && <small className="ml-when">Paused</small>}
-        {past && (m.score || m.result) && (
-          <div className="ml-score">{m.score && <b>{m.score}</b>}{m.result && <span className="ml-result">{m.result}</span>}</div>
-        )}
-        {m.status === "cancelled" && <small className="ml-when">Cancelled</small>}
-        {m.status === "draft" && <small className="ml-when">Nobody is told until you set a date.</small>}
-        <ReplyLine communityId={communityId} m={m} />
+        <MatchRowMenu communityId={communityId} matchId={m.id} status={m.status} side1={m.side1} side2={m.side2} canManage={m.canManage} />
       </div>
+      <Link href={`/c/${communityId}/matches/${m.id}`} className={`ml-title${upcoming || m.status === "cancelled" ? " m6-vs" : ""}`} aria-label={title}>
+        {upcoming || m.status === "cancelled" ? (
+          <>
+            {mineRing(m.mine1, m.side1)}<span className="ml-team">{m.side1}</span>
+            <span className="m6-v" aria-hidden="true">v</span>
+            <span className="ml-team">{m.side2}</span>{mineRing(m.mine2, m.side2)}
+          </>
+        ) : (
+          <>{side(1)}{side(2)}</>
+        )}
+      </Link>
+      {live && !m.sideScores && m.score && <div className="ml-score"><b>{m.score}</b>{m.scoreSub && <small>{m.scoreSub}</small>}</div>}
+      {live && m.chase && <p className="ml-result">{m.chase}</p>}
+      {past && !m.sideScores && m.score && <div className="ml-score"><b>{m.score}</b></div>}
+      {past && m.result && <p className="ml-result">{m.result}</p>}
+      {past && m.pom && <PomName name={m.pom} className="ml-pom" />}
+      {m.status === "draft" && <small className="ml-when">Nobody is told until you set a date.</small>}
+      <ReplyLine communityId={communityId} m={m} />
     </article>
   );
 }

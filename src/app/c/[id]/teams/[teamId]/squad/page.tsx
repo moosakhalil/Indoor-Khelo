@@ -4,6 +4,8 @@ import Frame from "@/components/Frame";
 import SquadEditor from "@/components/SquadEditor";
 import { listApprovedMembers, requireMember } from "@/lib/community";
 import { requireAcceptedUser } from "@/lib/session";
+import { MIN_PLAYERS } from "@/lib/teamList";
+import "@/components/cr.css";
 import { getTeam, listSquad } from "@/lib/teams";
 
 export const metadata: Metadata = { title: "Edit squad" };
@@ -18,7 +20,7 @@ export default async function SquadPage({ params, searchParams }: { params: Prom
   if (!team) notFound();
   const [members, squad] = await Promise.all([listApprovedMembers(id), listSquad(teamId)]);
   return (
-    <Frame communityId={id} title={`${team.name} squad`} back={isNew ? undefined : `/c/${id}/teams/${teamId}`}>
+    <Frame communityId={id} title="Squad" subtitle={<span className="cr-sub">{team.name}{squad.length < MIN_PLAYERS ? ` · needs ${MIN_PLAYERS}+` : ""}</span>} back={isNew ? undefined : `/c/${id}/teams/${teamId}`} task>
       <SquadEditor
         communityId={id}
         teamId={teamId}

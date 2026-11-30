@@ -1,6 +1,7 @@
 // Phase 5: saving the scoring log, and the scoring lock (one member, one device, at a time).
 // Every event is checked by the same engine the phone uses, so nothing wrong is ever saved, and every change
 // to the match (status, overs, players) is worked out from the log afterwards.
+import { nameNow, withSideNames } from "@/lib/teamNames";
 import type { PoolClient } from "pg";
 import { one, query, tx } from "@/lib/db";
 import { isUuid } from "@/lib/community";
@@ -28,9 +29,13 @@ export async function getLock(communityId: string, matchId: string): Promise<Loc
 }
 
 export async function loadEvents(matchId: string): Promise<ScoreEvent[]> {
-  const rows = await query<{ id: string; seq: number; type: string; payload: unknown; reason: string | null; actor_name: string; client_at: Date | null }>(
-    "select id, seq, type, payload, reason, actor_name, client_at from match_event where match_id = $1 order by seq", [matchId]);
-  return rows.map((r) => ({ id: r.id, seq: r.seq, type: r.type, payload: r.payload, reason: r.reason ?? undefined, by: r.actor_name, at: r.client_at?.toISOString() }) as ScoreEvent);
+  const [rows, sides] = await Promise.all([
+    query<{ id: string; seq: number; type: string; payload: unknown; reason: string | null; actor_name: string; client_at: Date | null }>(
+      "select id, seq, type, payload, reason, actor_name, client_at from match_event where match_id = $1 order by seq", [matchId]),
+    query<{ name: string }>(`select ${nameNow("s")} as name from match_side s where s.match_id = $1 order by s.position`, [matchId]),
+  ]);
+  const events = rows.map((r) => ({ id: r.id, seq: r.seq, type: r.type, payload: r.payload, reason: r.reason ?? undefined, by: r.actor_name, at: r.client_at?.toISOString() }) as ScoreEvent);
+  return withSideNames(events, sides.map((s) => s.name));
 }
 
 /** Who scored, for "Scored by": every member who recorded balls, with how many. */
@@ -40,12 +45,12 @@ export async function scorersOf(matchId: string): Promise<{ name: string; balls:
 }
 
 /** The match as the database knows it before the first ball: used to start a match and to check the start event. */
-export async function startSnapshot(communityId: string, matchId: string): Promise<{ base: Omit<StartPayload, "battingFirst" | "toss">; toss: StartPayload["toss"]; battingFirst: Side | null; status: string } | null> {
+export async function startSnapshot(communityId: string, matchId: string): Promise<{ base: Omit<StartPayload, "battingFirst" | "toss">; toss: StartPayload["toss"]; battingFirst: Side | null; status: string; savedSides: [string, string] } | null> {
   if (!isUuid(matchId)) return null;
   const m = await one<{ status: string; overs: number; players_per_side: number; rules: Rules; toss_winner_side: number | null; toss_decision: "bat" | "bowl" | null; batting_first_side: number | null }>(
     "select status, overs, players_per_side, rules, toss_winner_side, toss_decision, batting_first_side from cricket_match where id = $1 and community_id = $2", [matchId, communityId]);
   if (!m) return null;
-  const sides = await query<{ position: number; name: string }>("select position, name from match_side where match_id = $1 order by position", [matchId]);
+  const sides = await query<{ position: number; name: string; saved: string }>(`select s.position, ${nameNow("s")} as name, s.name as saved from match_side s where s.match_id = $1 order by s.position`, [matchId]);
   const players = await query<{ id: string; position: 1 | 2; user_id: string | null; guest_name: string | null; name: string; number: number | null }>(
     `select p.id, s.position, p.user_id, p.guest_name, coalesce(p.guest_name, u.name) as name,
             case when p.guest_name is null then cm.player_number else null end as number
@@ -60,6 +65,7 @@ export async function startSnapshot(communityId: string, matchId: string): Promi
     toss: m.toss_winner_side && m.toss_decision ? { winner: m.toss_winner_side as Side, decision: m.toss_decision } : null,
     battingFirst: (m.batting_first_side as Side | null) ?? null,
     status: m.status,
+    savedSides: [sides[0]!.saved, sides[1]!.saved],
   };
 }
 
@@ -186,7 +192,7 @@ async function canonicalStart(communityId: string, matchId: string, ev: Extract<
   const snap = await startSnapshot(communityId, matchId);
   if (!snap) return { ok: false, reason: "That match could not be found." };
   const p = ev.payload;
-  if (!sameJson(p.sides, snap.base.sides) || p.overs !== snap.base.overs || p.playersPerSide !== snap.base.playersPerSide || !sameJson(p.rules, snap.base.rules)) {
+  if (p.overs !== snap.base.overs || p.playersPerSide !== snap.base.playersPerSide || !sameJson(p.rules, snap.base.rules)) {
     return { ok: false, reason: "The match setup changed since this screen was opened. Reload the page and start again." };
   }
   const have = new Map(snap.base.players.map((x) => [x.id, x]));
@@ -196,6 +202,7 @@ async function canonicalStart(communityId: string, matchId: string, ev: Extract<
     if (!real || real.side !== pl.side || real.userId !== pl.userId || real.kind !== pl.kind) return { ok: false, reason: "The lineups changed since this screen was opened. Reload the page and start again." };
     p.players[i] = real;   // names and numbers come from the database, never from the phone
   }
+  p.sides = snap.savedSides;   // team names too: the record keeps the names saved with the match
   return { ok: true };
 }
 

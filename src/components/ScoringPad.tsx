@@ -12,7 +12,7 @@ import PadMoreMenu from "@/components/PadMore";
 import { PadNotices, PadStatusBar } from "@/components/PadStatus";
 import { IcAlert, IcCard, IcCheck, IcClock, IcHistory, IcRefresh, IcZap } from "@/components/PpIcons";
 import { lastActionText, outNote, overNote, WORDS } from "@/components/padInfo";
-import { StartPanel } from "@/components/PadStart";
+import { LastOver, StartPanel } from "@/components/PadStart";
 import {
   BatterSheet, BowlerSheet, ByeSheet, CreaseSheet, EditSheet, EndInningsSheet, EndMatchSheet, GuideSheet, LateSheet, LimitSheet, OrderSheet,
   OutSheet, OversSheet, PenaltySheet, PlayersSheet, RetireSheet, ScorecardSheet, Sheet, SubSheet, TargetSheet, type Add,
@@ -57,6 +57,7 @@ export default function ScoringPad(props: PadProps) {
   const [sheet, setSheet] = useState<Sheet_>(null);
   const [hiddenAt, setHiddenAt] = useState(-1);
   const [flash, setFlash] = useState<"six" | "wicket" | null>(null);
+  const [rematchAsked, setRematchAsked] = useState(false);
   // The record lives in this ref and is changed only through commit(), never from a stale screen value, so two things
   // happening at once (a tap and a send finishing) cannot undo each other. The state below only drives drawing.
   const store = useRef<{ confirmed: ScoreEvent[]; pending: OutboxItem[] }>({ confirmed: serverEvents, pending: [] });
@@ -217,6 +218,10 @@ export default function ScoringPad(props: PadProps) {
     } else if (lastBody.type === "undo") {
       setMsg({ tone: "mute", long: true, text: `Undone: ${undoText || "the last action"}` });
       navigator.vibrate?.(12);
+    } else if (lastBody.type === "swap_strike" && after.ok) {
+      const on = activeInnings(after.state)?.striker;
+      setMsg({ tone: "green", text: "Strike swapped.", sub: on ? `${after.state.players[on]?.name ?? "Batter"} is on strike` : undefined });
+      navigator.vibrate?.(12);
     } else if (!silent) {
       setMsg({ tone: "green", text: "Saved." });
     }
@@ -231,6 +236,13 @@ export default function ScoringPad(props: PadProps) {
 
   const newId = useCallback(() => crypto.randomUUID(), []);
   const close = useCallback(() => setSheet(null), []);
+
+  const wantRematch = rematchAsked && m?.phase === "finished" && pending.length === 0;
+  useEffect(() => {
+    if (!wantRematch) return;
+    setRematchAsked(false);
+    router.push(`${props.matchHref}/rematch`);
+  }, [wantRematch, router, props.matchHref]);
 
   if (!m) {
     return (
@@ -265,6 +277,10 @@ export default function ScoringPad(props: PadProps) {
   // a panel is open over the pad: the message moves to the top so it never covers the panel's buttons
   const sheetOpen = sheet !== null || (!!live && promptOpen && (needBatter || needBowler));
   const reportHref = `/c/${communityId}/matches/${matchId}/report`;
+  const rematchHref = `${props.matchHref}/rematch`;
+  // the strike can be changed from the board only while the scoring keys work
+  const canSwap = !blocked && !armed && !!live?.striker && !!live.nonStriker;
+
   const dropCount = held.length ? pending.filter((p) => p.seq >= Math.min(...held.map((h) => h.seq))).length : 0;
   const undoWide = (label: string) => (
     <div className="pp-undo-wide">
@@ -298,7 +314,8 @@ export default function ScoringPad(props: PadProps) {
             onNotNow={async () => { await lockAction(communityId, matchId, "decline", deviceId()); setRequester(null); }}
             onMove={async () => { await lockAction(communityId, matchId, "take", deviceId()); setOtherDevice(false); router.refresh(); }}
           />
-          <PadBoard m={m} pendingIds={pendingIds} heldIds={heldIds} pre={{ sides: start.base.sides, overs: start.base.overs, playersPerSide: start.base.playersPerSide }} onBall={live ? (id) => { setEditBall(id); setSheet("edit"); } : undefined} />
+          <PadBoard m={m} pendingIds={pendingIds} heldIds={heldIds} pre={{ sides: start.base.sides, overs: start.base.overs, playersPerSide: start.base.playersPerSide }} onBall={live ? (id) => { setEditBall(id); setSheet("edit"); } : undefined}
+            onSwap={canSwap ? () => add([{ type: "swap_strike", payload: {} }]) : undefined} />
         </div>
 
         <div className="pp-dockw">
@@ -306,7 +323,12 @@ export default function ScoringPad(props: PadProps) {
             {!m.started ? (
               <StartPanel mode="match" m={m} start={start} add={add} />
             ) : m.phase === "need_innings" ? (
-              <StartPanel mode="innings" m={m} start={start} add={add} />
+              <StartPanel mode="innings" m={m} start={start} add={add} extra={(
+                <>
+                  <LastOver m={m} />
+                  {canUndo && !lockLost && !otherDevice && undoWide(lastEff?.type === "ball" ? "Undo the last ball" : "Undo the last action")}
+                </>
+              )} />
             ) : m.phase === "level_prompt" ? (
               <div className="pp-panel">
                 <div className="pp-card gold"><b>The scores are level.</b><span>Play a super over?</span></div>
@@ -319,6 +341,7 @@ export default function ScoringPad(props: PadProps) {
             ) : m.phase === "result" ? (
               <div className="pp-panel">
                 <button type="button" className="btn gold pp-big" onClick={() => add([{ type: "finish", payload: {} }])}>Finish match: {m.result?.text}</button>
+                <button type="button" className="btn ghost pp-big" onClick={() => { if (add([{ type: "finish", payload: {} }])) setRematchAsked(true); }}>Finish and rematch</button>
                 <p className="pp-card gold"><span>Finishing locks the scorecard. Player of the Match is worked out automatically from points (runs, wickets, catches and the winning side) and shown on the match report.</span></p>
                 {canUndo && undoWide("Undo the last action")}
               </div>
@@ -326,6 +349,7 @@ export default function ScoringPad(props: PadProps) {
               <div className="pp-panel">
                 <div className="pp-card green"><span className="pp-card-ico" aria-hidden="true"><IcCheck size={22} /></span><div><b>{m.result?.text ?? "Match finished"}</b><span>The scorecard is locked. Corrections are made from the match page.</span></div></div>
                 {waiting === 0 ? <Link href={reportHref} className="btn gold pp-big">Open the match report</Link> : <p className="pp-card info"><span>The report opens once every ball has been sent.</span></p>}
+                {waiting === 0 && <Link href={rematchHref} className="btn ghost pp-big">Rematch</Link>}
                 <Link href={props.matchHref} className="btn ghost pp-big">Back to the match</Link>
               </div>
             ) : needBatter && live ? (
@@ -388,11 +412,11 @@ export default function ScoringPad(props: PadProps) {
       </div>
 
       {/* prompts that appear by themselves */}
-      {sheet === null && live && needBatter && promptOpen && <BatterSheet {...common} close={() => setHiddenAt(events.length)} />}
-      {sheet === null && live && needBowler && !needBatter && promptOpen && <BowlerSheet {...common} title={`Pick bowler for over ${Math.floor(live.legalBalls / m.rules.ballsPerOver) + 1}`} close={() => setHiddenAt(events.length)} />}
+      {sheet === null && live && needBatter && promptOpen && <BatterSheet {...common} close={() => setHiddenAt(events.length)} onUndo={canUndo ? undo : undefined} />}
+      {sheet === null && live && needBowler && !needBatter && promptOpen && <BowlerSheet {...common} title={`Pick bowler for over ${Math.floor(live.legalBalls / m.rules.ballsPerOver) + 1}`} close={() => setHiddenAt(events.length)} onUndo={canUndo ? undo : undefined} />}
 
       {sheet === "out" && live && <OutSheet {...common} preset={outPreset} />}
-      {sheet === "bye" && live && <ByeSheet {...common} />}
+      {sheet === "bye" && live && <ByeSheet {...common} onPenalty={() => setSheet("penalty")} />}
       {sheet === "penalty" && live && <PenaltySheet {...common} />}
       {sheet === "retire" && live && <RetireSheet {...common} />}
       {sheet === "batter" && live && <BatterSheet {...common} />}

@@ -2,13 +2,14 @@
 
 import { useActionState, useState } from "react";
 import { findCommunityAction, type FormState } from "@/app/actions";
-import EnIcon, { EnSpinner } from "@/components/EnIcons";
+import { Fold, Foot } from "@/components/Dk";
+import { EnSpinner } from "@/components/EnIcons";
 import { EnFieldError } from "@/components/EnParts";
 
 const initial: FormState = {};
 
-/** Find a community by invite link or code. Same action (`findCommunityAction`) and field name (`code`) as the old
- *  FindCommunityForm. New: a Paste button (invites arrive in WhatsApp), the error on the field with an icon, a spinner. */
+/** Find a community by invite link or code. Same action (`findCommunityAction`) and field name (`code`) as before.
+ *  A Paste button (invites arrive in WhatsApp), the error under the field with an icon, a spinner. */
 export default function EnJoinForm() {
   const [state, action, pending] = useActionState(findCommunityAction, initial);
   const [code, setCode] = useState("");
@@ -27,26 +28,28 @@ export default function EnJoinForm() {
   }
 
   return (
-    <form action={action} noValidate className="en-card en-form">
-      <label className="en-lb" htmlFor="code">Invite link or code</label>
-      <div className={`en-input en-paste${bad ? " bad" : ""}`}>
-        <EnIcon name="link" size={18} />
+    <form action={action} noValidate className="dk-form">
+      <div className="dk-field">
+        <label htmlFor="code">Invite link or code</label>
         <input
-          id="code" name="code" autoComplete="off" autoCapitalize="characters" placeholder="khelo.app/join/… or KH-XXXX"
+          id="code" name="code" autoComplete="off" autoCapitalize="characters" placeholder="KH-••••"
           className={`field${bad ? " bad" : ""}`} value={code} onChange={(e) => setCode(e.target.value)}
           aria-invalid={bad} aria-describedby={bad ? "code-err" : "code-hint"}
         />
-        <button type="button" className="en-paste-btn" onClick={paste} aria-label="Paste from clipboard">
-          <EnIcon name="clipboard" size={16} />Paste
-        </button>
+        <EnFieldError id="code-err" text={state.error} />
+        {!bad && <small id="code-hint">A link like …/join/KH-7Q4M, or the code KH-7Q4M</small>}
       </div>
-      <EnFieldError id="code-err" text={state.error} />
-      {!bad && <p className="en-hint" id="code-hint"><span>{pasteNote ?? "A link or a code both work."}</span></p>}
-      {bad && pasteNote && <p className="en-hint"><span>{pasteNote}</span></p>}
-      <button className="btn gold en-cta" disabled={pending} aria-busy={pending}>
-        {pending && <EnSpinner />}
-        {pending ? "Finding…" : "Find community"}
-      </button>
+      <button type="button" className="btn" onClick={paste} aria-label="Paste from clipboard">Paste</button>
+      {pasteNote && <p className="ft6-small" role="status">{pasteNote}</p>}
+      <Fold title="Where do I find it?">
+        <p>Paste the invite link or type the code your Admin gave you. A link or a code both work.</p>
+      </Fold>
+      <Foot>
+        <button className="btn gold" disabled={pending} aria-busy={pending}>
+          {pending && <EnSpinner />}
+          {pending ? "Finding…" : "Find community"}
+        </button>
+      </Foot>
     </form>
   );
 }

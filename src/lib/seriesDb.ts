@@ -1,5 +1,6 @@
 // Phase 8: series and tournaments in the database. Any approved member can create, edit, close and reopen (open community),
 // and every series shows "Added by" and "Changed by". A match is in at most one series; removing it keeps the match.
+import { nameNow, retitle } from "@/lib/teamNames";
 import type { PoolClient } from "pg";
 import { isUniqueViolation, one, query, tx } from "@/lib/db";
 import { isUuid } from "@/lib/community";
@@ -34,9 +35,15 @@ const SERIES_SELECT = `
     from series s left join app_user ab on ab.id = s.created_by left join app_user cb on cb.id = s.changed_by`;
 
 const MATCH_SELECT = `
-  select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, s1.name as n1, s1.team_id as t1, s2.name as n2, s2.team_id as t2
+  select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, ${nameNow("s1")} as n1, s1.team_id as t1, ${nameNow("s2")} as n2, s2.team_id as t2, s1.name as saved1, s2.name as saved2
     from series_match sm join cricket_match m on m.id = sm.match_id
     join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2`;
+
+/** The saved result sentence, with today's team names. */
+function renamed(r: SeriesMatchRow & { saved1?: string; saved2?: string }): SeriesMatchRow {
+  if (!r.result?.text) return r;
+  return { ...r, result: { ...r.result, text: retitle(r.result.text, [[r.saved1 ?? "", r.n1], [r.saved2 ?? "", r.n2]]) } };
+}
 
 export const toSeriesMatch = (r: SeriesMatchRow): SeriesMatch => ({
   matchId: r.id, status: r.status, resultKind: (r.result?.kind as SeriesMatch["resultKind"]) ?? null, winnerPosition: r.result?.winner ?? null,
@@ -44,10 +51,10 @@ export const toSeriesMatch = (r: SeriesMatchRow): SeriesMatch => ({
 });
 
 async function sidesOf(seriesId: string): Promise<SeriesSide[]> {
-  return query<SeriesSide>("select id, name, team_id as \"teamId\" from series_side where series_id = $1 order by lower(name)", [seriesId]);
+  return query<SeriesSide>(`select id, ${nameNow("series_side")} as name, team_id as "teamId" from series_side where series_id = $1 order by lower(name)`, [seriesId]);
 }
 async function matchesOf(seriesId: string): Promise<SeriesMatchRow[]> {
-  return query<SeriesMatchRow>(`${MATCH_SELECT} where sm.series_id = $1 order by m.scheduled_at asc nulls last, m.created_at`, [seriesId]);
+  return (await query<SeriesMatchRow>(`${MATCH_SELECT} where sm.series_id = $1 order by m.scheduled_at asc nulls last, m.created_at`, [seriesId])).map(renamed);
 }
 
 function build(row: SeriesRow, sides: SeriesSide[], matches: SeriesMatchRow[]): SeriesFull {
@@ -60,9 +67,9 @@ export async function listSeries(communityId: string): Promise<SeriesFull[]> {
   const rows = await query<SeriesRow>(`${SERIES_SELECT} where s.community_id = $1 order by (s.status = 'open') desc, s.updated_at desc`, [communityId]);
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const sides = await query<SeriesSide & { series_id: string }>("select series_id, id, name, team_id as \"teamId\" from series_side where series_id = any($1::uuid[]) order by lower(name)", [ids]);
+  const sides = await query<SeriesSide & { series_id: string }>(`select series_id, id, ${nameNow("series_side")} as name, team_id as "teamId" from series_side where series_id = any($1::uuid[]) order by lower(name)`, [ids]);
   const ms = await query<SeriesMatchRow & { series_id: string }>(`${MATCH_SELECT.replace("select m.id,", "select sm.series_id, m.id,")} where sm.series_id = any($1::uuid[]) order by m.scheduled_at asc nulls last, m.created_at`, [ids]);
-  return rows.map((r) => build(r, sides.filter((s) => s.series_id === r.id), ms.filter((m) => m.series_id === r.id)));
+  return rows.map((r) => build(r, sides.filter((s) => s.series_id === r.id), ms.filter((m) => m.series_id === r.id).map(renamed)));
 }
 
 export async function getSeries(communityId: string, id: string): Promise<SeriesFull | null> {
@@ -82,7 +89,7 @@ export async function seriesOfMatch(communityId: string, matchId: string): Promi
 export async function matchesAvailable(communityId: string, seriesId: string): Promise<(SeriesMatchRow & { fits: boolean; reason: string | null })[]> {
   const sides = await sidesOf(seriesId);
   const rows = await query<SeriesMatchRow>(
-    `select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, s1.name as n1, s1.team_id as t1, s2.name as n2, s2.team_id as t2
+    `select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, ${nameNow("s1")} as n1, s1.team_id as t1, ${nameNow("s2")} as n2, s2.team_id as t2, s1.name as saved1, s2.name as saved2
        from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
       where m.community_id = $1 and m.status not in ('cancelled', 'abandoned') and not exists (select 1 from series_match sm where sm.match_id = m.id)
       order by m.scheduled_at desc nulls last limit 80`, [communityId]);
@@ -176,7 +183,7 @@ async function attach(c: PoolClient, userId: string, communityId: string, series
   const wanted = Array.from(new Set(matchIds.filter(isUuid)));
   if (!wanted.length) return { outcome: "bad_match", reason: "Choose at least one match." };
   const rows = (await c.query<SeriesMatchRow>(
-    `select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, s1.name as n1, s1.team_id as t1, s2.name as n2, s2.team_id as t2
+    `select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, ${nameNow("s1")} as n1, s1.team_id as t1, ${nameNow("s2")} as n2, s2.team_id as t2, s1.name as saved1, s2.name as saved2
        from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
       where m.community_id = $1 and m.id = any($2::uuid[])`, [communityId, wanted])).rows;
   if (rows.length !== wanted.length) return { outcome: "bad_match", reason: "One of those matches is not in this community." };
@@ -203,7 +210,7 @@ export async function addMatches(userId: string, communityId: string, seriesId: 
     return attach(c, userId, communityId, seriesId, matchIds, await sidesOfTx(c, seriesId));
   });
 }
-const sidesOfTx = async (c: PoolClient, seriesId: string) => (await c.query<SeriesSide>("select id, name, team_id as \"teamId\" from series_side where series_id = $1", [seriesId])).rows;
+const sidesOfTx = async (c: PoolClient, seriesId: string) => (await c.query<SeriesSide>(`select id, ${nameNow("series_side")} as name, team_id as "teamId" from series_side where series_id = $1`, [seriesId])).rows;
 
 export async function removeMatch(userId: string, communityId: string, seriesId: string, matchId: string): Promise<SeriesOutcome> {
   return tx(async (c) => {
@@ -232,7 +239,7 @@ async function fromMatchesTx(c: PoolClient, userId: string, communityId: string,
   const wanted = Array.from(new Set(matchIds.filter(isUuid)));
   if (!wanted.length) return { outcome: "bad_match", reason: "Choose at least one match." };
   const rows = (await c.query<SeriesMatchRow>(
-    `select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, s1.name as n1, s1.team_id as t1, s2.name as n2, s2.team_id as t2
+    `select m.id, m.status, m.scheduled_at, m.created_at, m.overs, m.venue, m.result, ${nameNow("s1")} as n1, s1.team_id as t1, ${nameNow("s2")} as n2, s2.team_id as t2, s1.name as saved1, s2.name as saved2
        from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
       where m.community_id = $1 and m.id = any($2::uuid[]) order by m.scheduled_at nulls last, m.created_at`, [communityId, wanted])).rows;
   if (rows.length !== wanted.length) return { outcome: "bad_match", reason: "One of those matches is not in this community." };

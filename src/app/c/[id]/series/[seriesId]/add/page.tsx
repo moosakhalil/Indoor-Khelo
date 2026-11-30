@@ -24,7 +24,7 @@ export default async function AddMatchesPage({ params, searchParams }: { params:
   const [avail, tz, mine] = await Promise.all([matchesAvailable(id, seriesId), getZone(), myTeamIds(id, user.id)]);
   const items: AvailItem[] = avail.map((m) => ({ id: m.id, side1: m.n1, team1: m.t1, side2: m.n2, team2: m.t2, when: formatWhen(m.scheduled_at, tz), status: m.status, fits: m.fits, reason: m.reason }));
   return (
-    <Frame communityId={id} title="Add matches" subtitle={<small className="muted">{s.name}</small>} back={`/c/${id}/series/${seriesId}`}>
+    <Frame communityId={id} title="Add matches" subtitle={<small className="muted">{s.name}</small>} back={`/c/${id}/series/${seriesId}`} task>
       <AddMatches
         communityId={id}
         series={{ id: s.id, name: s.name, open: s.status === "open", matchCount: s.match_count, sides: s.sides.map((x) => ({ name: x.name, mine: !!(x.teamId && mine.has(x.teamId)) })) }}

@@ -5,7 +5,7 @@
 .hm-trunc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 .hm-fill { width: 100%; }
 .hm-badge {
-  display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--gold); color: var(--night);
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--gold); color: var(--on-gold);
   font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
 }
 
@@ -24,8 +24,8 @@
 .hm-panel { display: flex; flex-direction: column; gap: 12px; }
 
 /* ---------- banners ---------- */
-.hm-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--gold); min-height: 64px; }
-.hm-banner > .hm-ic { color: var(--gold); }
+.hm-banner { display: flex; align-items: center; gap: 12px; background: var(--me); border: 1px solid var(--gold); border-radius: 9px; padding: 8px 11px; min-height: 52px; }
+.hm-banner > .hm-ic { color: var(--gold-text); }
 .hm-banner .t b, .hm-banner .t small { display: block; }
 .hm-banner .t small { color: var(--mute); font-size: 0.8rem; }
 .hm-banner .btn { flex: 0 0 auto; pointer-events: none; }
@@ -34,13 +34,13 @@
 .hm-banner .t { flex: 1 1 6rem; min-width: 0; }
 
 /* ---------- live score bug ---------- */
-.hm-live-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.hm-live-card { background: var(--card); border: 1px solid var(--red-line); border-radius: var(--radius); padding: 11px; }
 .hm-livepill { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 6px; background: #c62a2f; color: #fff; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; }
 .hm-pulse { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: hmPulse 1.6s ease-in-out infinite; }
 @keyframes hmPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .hm-pulse { animation: none !important; } }
 .hm-lrows { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-.hm-lrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; border-left: 3px solid transparent; color: var(--mute); }
+.hm-lrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; border-left: 3px solid transparent; color: var(--mute); }
 .hm-lrow.bat { background: var(--card2); border-left-color: var(--gold); color: var(--white); }
 .hm-lrow > b:first-of-type { font-size: 1rem; }
 .hm-lrow { flex-wrap: wrap; }
@@ -48,32 +48,32 @@
 .hm-lscore { display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; }
 .hm-lscore b { font-size: 1.6rem; font-weight: 700; line-height: 1; }
 .hm-lscore small { font-size: 0.85rem; color: var(--mute); }
-.hm-chase { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--card2); color: var(--gold); font-size: 0.88rem; font-weight: 700; }
+.hm-chase { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--card2); color: var(--gold-text); font-size: 0.88rem; font-weight: 700; }
 
 /* ---------- next match ---------- */
 .hm-next { display: flex; flex-direction: column; gap: 10px; }
 .hm-vs { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; min-height: 44px; }
 .hm-vs-badges { display: flex; align-items: center; gap: 10px; }
 .hm-vs-names { font-size: 1.05rem; }
-.hm-reply { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; min-height: 56px; }
-.hm-reply.is-in { background: rgba(47, 191, 113, 0.14); border: 1px solid var(--green); color: #7fe0a8; }
+.hm-reply { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 10px; min-height: 56px; }
+.hm-reply.is-in { background: rgba(47, 191, 113, 0.14); border: 1px solid var(--green-line); color: var(--k3); }
 .hm-reply.is-out { background: var(--card2); border: 1px solid var(--line); color: var(--white); }
 .hm-reply .btn { flex: 0 0 auto; }
 .hm-reply-btns .btn { width: 100%; min-height: 48px; padding: 0 8px; font-size: 0.92rem; }
-.hm-reply-btns .btn.green { background: var(--green); color: #06210f; border-color: var(--green); }
+.hm-reply-btns .btn.green { background: var(--green); color: #06210f; border-color: var(--green-line); }
 .hm-cancel { display: block; margin: 8px auto 0; min-height: 44px; padding: 0 12px; color: var(--mute); font-weight: 600; text-decoration: underline; }
 
 /* ---------- match day ---------- */
 .hm-day-title { font-size: 1.25rem; margin: 4px 0 6px; }
 .hm-sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 12px; }
 @media (min-width: 640px) { .hm-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.hm-ringwrap { display: inline-flex; padding: 2px; border-radius: 14px; border: 2px solid transparent; }
+.hm-ringwrap { display: inline-flex; padding: 2px; border-radius: 10px; border: 2px solid transparent; }
 .hm-ringwrap.mine { border-color: var(--gold); }
 .hm-count { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 800; }
 .hm-lineup { list-style: none; margin: 8px 0 0; padding: 0; }
 .hm-lineup li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .hm-lineup li:last-child { border-bottom: 0; }
-.hm-nolineup { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 10px; border-radius: 12px; border: 1px dashed var(--line); }
+.hm-nolineup { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 10px; border-radius: 9px; border: 1px dashed var(--line); }
 
 /* ---------- quick actions ---------- */
 .hm-quick { display: flex; flex-direction: column; gap: 10px; }
@@ -83,12 +83,12 @@
 
 /* ---------- empty states ---------- */
 .hm-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px 16px; }
-.hm-empty-ic { width: 64px; height: 64px; border-radius: 20px; background: var(--card2); color: var(--gold); display: inline-flex; align-items: center; justify-content: center; }
+.hm-empty-ic { width: 64px; height: 64px; border-radius: 20px; background: var(--card2); color: var(--gold-text); display: inline-flex; align-items: center; justify-content: center; }
 .hm-empty .btn { margin-top: 6px; max-width: 280px; }
 .hm-noresults { display: flex; flex-direction: column; gap: 2px; padding: 18px 8px 8px; text-align: center; min-height: 96px; justify-content: center; }
 
 /* ---------- results ---------- */
-.hm-seeall { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-weight: 700; font-size: 0.85rem; }
+.hm-seeall { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold-text); font-weight: 700; font-size: 0.85rem; }
 .hm-res { display: flex; align-items: flex-start; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .hm-res:last-child { border-bottom: 0; }
 .hm-resbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 44px; }
@@ -104,16 +104,77 @@
 .hm-link-ic { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--card2); color: var(--white); flex: 0 0 auto; }
 
 /* ---------- offline ---------- */
-.hm-offline { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--hm-blue-bg); border: 1px solid var(--blue); }
-.hm-offline > .row > .hm-ic { color: var(--blue); margin-top: 2px; }
+.hm-offline { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--hm-blue-bg); border: 1px solid var(--blue-line); }
+.hm-offline > .row > .hm-ic { color: var(--blue-text); margin-top: 2px; }
 .hm-offline .t b, .hm-offline .t small { display: block; }
-.hm-offline .t small { color: #c6dcf7; font-size: 0.85rem; margin-top: 2px; }
+.hm-offline .t small { color: var(--k59); font-size: 0.85rem; margin-top: 2px; }
 
 /* ---------- floating New match, phones only ---------- */
 .hm-fab {
   position: fixed; z-index: 25; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px; border-radius: 999px;
-  background: var(--gold); color: var(--night); font-weight: 800; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  background: var(--gold); color: var(--on-gold); font-weight: 800; box-shadow: 0 8px 24px var(--k16);
 }
 @media (min-width: 640px) { .hm-fab { display: none; } }
 .hm-comm .t b, .hm-comm .t small { display: block; }
+
+/* ---------- redesign stage 1 ---------- */
+/* the community name leads the Home header, the greeting sits under it */
+.topbar .hm-title { display: flex; flex-direction: column-reverse; align-items: flex-start; flex: 1; min-width: 0; }
+.topbar .hm-title h1 { font-size: 0.85rem; font-weight: 600; color: var(--mute); flex: none; }
+.topbar .hm-title .hm-sw-trigger { font-size: 1.2rem; font-weight: 800; color: var(--white); }
+.hm-sides { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.hm-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.hm-three .btn { width: 100%; flex-direction: column; gap: 2px; padding: 8px 4px; text-align: center; line-height: 1.2; }
+.hm-new { width: 100%; }
+.hm-sec { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.hm-sec h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute); }
+.hm-sec a { color: var(--gold-text); font-weight: 700; font-size: 0.9rem; min-height: 32px; display: inline-flex; align-items: center; }
+.hm-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; margin: 0; padding: 12px 6px; }
+.hm-nums dd { margin: 0; font-family: var(--font-num); font-size: 1.6rem; font-weight: 700; }
+.hm-nums dt { font-size: 0.75rem; color: var(--mute); }
+.hm-tablebox { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+.hm-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.hm-table th { text-transform: uppercase; color: var(--mute); background: var(--card2); font-size: 0.77rem; font-weight: 600; }
+.hm-table th, .hm-table td { text-align: right; border-bottom: 1px solid var(--line); padding: 5px 7px; white-space: nowrap; }
+.hm-table abbr { text-decoration: none; }
+.hm-table tr:last-child td { border-bottom: 0; }
+.hm-table th:nth-child(-n+2), .hm-table td:nth-child(-n+2) { text-align: left; }
+.hm-table th:first-child, .hm-table td:first-child { width: 30px; }
+.hm-table th:nth-child(2), .hm-table td:nth-child(2) { width: 100%; max-width: 0; border-right: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; }
+.hm-table tr.me td { background: var(--me); }
+.hm-who { display: flex; align-items: center; gap: 7px; min-height: 24px; font-weight: 600; min-width: 0; }
+.hm-who .shirt.small { width: 26px; height: 26px; }
+.hm-who > span { min-width: 0; white-space: nowrap; }
+/* the name stays a finger-sized target without making the row tall */
+.hm-who a { position: relative; }
+.hm-who a::after { content: ""; position: absolute; inset: -9px -4px; }
+.hm-who i { font-style: normal; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--gold-text); }
+.hm-none { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.hm-none .t { min-width: 180px; }
+.hm-none .t b, .hm-none .t small { display: block; }
+.hm-none .btn { flex: none; }
+.hm-pom { align-self: flex-start; }
+/* ---------- Home exactly as drawn (sizes in pixels, a touch larger than the 360px drawing for a 393px phone) ---------- */
+.topbar .hm-title h1 { font-size: 13px; font-weight: 400; }
+.topbar .hm-title .hm-sw-trigger { font-size: 19px; font-weight: 700; }
+.hm-none b { font-size: 15px; }
+.hm-none small { font-size: 13px; }
+.hm-sec { margin: 0 2px 6px; }
+.hm-sec h2 { font-size: 14px; font-weight: 700; letter-spacing: 0.05em; }
+.hm-sec a { font-size: 14px; font-weight: 600; }
+.hm-nums { padding: 9px 0; }
+.hm-nums dd { font-size: 24px; line-height: 1.2; }
+.hm-nums dt { font-size: 12px; }
+.hm-mlist { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.hm-mrow { display: block; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.hm-mrow:last-child { border-bottom: 0; }
+.hm-mrow > small { display: block; font-size: 13px; color: var(--mute); }
+.hm-mteam { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 15px; color: var(--mute); }
+.hm-mteam.win { color: var(--white); font-weight: 700; }
+.hm-mteam .team-badge.sm { width: 26px; height: 26px; border-radius: 6px; font-size: 11px; }
+.hm-mteam .grow { min-width: 0; overflow-wrap: anywhere; }
+.hm-mteam b { font-family: var(--font-num); font-size: 21px; font-weight: 700; }
+.hm-mteam em { font-style: normal; font-size: 13px; color: var(--mute); width: 28px; text-align: right; }
+.hm-mres { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; font-size: 13.5px; font-weight: 600; color: var(--gold-text); }
+.hm-mres .aw { font-size: 12px; }

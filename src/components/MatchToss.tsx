@@ -8,7 +8,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { tossAction } from "@/app/actions4";
 import type { FormState } from "@/app/actions";
-import { IconCheck, IconInfo, IconLock, IconPencil, IconWarn } from "@/components/B4Icons";
+import { IconCheck, IconInfo, IconLock, IconWarn } from "@/components/B4Icons";
 import { MdBall, MdBat, MdCoin } from "@/components/MdIcons";
 import TeamBadge from "@/components/TeamBadge";
 import { flipCoin, tossWinner, type CoinSide } from "@/lib/coin";
@@ -31,7 +31,7 @@ export default function MatchToss({ communityId, matchId, sides, winner, decisio
   const [coin, setCoin] = useState(false);
   const [filled, setFilled] = useState<string | null>(null);
   const [local, setLocal] = useState<string | undefined>(undefined);
-  const formCard = useRef<HTMLElement>(null);
+  const formCard = useRef<HTMLDivElement>(null);
 
   const saved = tossSummary({ winner: winner === 1 || winner === 2 ? winner : null, decision: decision === "bat" || decision === "bowl" ? decision : null, battingFirst: battingFirst === 1 || battingFirst === 2 ? battingFirst : null }, sides);
   // A message stays until the person changes a field. "Already started" is different: the card then stays read only.
@@ -48,18 +48,16 @@ export default function MatchToss({ communityId, matchId, sides, winner, decisio
     setLocal(undefined);
     startTransition(() => action(fd));
   };
-  const change = () => {
+  const byHand = () => {
+    setCoin(false);
     formCard.current?.scrollIntoView?.({ block: "center" });
     formCard.current?.querySelector<HTMLElement>("select")?.focus();
   };
 
   return (
-    <>
       <section className="md-card md-tosscard" id="toss" aria-labelledby="md-toss-h">
-        <div className="md-tosshead">
-          <h2 className="md-h" id="md-toss-h">Toss and batting order</h2>
-          <span className={`md-tag${saved ? " ok" : ""}`}>{saved ? "Recorded" : "Not recorded"}</span>
-        </div>
+        <h2 className="md-sr" id="md-toss-h">Toss and batting order</h2>
+        <span className={`md-tag${saved ? " ok" : ""}`}>{saved ? "Recorded" : "Not recorded"}</span>
         {saved ? (
           <div className="md-summary">
             <span className="md-sico" aria-hidden="true"><MdCoin size={22} /></span>
@@ -74,13 +72,10 @@ export default function MatchToss({ communityId, matchId, sides, winner, decisio
           <p className="md-error" role="alert"><IconLock size={16} /><span>{server?.text}</span></p>
         )}
         {!locked && !coin && (
-          <>
-            <div className="md-tossbtns">
-              <button type="button" className="md-primary" onClick={() => setCoin(true)}><MdCoin size={20} />Toss the coin</button>
-              {saved && <button type="button" className="md-second" onClick={change}><IconPencil size={18} />Change</button>}
-            </div>
-            <p className="md-help center">Or enter a toss that was done in real life below.</p>
-          </>
+          <div className="md-tossbtns">
+            <button type="button" className="btn gold small" onClick={() => setCoin(true)}>Flip the coin</button>
+            <button type="button" className="btn small" onClick={byHand}>Enter by hand</button>
+          </div>
         )}
         {!locked && coin && (
           <CoinFlow
@@ -94,35 +89,33 @@ export default function MatchToss({ communityId, matchId, sides, winner, decisio
             note={filled}
           />
         )}
-      </section>
 
       {!locked && (
-        <section className="md-card md-tossform" ref={formCard} aria-labelledby="md-tossform-h">
-          <h3 className="md-h" id="md-tossform-h"><IconPencil size={16} />Enter or correct the toss</h3>
-          <form onSubmit={submit} noValidate>
+        <div className="md-tossform" ref={formCard}>
+          <form onSubmit={submit} noValidate aria-label="Enter or correct the toss">
             <input type="hidden" name="communityId" value={communityId} />
             <input type="hidden" name="matchId" value={matchId} />
-            <label className="md-lb" htmlFor="md-t-win">Who won the toss?</label>
+            <label className="md-lb" htmlFor="md-t-win">Winner</label>
             <select id="md-t-win" name="winner" className={`md-sel${problem?.field === "winner" ? " bad" : ""}`} value={w} onChange={(e) => { setW(e.target.value); setLocal(""); }} aria-invalid={problem?.field === "winner"} aria-describedby={problem?.field === "winner" ? "md-t-win-err" : undefined}>
-              <option value="">Not decided yet</option>
+              <option value="">Choose</option>
               <option value="1">{sides[0]}</option>
               <option value="2">{sides[1]}</option>
             </select>
             {problem?.field === "winner" && <p id="md-t-win-err" className="md-error" role="alert"><IconWarn size={16} /><span>{problem.text}</span></p>}
-            <label className="md-lb" htmlFor="md-t-dec">The winner chose to</label>
+            <label className="md-lb" htmlFor="md-t-dec">Decision</label>
             <select id="md-t-dec" name="decision" className={`md-sel${problem?.field === "decision" ? " bad" : ""}`} value={d} onChange={(e) => { setD(e.target.value); setLocal(""); }} aria-invalid={problem?.field === "decision"} aria-describedby={problem?.field === "decision" ? "md-t-dec-err" : undefined}>
-              <option value="">Not decided yet</option>
+              <option value="">Bat or bowl</option>
               <option value="bat">Bat first</option>
               <option value="bowl">Bowl first</option>
             </select>
             {problem?.field === "decision" && <p id="md-t-dec-err" className="md-error" role="alert"><IconWarn size={16} /><span>{problem.text}</span></p>}
-            <p className="md-help">Who bats first follows from the toss. Choose “Not decided yet” in both to clear it.</p>
             {problem && problem.field === null && !problem.locked && <p className="md-error" role="alert"><IconWarn size={16} /><span>{problem.text}</span></p>}
-            <button className="btn gold" disabled={pending}>{pending ? "Saving…" : "Save toss"}</button>
+            <button className="btn small" disabled={pending}>{pending ? "Saving…" : "Save toss"}</button>
+            <p className="md-help">Who bats first follows from the toss. Choose “Choose” and “Bat or bowl” to clear it.</p>
           </form>
-        </section>
+        </div>
       )}
-    </>
+      </section>
   );
 }
 

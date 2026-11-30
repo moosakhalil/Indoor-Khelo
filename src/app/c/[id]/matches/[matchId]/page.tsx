@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AutoRefresh from "@/components/AutoRefresh";
+import { Foot } from "@/components/Dk";
 import Frame from "@/components/Frame";
 import MatchBug from "@/components/MatchBug";
-import MatchHero from "@/components/MatchHero";
+import MatchHero, { MatchFacts, SeriesLink } from "@/components/MatchHero";
+import PanelTabs, { type PanelTab } from "@/components/PanelTabs";
+import { AddToSeriesSheet, RematchSheet } from "@/components/MatchSheets";
+import { PomCard, ScorecardTab } from "@/components/ReportParts";
 import MatchToss from "@/components/MatchToss";
 import MdAvailability from "@/components/MdAvailability";
 import MdLineups, { type LineupRow, type LineupSide } from "@/components/MdLineups";
-import { MdLinkCard, MdManageCard, MdPrimary, MdRules, MdStatusNotice, MdTopNotices, type NoticeQuery } from "@/components/MdParts";
-import MdSide, { MdPanelSlot } from "@/components/MdSide";
+import { MdGap, MdLinkCard, MdManageCard, MdPrimary, MdRules, MdScoring, MdStatusNotice, MdTopNotices, type NoticeQuery } from "@/components/MdParts";
 import MdTopRight from "@/components/MdTopRight";
 import { listApprovedMembers, requireMember } from "@/lib/community";
-import { buildState } from "@/lib/engine/engine";
+import { buildState, currentInnings, effectiveTarget } from "@/lib/engine/engine";
 import { getLock, loadEvents, scorersOf } from "@/lib/scoring";
+import { matchSummaries } from "@/lib/listB4";
 import { getMatch, listLineup, listReplies, noReplyCount } from "@/lib/matches";
 import { lineupGap, primaryAction } from "@/lib/md";
-import { seriesOfMatch } from "@/lib/seriesDb";
+import { listSeries, seriesOfMatch } from "@/lib/seriesDb";
+import { sidesFit } from "@/lib/series";
+import { fmtInstant, isTraditional } from "@/lib/c2";
 import { NOT_STARTED, bowlerLimitWarning, formatWhen, patternText } from "@/lib/matchRules";
 import { getOrigin } from "@/lib/origin";
 import { mayManage } from "@/lib/ownerRule";
@@ -24,12 +30,13 @@ import { listTeams, teamsOfPlayer } from "@/lib/teams";
 import { PLAYING_ROLES, labelOf } from "@/lib/validation";
 import { getZone } from "@/lib/zone";
 import "@/components/md.css";
+import "@/components/m6.css";
+import "@/components/rp.css";
 
 export const metadata: Metadata = { title: "Match" };
 
-// Phase D1 (UI redesign): Match details. The hero with both team badges and four fact tiles, the score bug, one primary action per status,
-// "Are you coming?" as a bar and tabs, a lineup card per team, the toss, the rules, the match link and "Manage match".
-// Everything the page did before is still here: the same data, the same server actions, the same permissions (any approved member).
+// The Match page, as drawn: a compact top card (or the score card once play has started), the main button at the foot, and the
+// tabs Reply or Scorecard, Lineups, Toss, Details. The same data, the same server actions, the same permissions (any approved member).
 export default async function MatchPage({ params, searchParams }: { params: Promise<{ id: string; matchId: string }>; searchParams: Promise<NoticeQuery> }) {
   const { id, matchId } = await params;
   const q = await searchParams;
@@ -69,50 +76,97 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
   const sides: [LineupSide, LineupSide] = [sideOf(1), sideOf(2)];
 
   const limitText = r.bowlerLimit.mode === "none" ? "No limit" : r.bowlerLimit.mode === "max" ? `${r.bowlerLimit.overs} over${r.bowlerLimit.overs === 1 ? "" : "s"} per bowler` : `Pattern ${patternText(r.bowlerLimit.pattern)}`;
-  const played = ["live", "paused", "completed", "abandoned"].includes(m.status);
   const primary = primaryAction(base, m.status, { iHoldTheLock: lock?.scorer_id === user.id, scorerName: isLive ? lock?.scorer_name ?? null : null });
   const gap = lineupGap(m.status, [sides[0].rows.length, sides[1].rows.length]);
   const rematchLabel = series?.status === "open" ? "Play another match in this series" : "Rematch";
   const whenLabel = m.scheduled_at ? formatWhen(m.scheduled_at, tz) : "";
   const bugSub = `${m.overs} overs${m.venue ? ` · ${m.venue}` : ""}`;
+  const finished = m.status === "completed" || m.status === "abandoned";
+  // open series with the same two teams: where this finished match can be added
+  const openSeries = m.status === "completed" && !series
+    ? (await listSeries(id)).filter((s) => s.status === "open" && sidesFit(s.sides, { side1: { name: m.side1_name, teamId: m.side1_team }, side2: { name: m.side2_name, teamId: m.side2_team } }).ok).map((s) => ({ id: s.id, name: s.name, matches: s.matches.length }))
+    : [];
+  // "Match 1" in the top bar of a completed match: the same number the lists show.
+  const matchNo = m.status === "completed" ? (await matchSummaries([m])).get(m.id)?.matchNo : undefined;
+  const day = finished && m.scheduled_at ? fmtInstant(m.scheduled_at, tz, true) : "";
+
+  // Under "Scoring now": the required run rate of a chase, and who has scored how many balls.
+  const inn = isLive && state ? currentInnings(state) : null;
+  const target = inn && !inn.ended ? effectiveTarget(inn) : null;
+  const ballsLeft = inn ? inn.maxOvers * r.ballsPerOver - inn.legalBalls : 0;
+  const rrr = inn && target !== null && ballsLeft > 0 ? `RRR ${((Math.max(0, target - inn.runs) / ballsLeft) * r.ballsPerOver).toFixed(2)}` : "";
+  const scoredBy = scorers.map((s) => `${s.name} (${s.balls} ball${s.balls === 1 ? "" : "s"})`).join(", ");
+
+  const menu = <MdTopRight communityId={id} matchId={matchId} status={m.status} link={link} title={title} rematchLabel={rematchLabel} canManage={canManage} />;
+  const scorecard = state
+    ? <ScorecardTab m={state} communityId={id} matchId={matchId} />
+    : <p className="muted">The scorecard appears after the first ball.</p>;
+  const lineups = <MdLineups communityId={id} matchId={matchId} canPick={notStarted} sides={sides} linkable={linkable} />;
+  const toss = <MatchToss communityId={id} matchId={matchId} sides={[m.side1_name, m.side2_name]} winner={m.toss_winner_side} decision={m.toss_decision} battingFirst={m.batting_first_side} canEdit={notStarted} mine={mine} />;
+  const details = (
+    <>
+      <MatchFacts communityId={id} m={m} tz={tz} rulesText={isTraditional(r) ? "Traditional" : "Custom"} limitText={limitText} />
+      <MdRules r={r} limitText={limitText} open={false} />
+      {scoredBy && <p className="md-scoredby">Scored by <b>{scoredBy}</b></p>}
+      <MdLinkCard link={link} />
+      <MdManageCard communityId={id} matchId={matchId} status={m.status} title={title} whenLabel={whenLabel} rematchLabel={rematchLabel} comingCount={replies.filter((p) => p.answer === "in").length} canManage={canManage} />
+    </>
+  );
+  const reply = (
+    <MdAvailability
+      communityId={id}
+      matchId={matchId}
+      mine={m.my_answer}
+      replies={replies.map((p) => ({ id: p.user_id, name: p.name, number: p.player_number, answer: p.answer }))}
+      remindCount={m.status === "scheduled" ? noReplyCount(m) : 0}
+    />
+  );
+  const tabs: PanelTab[] = [
+    ...(notStarted && m.status !== "cancelled" ? [{ key: "reply", label: "Reply", content: reply }] : []),
+    ...(isLive || finished ? [{ key: "scorecard", label: "Scorecard", content: scorecard }] : []),
+    { key: "lineups", label: "Lineups", content: lineups },
+    { key: "toss", label: "Toss", content: toss },
+    { key: "details", label: "Details", content: details },
+  ];
 
   return (
     <Frame
       communityId={id}
-      title="Match"
-      subtitle={<small className="muted">{title}</small>}
+      title={isLive ? "Live match" : matchNo ? `Match ${matchNo}` : "Match"}
+      subtitle={day ? <small className="muted m6-sub">{day}</small> : undefined}
       back={`/c/${id}/matches`}
-      right={<MdTopRight communityId={id} matchId={matchId} status={m.status} link={link} title={title} rematchLabel={rematchLabel} canManage={canManage} />}
-      panel={<MdPanelSlot />}
     >
-      <div className="stack">
+      <div className="dk-form m6-match">
         {isLive && <AutoRefresh seconds={5} />}
         <MdTopNotices q={q} communityId={id} matchId={matchId} warning={warning} />
         <MdStatusNotice status={m.status} communityId={id} matchId={matchId} />
 
-        <MatchHero communityId={id} matchId={matchId} m={m} tz={tz} series={series} mine={mine} />
-        {state && <MatchBug state={state} status={m.status} sub={bugSub} />}
-        <MdPrimary primary={primary} gap={gap} communityId={id} matchId={matchId} />
-        {scorers.length > 0 && <p className="md-scoredby">Scored by <b>{scorers.map((s) => `${s.name} (${s.balls} ball${s.balls === 1 ? "" : "s"})`).join(", ")}</b></p>}
-
-        {notStarted && (
-          <MdAvailability
-            communityId={id}
-            matchId={matchId}
-            mine={m.my_answer}
-            replies={replies.map((p) => ({ id: p.user_id, name: p.name, number: p.player_number, answer: p.answer }))}
-            remindCount={m.status === "scheduled" ? noReplyCount(m) : 0}
-          />
+        {state
+          ? <MatchBug state={state} status={m.status} sub={bugSub} />
+          : <MatchHero communityId={id} matchId={matchId} m={m} tz={tz} series={series} mine={mine} menu={finished || isLive ? undefined : menu} />}
+        {isLive && <MdScoring scorer={lock?.scorer_name ? { name: lock.scorer_name, href: `/c/${id}/players/${lock.scorer_id}` } : null} sub={[rrr, scoredBy ? `Scored by ${scoredBy}` : ""].filter(Boolean).join(" · ")} menu={menu} />}
+        {state && m.status === "completed" && <PomCard m={state} communityId={id} matchId={matchId} compact />}
+        {finished && (
+          <div className="ms-row">
+            <RematchSheet
+              label="Rematch"
+              ofText={matchNo ? `Rematch of Match ${matchNo}` : m.scheduled_at ? `Rematch of ${title} (${fmtInstant(m.scheduled_at, tz, true)})` : `Rematch of ${title}`}
+              facts={[["Teams", "Same two"], ["Format", `${m.overs} overs, ${m.players_per_side} a side, same rules`], ["Venue", m.venue ? "Copied" : "Not set"]]}
+              players={lineup.map((p) => ({ name: p.name, number: p.player_number, side: sideName(p.position), guest: p.kind === "guest" }))}
+              plan={{ communityId: id, matchId, sourceIso: m.scheduled_at ? m.scheduled_at.toISOString() : null, openSeriesName: series?.status === "open" ? series.name : null, seriesClosed: !!series && series.status !== "open", canMakeSeries: !series }}
+            />
+            {m.status === "completed" && !series && <AddToSeriesSheet communityId={id} matchId={matchId} series={openSeries} />}
+            {menu}
+          </div>
         )}
+        {state && series && <SeriesLink communityId={id} series={series} />}
+        {gap && !finished && <MdGap gap={gap} communityId={id} matchId={matchId} />}
 
-        <MdLineups communityId={id} matchId={matchId} canPick={notStarted} sides={sides} linkable={linkable} />
-
-        <MdSide>
-          <MatchToss communityId={id} matchId={matchId} sides={[m.side1_name, m.side2_name]} winner={m.toss_winner_side} decision={m.toss_decision} battingFirst={m.batting_first_side} canEdit={notStarted} mine={mine} />
-          <MdRules r={r} limitText={limitText} open={!played} />
-          <MdLinkCard link={link} />
-          <MdManageCard communityId={id} matchId={matchId} status={m.status} title={title} whenLabel={whenLabel} rematchLabel={rematchLabel} comingCount={replies.filter((p) => p.answer === "in").length} canManage={canManage} />
-        </MdSide>
+        <PanelTabs key={m.status} tabs={tabs} label="Match sections" />
+        {finished
+          ? <MdPrimary primary={primary} gap={null} communityId={id} matchId={matchId} />
+          // who is scoring is already said in the card above, so the button carries no second line
+          : primary && <Foot><MdPrimary primary={{ ...primary, hint: null }} gap={null} communityId={id} matchId={matchId} /></Foot>}
       </div>
     </Frame>
   );

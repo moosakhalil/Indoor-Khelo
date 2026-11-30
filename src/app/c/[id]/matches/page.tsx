@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { IconCalendar, IconPlus } from "@/components/B4Icons";
+import { DkRow } from "@/components/Dk";
 import CacheRoster, { QuickMatchLink } from "@/components/CacheRoster";
 import Frame from "@/components/Frame";
+import SectionTabs from "@/components/SectionTabs";
 import MatchList from "@/components/MatchList";
 import { requireMember } from "@/lib/community";
 import { matchSummaries } from "@/lib/listB4";
@@ -15,6 +17,7 @@ import { requireAcceptedUser } from "@/lib/session";
 import { listTeams, teamsOfPlayer } from "@/lib/teams";
 import { getZone } from "@/lib/zone";
 import "@/components/b4.css";
+import "@/components/m6.css";
 
 export const metadata: Metadata = { title: "Matches" };
 
@@ -39,20 +42,21 @@ export default async function MatchesPage({ params, searchParams }: { params: Pr
   const items = all.map((m) => toMatchItem(m, tz, { myTeams, summary: summaries.get(m.id) ?? NO_SUMMARY, isNew: newest.has(m.id), canManage: mayManage({ id: user.id, admin }, m.created_by) }));
   return (
     <Frame communityId={id} title="Matches">
-      <div className="stack">
+      <div className="stack ml-page">
+        <SectionTabs communityId={id} section="matches" current="matches" />
         {plannedCount > 0 && (
           <div className="banner green ml-banner" role="status">
             <IconCalendar size={20} />
             <span><b style={{ display: "block" }}>{plannedHeadline(plannedCount)}.</b> {PLANNED_EXPLAIN}</span>
           </div>
         )}
-        <div className="two">
-          <Link href={`/c/${id}/matches/new`} className="btn gold ml-act"><IconPlus /> New match</Link>
-          <Link href={`/c/${id}/matches/several`} className="btn ghost ml-act"><IconCalendar /> Plan several</Link>
-        </div>
-        <QuickMatchLink communityId={id} />
         <CacheRoster communityId={id} me={user.id} members={roster.members} teams={roster.teams} />
         <MatchList communityId={id} items={items} deleted={!!deleted} initialQuery={q ?? ""} />
+        <div className="dk-list m6-links">
+          {items.length > 0 && <DkRow href={`/c/${id}/matches/several`} title="Plan several matches" />}
+          <QuickMatchLink communityId={id} />
+        </div>
+        {items.length > 0 && <Link href={`/c/${id}/matches/new`} className="btn gold ml-fab" data-floating><IconPlus /> New match</Link>}
       </div>
     </Frame>
   );

@@ -1,0 +1,22 @@
+/* The theme button in the header and the choice in Account. */
+.th-toggle { width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border-radius: 9px; }
+.th-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.th-toggle .th-moon { display: none; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .th-toggle .th-sun { display: none; }
+  :root:not([data-theme="dark"]) .th-toggle .th-moon { display: block; }
+}
+:root[data-theme="light"] .th-toggle .th-sun { display: none; }
+:root[data-theme="light"] .th-toggle .th-moon { display: block; }
+.ac-bar .th-toggle { margin-left: auto; }
+.th-card h2 { font-size: 1.05rem; margin-bottom: 10px; }
+.th-card p { margin: 8px 0 0; }
+.th-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.th-options button { min-height: 44px; border: 1px solid var(--line); border-radius: 9px; background: var(--card2); font-weight: 700; padding: 6px; }
+.th-options button.on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+/* the header holds one more button: keep room for the title, and keep the line under it to one row */
+.topbar { gap: 4px; }
+.topbar .back { min-width: 34px; width: 34px; min-height: 44px; padding: 0; margin-left: -6px; justify-content: center; }
+.topbar .th-toggle { width: 40px; }
+.topbar > div { min-width: 0; flex: 1; }
+.topbar > div > small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

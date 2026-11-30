@@ -49,21 +49,30 @@ beforeEach(() => { saveLineupC3.mockReset(); addGuestC3.mockReset(); removeGuest
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Pick lineups: counters, groups and the control", () => {
-  it("shows both sides with their saved counts and the reply groups with counts", () => {
+  it("shows both sides with their saved counts, who is not picked, and the reply chips with counts", () => {
     picker();
     expect(screen.getAllByText("1 / 2").length).toBeGreaterThan(0); // Royal Panthers has Hassan
     expect(screen.getAllByText("0 / 2").length).toBeGreaterThan(0);
-    expect(screen.getByRole("region", { name: "Said yes" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Can’t make it" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: `${R}: 1 of 2` }).textContent).toBe("1/2");
+    expect(screen.getByText("Not picked").closest("div")!.textContent).toBe("Not picked4");
+    // one list, in the order of the replies: in first, then no reply, then can't make it
+    const names = within(screen.getByRole("list", { name: "Players" })).getAllByRole("listitem").map((li) => li.querySelector("b")!.textContent);
+    expect(names).toEqual(["Zain Malik", "Ali Raza", "Bilal Ahmed", "Talha Mehmood", "Hassan Raza"]);
+    expect(screen.getByText("Player · Can’t make it")).toBeTruthy();
     expect(screen.getByRole("button", { name: /All 5/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /In 3/ })).toBeTruthy();
   });
-  it("every person gets Out and both team badges as real radio buttons, with the team names in full for screen readers", () => {
+  it("every person gets a box for each team (real checkboxes, team names in full for screen readers); a second tap takes them out", () => {
     picker();
-    const group = screen.getByRole("radiogroup", { name: "Ali Raza: which side" });
-    const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.getAttribute("aria-label"))).toEqual(["Ali Raza: not playing", `Ali Raza: play for ${T}`, `Ali Raza: play for ${R}`]);
-    expect((radios[0] as HTMLInputElement).checked).toBe(true);
+    const group = screen.getByRole("group", { name: "Ali Raza: which side" });
+    const boxes = within(group).getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxes.map((r) => r.getAttribute("aria-label"))).toEqual([`Ali Raza: play for ${T}`, `Ali Raza: play for ${R}`]);
+    expect(boxes.map((r) => r.checked)).toEqual([false, false]);
+    choose("Ali Raza", T);
+    choose("Ali Raza", R);                      // only ever one side
+    expect(boxes.map((r) => r.checked)).toEqual([false, true]);
+    choose("Ali Raza", R);
+    expect(boxes.map((r) => r.checked)).toEqual([false, false]);
     expect((screen.getByLabelText(`Hassan Raza: play for ${R}`) as HTMLInputElement).checked).toBe(true);
   });
   it("players are gold shirts with their number, guests grey with a dash", () => {
@@ -87,7 +96,7 @@ describe("Pick lineups: counters, groups and the control", () => {
     expect(screen.queryByText("Zain Malik")).toBeNull();
     expect(screen.getAllByText("Hassan Raza").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Clear the search" }));
-    fireEvent.click(screen.getByRole("button", { name: /Can’t make it 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Can’t 1" }));
     expect(screen.queryByText("Zain Malik")).toBeNull();
     expect(screen.getAllByText("Hassan Raza").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Search members"), { target: { value: "zzz" } });
@@ -98,7 +107,7 @@ describe("Pick lineups: counters, groups and the control", () => {
 describe("Pick lineups: quick tool, limit and save", () => {
   it("Add everyone who is in fills the list on screen, saves nothing, and says what did not fit", () => {
     picker();
-    fireEvent.click(screen.getByRole("button", { name: `Add everyone who is in to ${T}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Add everyone in to ${T}` }));
     expect(saveLineupC3).not.toHaveBeenCalled();
     expect((screen.getByLabelText(`Zain Malik: play for ${T}`) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText(`Ali Raza: play for ${T}`) as HTMLInputElement).checked).toBe(true);
@@ -109,7 +118,7 @@ describe("Pick lineups: quick tool, limit and save", () => {
   });
   it("adds nobody and says so when nobody replied In", () => {
     picker({ members: MEMBERS.map((m) => ({ ...m, answer: null })) });
-    fireEvent.click(screen.getByRole("button", { name: `Add everyone who is in to ${R}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Add everyone in to ${R}` }));
     expect(screen.getByText("Added 0 players who replied “I’m in”.")).toBeTruthy();
     expect(screen.queryByText(/not saved yet/)).toBeNull();
   });
@@ -125,14 +134,23 @@ describe("Pick lineups: quick tool, limit and save", () => {
   it("taking someone out lifts the block", () => {
     picker();
     choose("Ali Raza", T); choose("Zain Malik", T); choose("Bilal Ahmed", T);
-    fireEvent.click(screen.getByLabelText("Bilal Ahmed: not playing"));
+    choose("Bilal Ahmed", T);
     expect(saveBtn().disabled).toBe(false);
+  });
+  it("Clear takes everyone off both sides on the screen and saves nothing", () => {
+    picker();
+    choose("Ali Raza", T);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect((screen.getByLabelText(`Ali Raza: play for ${T}`) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText(`Hassan Raza: play for ${R}`) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getAllByText("1 change not saved yet.").length).toBeGreaterThan(0);
+    expect(saveLineupC3).not.toHaveBeenCalled();
   });
   it("Save sends only what changed and the picks stay if the server refuses", async () => {
     saveLineupC3.mockResolvedValue({ ok: false, code: "too_many", text: `${T} can have at most 2 players. Raise “players per side” in Edit match first, or take someone out.` });
     picker();
     choose("Ali Raza", T);
-    fireEvent.click(screen.getByLabelText("Hassan Raza: not playing"));
+    choose("Hassan Raza", R);
     await act(async () => { fireEvent.click(saveBtn()); });
     expect(saveLineupC3).toHaveBeenCalledWith("c1", "m1", { m_a: "1", m_e: "0" });
     await waitFor(() => expect(screen.getAllByText(/can have at most 2 players/).length).toBeGreaterThan(0));
@@ -158,36 +176,50 @@ describe("Pick lineups: quick tool, limit and save", () => {
 });
 
 describe("Pick lineups: guests", () => {
-  const type = (v: string) => fireEvent.change(screen.getByLabelText("Add a guest (a name is enough)"), { target: { value: v } });
-  it("the Add to buttons wake up when a name is typed", () => {
+  const type = (v: string) => fireEvent.change(screen.getByLabelText(/^Guest name/), { target: { value: v } });
+  const addTo = (side: string) => { fireEvent.click(screen.getByRole("radio", { name: side })); fireEvent.click(screen.getByRole("button", { name: "Add guest" })); };
+  it("Add guest wakes up when a name is typed", () => {
     picker();
-    expect((screen.getByRole("button", { name: `Add to ${T}` }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add guest" }) as HTMLButtonElement).disabled).toBe(true);
     type("Sameer");
-    expect((screen.getByRole("button", { name: `Add to ${T}` }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Add guest" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("adds a guest through the server, clears the field and offers Undo that removes the guest again", async () => {
     addGuestC3.mockResolvedValue({ ok: true, guestId: "g-new" });
     removeGuestC3.mockResolvedValue({ ok: true });
     picker();
     type("Sameer");
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Add to ${R}` })); });
+    await act(async () => { addTo(R); });
     expect(addGuestC3).toHaveBeenCalledWith("c1", "m1", 2, "Sameer");
-    expect((screen.getByLabelText("Add a guest (a name is enough)") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/^Guest name/) as HTMLInputElement).value).toBe("");
     expect(screen.getByText("Guest added.")).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Undo" })); });
     expect(removeGuestC3).toHaveBeenCalledWith("c1", "m1", "g-new");
   });
+  it("the Undo beside Add guest is off until a guest was added, then takes that guest out", async () => {
+    addGuestC3.mockResolvedValue({ ok: true, guestId: "g7" });
+    removeGuestC3.mockResolvedValue({ ok: true });
+    picker();
+    const undo = () => screen.getByRole("button", { name: "Undo the last guest" }) as HTMLButtonElement;
+    expect(undo().disabled).toBe(true);
+    type("Sameer");
+    await act(async () => { addTo(T); });
+    expect(undo().disabled).toBe(false);
+    await act(async () => { fireEvent.click(undo()); });
+    expect(removeGuestC3).toHaveBeenCalledWith("c1", "m1", "g7");
+    expect(undo().disabled).toBe(true);
+  });
   it("a duplicate name is refused under the field with the real sentence, before any call", () => {
     picker({ guests: [guest("g1", "Sameer")] });
     type("  sameer ");
-    fireEvent.click(screen.getByRole("button", { name: `Add to ${T}` }));
+    addTo(T);
     expect(screen.getByText("A guest with that name is already in this match. Use a slightly different name.")).toBeTruthy();
     expect(addGuestC3).not.toHaveBeenCalled();
   });
   it("a full side is refused with the limit sentence", () => {
     picker({ guests: [guest("g1", "A"), guest("g2", "B")] });
     type("Third");
-    fireEvent.click(screen.getByRole("button", { name: `Add to ${T}` }));
+    addTo(T);
     expect(screen.getAllByText(/Thunder Strikers can have at most 2 players/).length).toBeGreaterThan(0);
     expect(addGuestC3).not.toHaveBeenCalled();
   });
@@ -195,26 +227,27 @@ describe("Pick lineups: guests", () => {
     addGuestC3.mockResolvedValue({ ok: false, code: "duplicate_guest", text: "A guest with that name is already in this match. Use a slightly different name.", field: "guest" });
     picker();
     type("Sameer");
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Add to ${R}` })); });
+    await act(async () => { addTo(R); });
     expect(screen.getByText(/already in this match/)).toBeTruthy();
   });
-  it("the bottom sheet shows the 60-character counter and a choice of side", async () => {
+  it("the Add a guest fold shows the 60-character counter and a choice of side", async () => {
     addGuestC3.mockResolvedValue({ ok: true, guestId: "g2" });
     picker();
-    fireEvent.click(screen.getByRole("button", { name: "Add a guest" }));
-    const dlg = screen.getByRole("dialog", { name: "Add a guest" });
-    expect(within(dlg).getByText("0/60")).toBeTruthy();
-    fireEvent.change(within(dlg).getByLabelText("Guest’s name"), { target: { value: "Sameer" } });
-    expect(within(dlg).getByText("6/60")).toBeTruthy();
-    await act(async () => { fireEvent.click(within(dlg).getByRole("button", { name: `Add to ${T}` })); });
+    expect(screen.getByText("Guest name · 0/60")).toBeTruthy();
+    type("Sameer");
+    expect(screen.getByText("Guest name · 6/60")).toBeTruthy();
+    const sides = within(screen.getByRole("radiogroup", { name: "Which side" })).getAllByRole("radio") as HTMLInputElement[];
+    expect(sides.map((r) => r.checked)).toEqual([true, false]);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add guest" })); });
     expect(addGuestC3).toHaveBeenCalledWith("c1", "m1", 1, "Sameer");
-    expect(screen.queryByRole("dialog", { name: "Add a guest" })).toBeNull();
   });
-  it("the sheet closes with Escape", () => {
-    picker();
-    fireEvent.click(screen.getByRole("button", { name: "Add a guest" }));
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+  it("the fold opens by itself when a name is refused", () => {
+    picker({ guests: [guest("g1", "Sameer")] });
+    const fold = screen.getByText("Add a guest").closest("details")!;
+    expect(fold.open).toBe(false);
+    type("sameer");
+    addTo(T);
+    expect(fold.open).toBe(true);
   });
   it("a guest linked to a member moves together with that member and is counted once", () => {
     const g: PickGuest = { id: "g9", name: "Ali Raza", kind: "linked", userId: "a", linkedBy: "Zain Malik", saved: 1 };
@@ -269,8 +302,9 @@ function correct(current = { extra: "", runs: 1, wicket: "", out: "", fielder: "
       ball={{ over: "2.4", innings: 1, text: "2.4 Faizan Ali to Hamza Khan: 1 run.", runs: 1, bowler: P("f", "Faizan Ali", 22), batter: P("h", "Hamza Khan", 10) }} />,
   );
 }
-const saveCorrection = () => screen.getAllByRole("button", { name: /Save the correction|Saving/ })[0]! as HTMLButtonElement;
-const runsPad = () => within(screen.getByRole("group", { name: "Runs" }));
+const saveCorrection = () => screen.getAllByRole("button", { name: /Save correction|Saving/ })[0]! as HTMLButtonElement;
+const runsBox = () => screen.getByLabelText("Runs (0 to 12)") as HTMLInputElement;
+const setRuns = (n: string) => fireEvent.change(runsBox(), { target: { value: n } });
 
 describe("Correct a ball: the form", () => {
   it("shows the ball like a scorebook entry with shirts for bowler and batter", () => {
@@ -280,22 +314,28 @@ describe("Correct a ball: the form", () => {
     expect(screen.getByText("bowled to")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Player number 22" })).toBeTruthy();
     expect(screen.getAllByRole("img", { name: "Player number 10" }).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Innings 1 · 2.4 Faizan Ali to Hamza Khan/)).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.className === "dk-note blue" && el.textContent!.startsWith("Innings 1, ball 2.4: Faizan Ali to Hamza Khan: 1 run."))).toBeTruthy();
   });
-  it("kind of ball and wicket are one-tap chips (no Retired out), runs is a 0 to 12 pad with the range written", () => {
+  it("kind of ball and wicket are one-tap chips (no Retired out), runs is a 0 to 12 stepper with the range written", () => {
     correct();
     expect(within(screen.getByRole("radiogroup", { name: "Kind of ball" })).getAllByRole("radio")).toHaveLength(5);
     const wk = within(screen.getByRole("radiogroup", { name: "Wicket" })).getAllByRole("radio").map((r) => r.parentElement!.textContent);
-    expect(wk).toEqual(["No wicket", "Bowled", "Caught", "LBW", "Stumped", "Hit wicket", "Run out"]);
-    const pad = runsPad().getAllByRole("button");
-    expect(pad.map((b) => b.textContent)).toEqual(Array.from({ length: 13 }, (_, i) => String(i)));
-    expect(pad[1]!.getAttribute("aria-pressed")).toBe("true");
+    expect(wk).toEqual(["None", "Bowled", "Caught", "LBW", "Run out", "Stumped", "Hit wicket"]);
+    expect(runsBox().value).toBe("1");
+    const more = screen.getByRole("button", { name: "More runs" }) as HTMLButtonElement;
+    const fewer = screen.getByRole("button", { name: "Fewer runs" }) as HTMLButtonElement;
+    for (let i = 0; i < 14; i++) fireEvent.click(more);
+    expect(runsBox().value).toBe("12");
+    expect(more.disabled).toBe(true);
+    for (let i = 0; i < 14; i++) fireEvent.click(fewer);
+    expect(runsBox().value).toBe("0");
+    expect(fewer.disabled).toBe(true);
     expect(screen.getByText(/0 to 12\./)).toBeTruthy();
   });
   it("nothing changed yet: the preview says so and the warning that any member can correct is there", () => {
     correct();
     expect(screen.getAllByText("Nothing has changed yet.").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Any member can correct a finished match. Everyone can see this change in the history.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Any member can correct. It is visible in the history.").length).toBeGreaterThan(0);
     expect(previewCorrectionC3).not.toHaveBeenCalled();
     // decided 2026-11-24: Save stays off until something changes, so no empty history row is written
     expect(saveCorrection().disabled).toBe(true);
@@ -303,7 +343,7 @@ describe("Correct a ball: the form", () => {
   it("changing runs asks for the preview and shows the score and result before saving", async () => {
     previewCorrectionC3.mockResolvedValue({ ok: true, changed: true, innings: { label: "Thunder Strikers innings 1", before: "72/4", after: "75/4" }, result: { before: "Thunder Strikers won by 6 runs", after: "Thunder Strikers won by 3 runs" } });
     correct();
-    fireEvent.click(runsPad().getByRole("button", { name: "4" }));
+    setRuns("4");
     await waitFor(() => expect(screen.getAllByText("72/4 to 75/4").length).toBeGreaterThan(0), { timeout: 3000 });
     expect(previewCorrectionC3).toHaveBeenCalledWith({ communityId: "c1", matchId: "m1", ballId: "b1", extra: "", runs: 4, wicket: "", out: "", fielder: "" });
     expect(screen.getAllByText("Thunder Strikers won by 6 runs to Thunder Strikers won by 3 runs").length).toBeGreaterThan(0);
@@ -344,11 +384,11 @@ describe("Correct a ball: the form", () => {
   });
   it("runs typed outside 0 to 12 show the real message on a red field and block Save", () => {
     correct();
-    fireEvent.change(screen.getByLabelText("Or type the runs"), { target: { value: "15" } });
+    setRuns("15");
     expect(screen.getByText("Runs must be a whole number from 0 to 12.")).toBeTruthy();
-    expect(screen.getByLabelText("Or type the runs").getAttribute("aria-invalid")).toBe("true");
+    expect(runsBox().getAttribute("aria-invalid")).toBe("true");
     expect(saveCorrection().disabled).toBe(true);
-    fireEvent.click(runsPad().getByRole("button", { name: "12" }));
+    setRuns("12");
     expect(screen.queryByText("Runs must be a whole number from 0 to 12.")).toBeNull();
   });
 });
@@ -361,7 +401,7 @@ describe("Correct a ball: saving and server failures", () => {
     fireEvent.click(screen.getByLabelText("Wide"));
     fireEvent.click(screen.getByLabelText("Stumped"));
     fireEvent.click(screen.getByLabelText("Usman Tariq"));
-    fireEvent.change(screen.getByLabelText("Reason (optional)"), { target: { value: "It was a stumping" } });
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "It was a stumping" } });
     await act(async () => { fireEvent.click(saveCorrection()); });
     expect(correctBallAction).toHaveBeenCalledTimes(1);
     const fd = correctBallAction.mock.calls[0]![1] as FormData;
@@ -375,7 +415,7 @@ describe("Correct a ball: saving and server failures", () => {
     correctBallAction.mockReturnValue(new Promise((r) => { done = r; }));
     previewCorrectionC3.mockResolvedValue({ ok: true, changed: true, innings: null, result: null });
     correct();
-    await act(async () => { fireEvent.click(runsPad().getByRole("button", { name: "2" })); });
+    await act(async () => { setRuns("2"); });
     await act(async () => { fireEvent.click(saveCorrection()); });
     expect(saveCorrection().textContent).toContain("Saving…");
     expect(saveCorrection().disabled).toBe(true);
@@ -386,7 +426,7 @@ describe("Correct a ball: saving and server failures", () => {
     correctBallAction.mockResolvedValue({ error: text });
     previewCorrectionC3.mockResolvedValue({ ok: true, changed: true, innings: null, result: null });
     correct();
-    await act(async () => { fireEvent.click(runsPad().getByRole("button", { name: "2" })); });
+    await act(async () => { setRuns("2"); });
     await act(async () => { fireEvent.click(saveCorrection()); });
     expect(screen.getAllByText((_, el) => el?.textContent?.startsWith(text) === true && el.className.includes("grow")).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Show the balls after this one" })[0]!.getAttribute("href")).toBe("/c/c1/matches/m1/report?tab=balls");
@@ -395,7 +435,7 @@ describe("Correct a ball: saving and server failures", () => {
     correctBallAction.mockResolvedValue({ error: "Only members of this community can correct a match." });
     previewCorrectionC3.mockResolvedValue({ ok: true, changed: true, innings: null, result: null });
     correct();
-    await act(async () => { fireEvent.click(runsPad().getByRole("button", { name: "2" })); });
+    await act(async () => { setRuns("2"); });
     await act(async () => { fireEvent.click(saveCorrection()); });
     expect(screen.getAllByText("Only members of this community can correct a match.").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByLabelText("Wide"));

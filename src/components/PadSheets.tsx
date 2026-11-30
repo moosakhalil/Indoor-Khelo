@@ -46,7 +46,7 @@ export function Chip({ on, onClick, children, disabled, bad, gone, red, label }:
 }
 
 /** Byes and leg-byes: choose the kind and the runs, read what will be recorded, then add it. */
-export function ByeSheet({ m, inn, add, close }: Common) {
+export function ByeSheet({ m, inn, add, close, onPenalty }: Common & { onPenalty?: () => void }) {
   const [kind, setKind] = useState<"bye" | "legbye">("bye");
   const [n, setN] = useState(1);
   const word = kind === "bye" ? `bye${n === 1 ? "" : "s"}` : `leg-bye${n === 1 ? "" : "s"}`;
@@ -61,6 +61,7 @@ export function ByeSheet({ m, inn, add, close }: Common) {
         <CancelButton onClick={close} />
       </>}>
       <Seg label="Kind" value={kind} onChange={(v) => setKind(v as "bye" | "legbye")} options={[{ value: "bye", label: "Byes" }, { value: "legbye", label: "Leg-byes" }]} />
+      {onPenalty && <button type="button" className="ps-link" style={{ width: "100%", marginBottom: 8 }} onClick={onPenalty}>Penalty runs instead</button>}
       <PsHeading>Runs run</PsHeading>
       <Group label="Runs run" cols={5}>
         {[1, 2, 3, 4, 5].map((r) => <Pick key={r} on={n === r} onClick={() => setN(r)}>{r}</Pick>)}
@@ -236,7 +237,7 @@ export function OutSheet({ m, inn, add, close, preset }: Common & { preset?: "ru
 }
 
 /* ---------- people: next batter and bowler ---------- */
-export function BatterSheet({ m, inn, add, close }: Common) {
+export function BatterSheet({ m, inn, add, close, onUndo }: Common & { onUndo?: () => void }) {
   const free = inn.vacant ?? (inn.striker ? "nonStriker" : "striker");
   const [pick, setPick] = useState("");
   const [end, setEnd] = useState<"striker" | "nonStriker">(free);
@@ -250,8 +251,11 @@ export function BatterSheet({ m, inn, add, close }: Common) {
   const who = pick ? nm(m, pick) : "";
   return (
     <PsSheet title="Next batter" subtitle={sub} onClose={close}
-      foot={<MainButton ready={!!pick} label={`Confirm: ${who} to bat at the ${end === "striker" ? "striker's" : "non-striker's"} end`} missing="Pick who comes in"
-        onClick={() => { if (add([{ type: "batter_in", payload: { player: pick, end } }])) close(); }} />}>
+      foot={<>
+        <MainButton ready={!!pick} label={`Confirm: ${who} to bat at the ${end === "striker" ? "striker's" : "non-striker's"} end`} missing="Pick who comes in"
+          onClick={() => { if (add([{ type: "batter_in", payload: { player: pick, end } }])) close(); }} />
+        {onUndo && <CancelButton onClick={onUndo}>Undo the last ball instead</CancelButton>}
+      </>}>
       <BatterPicker m={m} inn={inn} value={pick} onPick={setPick} />
       {stay && (
         <>
@@ -267,7 +271,7 @@ export function BatterSheet({ m, inn, add, close }: Common) {
   );
 }
 
-export function BowlerSheet({ m, inn, add, close, title }: Common & { title: string }) {
+export function BowlerSheet({ m, inn, add, close, title, onUndo }: Common & { title: string; onUndo?: () => void }) {
   const options = selectableBowlers(m, inn);
   const [msg, setMsg] = useState<string | null>(null);
   const [view, setView] = useState<"pick" | "limit">("pick");
@@ -278,7 +282,7 @@ export function BowlerSheet({ m, inn, add, close, title }: Common & { title: str
   const anyOk = options.some((o) => o.ok && !(inn.bowler === o.player.id && !inn.needBowler));
   if (view === "limit") return <LimitSheet m={m} inn={inn} add={add} close={close} />;
   return (
-    <PsSheet title={title} onClose={close}>
+    <PsSheet title={title} onClose={close} foot={onUndo ? <CancelButton onClick={onUndo}>Undo the last ball instead</CancelButton> : undefined}>
       <Banner icon="info">{rule}</Banner>
       {mid && <Banner tone="warn" icon="alert">This changes the bowler in the middle of an over; balls already bowled stay with the first bowler.</Banner>}
       {!anyOk && (
@@ -756,6 +760,12 @@ export function EditSheet({ m, inn, add, close, initial }: Common & { initial?: 
         ))}
         {(chosen?.balls ?? []).length === 0 && <p className="ps-note">No balls have been bowled in this innings yet.</p>}
       </div>
+      {m.timeline.length > 0 && (
+        <details className="ps-timeline">
+          <summary>Timeline of changes</summary>
+          <ul>{m.timeline.slice().reverse().map((t, i) => <li key={i}>{t.text}{t.by ? <small> ({t.by})</small> : null}</li>)}</ul>
+        </details>
+      )}
     </PsSheet>
   );
 }

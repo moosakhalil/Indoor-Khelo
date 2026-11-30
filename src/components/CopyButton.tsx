@@ -20,8 +20,8 @@ export const FAILED_MS = 6000;
  * the text, that text is selected so it can be copied by hand. `onState` lets the screen show the hint.
  */
 export default function CopyButton({
-  text, label = "Copy", targetId, onState,
-}: { text: string; label?: string; targetId?: string; onState?: (s: CopyState) => void }) {
+  text, label = "Copy", targetId, onState, className = "chip cm-copy",
+}: { text: string; label?: string; targetId?: string; onState?: (s: CopyState) => void; /** The look: a chip unless a screen asks for a full button. */ className?: string }) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -46,7 +46,7 @@ export default function CopyButton({
 
   const shown = state === "done" ? "Copied" : state === "failed" ? "Select and copy" : label;
   return (
-    <button type="button" className={`chip cm-copy${state === "done" ? " green" : state === "failed" ? " gold" : ""}`} onClick={copy} aria-live="polite">
+    <button type="button" className={`${className}${state === "done" ? " green" : state === "failed" ? " gold" : ""}`} onClick={copy} aria-live="polite">
       <Icon name={state === "done" ? "check" : "copy"} size={16} />
       {shown}
       {state === "failed" && <span className="cm-sr">. {COPY_HINT}</span>}

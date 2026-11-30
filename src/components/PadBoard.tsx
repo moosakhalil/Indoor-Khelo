@@ -4,7 +4,7 @@
 import "./pp.css";
 import Shirt from "@/components/Shirt";
 import TeamBadge from "@/components/TeamBadge";
-import { IcAlert, IcBowl, IcClock, IcStar, IcZap } from "@/components/PpIcons";
+import { IcAlert, IcBowl, IcClock, IcStar, IcSwap, IcZap } from "@/components/PpIcons";
 import { ballCaption, ballTone, finishedOverBalls, lastOverBalls, nameOf, numberOf, overLeftText, previousOvers } from "@/components/padInfo";
 import { bowlerAllowance, currentInnings, effectiveTarget, oversText, requiredRate, runRate } from "@/lib/engine/engine";
 import type { BallRecord, InningsState, MatchState } from "@/lib/engine/types";
@@ -13,6 +13,8 @@ const f2 = (n: number) => n.toFixed(2);
 
 export type BoardProps = {
   m: MatchState;
+  /** Scorer only, with two batters at the crease and the keys unlocked: gives the strike to the other batter. */
+  onSwap?: () => void;
   /** Scorer only: tapping a ball opens it for editing. */
   onBall?: (eventId: string) => void;
   /** Events saved on this phone and not yet on the server, and events the server refused (shown as a clock / an alert on the ball). */
@@ -69,7 +71,7 @@ function PlayerRow({ m, id, tag, tone, right, extra }: { m: MatchState; id: stri
   );
 }
 
-export default function PadBoard({ m, onBall, pendingIds, heldIds, pre }: BoardProps) {
+export default function PadBoard({ m, onSwap, onBall, pendingIds, heldIds, pre }: BoardProps) {
   const inn = currentInnings(m);
   if (!m.started || !inn) {
     const sides = m.started ? m.sides : pre.sides;
@@ -139,7 +141,14 @@ export default function PadBoard({ m, onBall, pendingIds, heldIds, pre }: BoardP
         ) : vacantStrike ? (
           <div className="pp-row pp-need" role="status"><Shirt size="small" number={null} /><div className="pp-who"><b>Next batter needed</b><small className="pp-tag">STRIKE END IS EMPTY</small></div></div>
         ) : null}
-        {inn.nonStriker ? (
+        {onSwap && inn.striker && inn.nonStriker && (
+          <button type="button" className="pp-swap" onClick={onSwap}><IcSwap size={16} /> Swap striker</button>
+        )}
+        {inn.nonStriker && onSwap && inn.striker ? (
+          <button type="button" className="pp-rowbtn" onClick={onSwap} aria-label={`Give the strike to ${nameOf(m, inn.nonStriker)}`}>
+            <PlayerRow m={m} id={inn.nonStriker} tone="plain" tag="NON-STRIKER" extra={<small className="pp-hint">Tap to give strike</small>} right={<><b className="pp-n">{non?.runs ?? 0}</b><small className="muted">({non?.balls ?? 0})</small></>} />
+          </button>
+        ) : inn.nonStriker ? (
           <PlayerRow m={m} id={inn.nonStriker} tone="plain" tag="NON-STRIKER" right={<><b className="pp-n">{non?.runs ?? 0}</b><small className="muted">({non?.balls ?? 0})</small></>} />
         ) : vacantNon ? (
           <div className="pp-row pp-need" role="status"><Shirt size="small" number={null} /><div className="pp-who"><b>Next batter needed</b><small className="pp-tag">NON-STRIKER END IS EMPTY</small></div></div>

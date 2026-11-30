@@ -2,12 +2,13 @@
 // The interactive parts of the team page: the top-bar actions (Edit, and a menu with Edit team, Edit squad, Delete team)
 // and the permanent squad card with a menu on every row (open player, make captain, make vice-captain, remove from squad).
 import "./b4.css";
+import "./ts6.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { removeFromSquadAction, setTeamRoleAction } from "@/app/actionsB4";
 import ActionMenu, { type ActionItem } from "@/components/ActionMenu";
-import { IconPencil, IconPlus, IconUsers, IconWarn } from "@/components/B4Icons";
+import { IconPlus, IconUsers, IconWarn } from "@/components/B4Icons";
 import Shirt from "@/components/Shirt";
 import { useSnackbar } from "@/components/Snackbar";
 import TeamDeleteDialog from "@/components/TeamDeleteDialog";
@@ -24,7 +25,6 @@ export function TeamTopActions({ communityId, teamId, name, matchCount, canDelet
   ];
   return (
     <span className="tm-top">
-      <Link href={`${base}/edit`} className="chip gold tm-top-edit"><IconPencil size={15} /> Edit</Link>
       <ActionMenu items={items} label={`Actions for ${name}`} />
       <TeamDeleteDialog open={ask} onClose={() => setAsk(false)} communityId={communityId} teamId={teamId} name={name} matchCount={matchCount} />
     </span>
@@ -68,23 +68,18 @@ export function SquadCard({ communityId, teamId, teamName, rows, captainId, vice
   };
 
   return (
-    <section className="card tm-squadcard" aria-labelledby="tm-squad-h">
-      <div className="row space">
-        <h2 id="tm-squad-h">Squad <small className="muted">{playersText(shown.length)}</small></h2>
-        <Link href={`/c/${communityId}/teams/${teamId}/squad`} className="btn gold small"><IconPencil size={16} /> Edit squad</Link>
-      </div>
-      <p className="muted small" style={{ margin: "4px 0 8px" }}>The regular players. For each match you pick the actual lineup separately, so changing a lineup never changes this squad.</p>
+    <section className="stack" aria-label="Squad">
       {warn && (
         <div className="banner tm-orange" role="status"><IconWarn size={20} /><span>{warn}</span></div>
       )}
       {shown.length === 0 ? (
-        <div className="tm-nosquad">
+        <div className="dk-empty">
           <span className="ml-empty-icon"><IconUsers size={28} /></span>
           <b>No players yet.</b>
-          <Link href={`/c/${communityId}/teams/${teamId}/squad`} className="btn gold ml-act"><IconPlus /> Add players</Link>
+          <Link href={`/c/${communityId}/teams/${teamId}/squad`} className="btn gold small"><IconPlus /> Add players</Link>
         </div>
       ) : (
-        <div className="list">
+        <div className="dk-list">
           {shown.map((r) => {
             const isCap = r.user_id === captainId, isVice = r.user_id === viceId, isMe = r.user_id === me;
             const items: ActionItem[] = [
@@ -94,10 +89,10 @@ export function SquadCard({ communityId, teamId, teamName, rows, captainId, vice
               { label: "Remove from squad", danger: true, onSelect: () => remove(r) },
             ];
             return (
-              <div key={r.user_id} className="item tm-srow">
-                <Link href={`/c/${communityId}/players/${r.user_id}`} className="tm-srow-link">
-                  <Shirt number={r.player_number} />
-                  <span className="t grow">
+              <div key={r.user_id} className="dk-row">
+                <Link href={`/c/${communityId}/players/${r.user_id}`} className="row grow">
+                  <Shirt number={r.player_number} size="small" />
+                  <span className="dk-grow">
                     <b>{r.name}{isCap && <span className="tm-role" title="Captain">C</span>}{isVice && <span className="tm-role" title="Vice-captain">VC</span>}{isMe && <span className="tm-you">You</span>}</b>
                     <small>{[isCap ? "Captain" : isVice ? "Vice-captain" : null, r.role].filter(Boolean).join(" · ")}</small>
                   </span>
@@ -108,6 +103,8 @@ export function SquadCard({ communityId, teamId, teamName, rows, captainId, vice
           })}
         </div>
       )}
+      {shown.length > 0 && <Link href={`/c/${communityId}/teams/${teamId}/squad`} className="btn">Edit squad</Link>}
+      <p className="ts-by">{playersText(shown.length)}. For each match you pick the actual lineup separately, so changing a lineup never changes this squad.</p>
     </section>
   );
 }

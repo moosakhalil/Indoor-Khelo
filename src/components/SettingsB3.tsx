@@ -5,9 +5,11 @@ import { createContext, startTransition, useActionState, useContext, useEffect, 
 import { updateCommunityAction } from "@/app/actions2";
 import type { FormState } from "@/app/actions";
 import Ic from "@/components/B3Icons";
+import { Fold, Foot, Note } from "@/components/Dk";
 import { counterTone } from "@/lib/b3";
 import { COMMUNITY_MEMBER_CAP, DESCRIPTION_MAX, LOCATION_MAX, NAME_MAX, initials } from "@/lib/validation";
 import "./b3.css";
+import "./cm6.css";
 
 export type Draft = { name: string; location: string; description: string; approval: boolean };
 
@@ -55,8 +57,11 @@ function FieldError({ id, text }: { id: string; text?: string }) {
 
 const initialState: FormState = {};
 
-/** Two cards (Identity, Joining), live counters, an "Open joining" warning and a save bar that only wakes up after an edit. */
-export function SettingsForm({ communityId }: { communityId: string }) {
+/**
+ * The fields with live counters, the approval switch and its note, then whatever the page puts between them and
+ * "Discard changes" (`preview`) and under it (`after`). Save sits at the foot and only wakes up after an edit.
+ */
+export function SettingsForm({ communityId, preview, after }: { communityId: string; preview?: React.ReactNode; after?: React.ReactNode }) {
   const { draft, base, dirty, set, discard, markSaved } = useDraft();
   const [state, action, pending] = useActionState(updateCommunityAction, initialState);
   const [shown, setShown] = useState<FormState>({});
@@ -95,12 +100,11 @@ export function SettingsForm({ communityId }: { communityId: string }) {
   const generalError = shown.error && !shown.fieldErrors ? shown.error : null;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="stack">
+    <form onSubmit={onSubmit} noValidate className="dk-form">
       <input type="hidden" name="communityId" value={communityId} />
 
-      <section className="card st-card" aria-labelledby="st-id-h">
-        <h2 id="st-id-h">Identity</h2>
-        <div className="st-lbrow"><label htmlFor="s-name">Community name</label><Counter id="s-name-n" len={draft.name.length} max={NAME_MAX} /></div>
+      <div>
+        <div className="cm6-lbrow"><label htmlFor="s-name">Name</label><span aria-hidden="true">·</span><Counter id="s-name-n" len={draft.name.length} max={NAME_MAX} /></div>
         <input
           id="s-name" name="name" ref={nameRef} placeholder="e.g. Karachi Indoor Cricket Club" maxLength={NAME_MAX} autoComplete="off"
           className={`field${fe.name ? " st-bad" : draft.name !== base.name ? " st-changed" : ""}`}
@@ -108,46 +112,44 @@ export function SettingsForm({ communityId }: { communityId: string }) {
           aria-invalid={!!fe.name} aria-describedby={`s-name-n${fe.name ? " s-name-e" : ""}`}
         />
         <FieldError id="s-name-e" text={fe.name} />
+      </div>
 
-        <div className="st-lbrow"><label htmlFor="s-loc">Location</label><Counter id="s-loc-n" len={draft.location.length} max={LOCATION_MAX} /></div>
-        <div className="st-field">
-          <span className="st-pin" aria-hidden="true"><Ic name="pin" /></span>
-          <input
-            id="s-loc" name="location" placeholder="e.g. Clifton, Karachi" maxLength={LOCATION_MAX} autoComplete="off"
-            className={`field pad${fe.location ? " st-bad" : draft.location !== base.location ? " st-changed" : ""}`}
-            value={draft.location} onChange={(e) => edit({ location: e.target.value }, "location")}
-            aria-invalid={!!fe.location} aria-describedby={`s-loc-n${fe.location ? " s-loc-e" : ""}`}
-          />
-        </div>
+      <div>
+        <div className="cm6-lbrow"><label htmlFor="s-loc">Location</label><span aria-hidden="true">·</span><Counter id="s-loc-n" len={draft.location.length} max={LOCATION_MAX} /></div>
+        <input
+          id="s-loc" name="location" placeholder="e.g. Clifton, Karachi" maxLength={LOCATION_MAX} autoComplete="off"
+          className={`field${fe.location ? " st-bad" : draft.location !== base.location ? " st-changed" : ""}`}
+          value={draft.location} onChange={(e) => edit({ location: e.target.value }, "location")}
+          aria-invalid={!!fe.location} aria-describedby={`s-loc-n${fe.location ? " s-loc-e" : ""}`}
+        />
         <FieldError id="s-loc-e" text={fe.location} />
+      </div>
 
-        <div className="st-lbrow"><label htmlFor="s-desc">Short description</label><Counter id="s-desc-n" len={draft.description.length} max={DESCRIPTION_MAX} /></div>
+      <div>
+        <div className="cm6-lbrow"><label htmlFor="s-desc">Description</label><span aria-hidden="true">·</span><Counter id="s-desc-n" len={draft.description.length} max={DESCRIPTION_MAX} /></div>
         <textarea
-          id="s-desc" name="description" maxLength={DESCRIPTION_MAX}
-          className={`field${fe.description ? " st-bad" : draft.description !== base.description ? " st-changed" : ""}`}
+          id="s-desc" name="description" maxLength={DESCRIPTION_MAX} rows={2}
+          className={`field st-desc${fe.description ? " st-bad" : draft.description !== base.description ? " st-changed" : ""}`}
           value={draft.description} onChange={(e) => edit({ description: e.target.value }, "description")}
           aria-invalid={!!fe.description} aria-describedby={`s-desc-n${fe.description ? " s-desc-e" : ""}`}
         />
         <FieldError id="s-desc-e" text={fe.description} />
-      </section>
+      </div>
 
-      <section className="card st-card" aria-labelledby="st-join-h">
-        <h2 id="st-join-h">Joining</h2>
-        <label className="switch st-switch">
-          <span className="t">
-            <b>Admin approves new members</b>
-            <small className="muted">{draft.approval ? "New people wait in Join requests until an Admin says yes." : "Anyone with the link joins straight away."}</small>
-          </span>
-          <input type="checkbox" name="approvalRequired" checked={draft.approval} onChange={(e) => edit({ approval: e.target.checked })} />
-          <span className="track" aria-hidden="true" />
+      <div className="dk-list">
+        <label className="dk-row dk-link cm6-switch">
+          <span className="cm6-k">Admin approves new members</span>
+          <input type="checkbox" role="switch" name="approvalRequired" checked={draft.approval} onChange={(e) => edit({ approval: e.target.checked })} />
+          <b aria-hidden="true">{draft.approval ? "On" : "Off"}</b>
         </label>
-        {!draft.approval && (
-          <div className="mb-banner gold" role="status">
-            <Ic name="warn" />
-            <div className="mb-bt"><b>Open joining</b><span>Anyone who gets the link can join. You can turn approval back on at any time.</span></div>
-          </div>
-        )}
-      </section>
+      </div>
+      {draft.approval ? (
+        <Note role="status">New people wait in Join requests until an Admin says yes.</Note>
+      ) : (
+        <Note tone="gold" role="status">Open joining: anyone who gets the link can join.</Note>
+      )}
+
+      {preview}
 
       {generalError && (
         <div className="mb-banner red" role="alert"><Ic name="warn" /><div className="mb-bt"><b>Could not save</b><span>{generalError}</span></div></div>
@@ -155,11 +157,13 @@ export function SettingsForm({ communityId }: { communityId: string }) {
       {saved && (
         <div className="mb-banner green" role="status"><Ic name="check" /><div className="mb-bt"><b>Saved</b><span>Everyone now sees the new details.</span></div></div>
       )}
+      <button type="button" className="btn small st-discard" disabled={!dirty || pending} onClick={discard}>Discard changes</button>
 
-      <div className="st-bar">
-        <button className="btn gold" disabled={!dirty || pending}>{pending ? "Saving…" : "Save changes"}</button>
-        {dirty && <button type="button" className="btn ghost" disabled={pending} onClick={discard}>Discard</button>}
-      </div>
+      {after}
+
+      <Foot>
+        <button className="btn gold" disabled={!dirty || pending}>{pending ? "Saving…" : "Save"}</button>
+      </Foot>
     </form>
   );
 }
@@ -171,7 +175,7 @@ export function SettingsPreview({ className }: { className?: string }) {
   const place = draft.location.trim();
   return (
     <section className={`card st-prev ${className ?? ""}`} aria-label="Preview">
-      <div className="st-ph"><b>Preview</b><small>How members see it</small></div>
+      <small className="st-ph">How members see it</small>
       <div className="st-pn">
         <span className="logo-mark" aria-hidden="true">{name ? initials(name) : "?"}</span>
         <span className="t">
@@ -186,22 +190,19 @@ export function SettingsPreview({ className }: { className?: string }) {
 
 export function SettingsHistory({ added, changed, className }: { added: string; changed: string; className?: string }) {
   return (
-    <section className={`card ${className ?? ""}`} aria-label="History">
-      <b>History</b>
-      <dl className="st-hist">
-        <dt>Added by</dt><dd>{added}</dd>
-        <dt>Last changed by</dt><dd>{changed}</dd>
-      </dl>
+    <section className={className} aria-label="History">
+      <p className="cm6-hist">Added by {added} · Last changed by {changed}</p>
     </section>
   );
 }
 
 export function DangerZone({ communityId, className }: { communityId: string; className?: string }) {
   return (
-    <section className={`card st-danger ${className ?? ""}`} aria-label="Danger zone">
-      <b>Danger zone</b>
-      <p className="muted small">Deleting removes the community, its members and its history for everyone. It cannot be undone. You will type the community name to confirm.</p>
-      <Link href={`/c/${communityId}/delete`} className="mb-btn red"><Ic name="trash" />Delete community…</Link>
+    <section className={`st-danger ${className ?? ""}`} aria-label="Danger zone">
+      <Fold title="Delete community">
+        <p className="cm6-hint">Deleting removes the community, its members and its history for everyone. It cannot be undone. You will type the community name to confirm.</p>
+        <Link href={`/c/${communityId}/delete`} className="btn red">Delete community</Link>
+      </Fold>
     </section>
   );
 }

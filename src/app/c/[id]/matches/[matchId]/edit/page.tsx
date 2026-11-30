@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Frame from "@/components/Frame";
-import { IconCross } from "@/components/B4Icons";
 import MatchEditor from "@/components/MatchEditor";
 import MatchNotice from "@/components/MatchNotice";
 import { requireMember } from "@/lib/community";
@@ -34,11 +32,9 @@ export default async function EditMatchPage({ params, searchParams }: { params: 
   const mineIds = new Set(mine.map((t) => t.id));
   for (const t of teams) if (t.captain_id === user.id || t.vice_captain_id === user.id) mineIds.add(t.id);
   const count = (sideId: string) => lineup.filter((p) => p.side_id === sideId).length;
-  const title = `${m.side1_name} v ${m.side2_name}`;
   const base = `/c/${id}/matches/${matchId}`;
   return (
-    <Frame communityId={id} title="Edit match" back={base} subtitle={<span className="cr-sub">{title}</span>}
-      right={<Link href={base} className="cr-x" aria-label="Close and go back to the match"><IconCross size={20} /></Link>}>
+    <Frame communityId={id} title="Edit match" back={base} task>
       <MatchNotice code={q.e} extra={{ n: q.n, skip: q.skip, side: q.side, max: q.max }} communityId={id} matchId={matchId} />
       <MatchEditor
         communityId={id} matchId={matchId} status={m.status}

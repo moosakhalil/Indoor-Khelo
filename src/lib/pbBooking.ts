@@ -112,3 +112,22 @@ export function splitTeams(name: string): [string, string] | null {
   const parts = name.split(" v ");
   return parts.length === 2 && parts[0]!.trim() && parts[1]!.trim() ? [parts[0]!.trim(), parts[1]!.trim()] : null;
 }
+
+/* ---------- display only ---------- */
+/** A whole number of rupees without the currency, for tight columns: 1500 to "1,500". */
+export const amountText = (n: number) => Math.round(n).toLocaleString("en-US");
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11-29" to "29 Nov"; the year is added when it is not this year. Anything else is shown as it is. */
+export function shortDay(date: string, now: Date = new Date()): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  if (!m || !month) return date;
+  return `${Number(m[3])} ${month}${Number(m[1]) === now.getFullYear() ? "" : ` ${m[1]}`}`;
+}
+
+/** Short forms of names ("Farooq S."). Two people who would get the same short form keep their full names. */
+export function shortUnique(names: string[], shorten: (name: string) => string): string[] {
+  const short = names.map(shorten);
+  return short.map((s, i) => (short.filter((o) => o.toLowerCase() === s.toLowerCase()).length > 1 ? names[i]! : s));
+}

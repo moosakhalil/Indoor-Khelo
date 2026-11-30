@@ -4,7 +4,6 @@
 // available), and with scripts it tries the page the person was on. It also tries by itself when the phone says the signal is back.
 // Nothing here is fetched: it only reloads the page.
 import { useEffect, useState } from "react";
-import AcIcon from "@/components/AcIcons";
 
 function tryAgain() {
   // The service worker answers with this page at the address that failed, so a reload retries that address.
@@ -21,19 +20,21 @@ export default function AcOfflineRetry() {
   }, []);
   return (
     <div className="ac-off-retry">
-      <p className="ac-off-auto"><AcIcon name="retry" size={16} /> Indoor Khelo reconnects by itself when the signal is back.</p>
-      <a
-        className="btn gold"
-        href="/"
-        onClick={(e) => {
-          if (typeof navigator !== "undefined" && navigator.onLine === false) { e.preventDefault(); setStill(true); return; }
-          e.preventDefault();
-          tryAgain();
-        }}
-      >
-        Try again
-      </a>
+      <p className="ac-off-auto">It reconnects by itself.</p>
       <p className="ac-off-still" role="status">{still ? "Still no signal. We will try again when it is back." : ""}</p>
+      <div className="ac-off-foot">
+        <a
+          className="btn gold"
+          href="/"
+          onClick={(e) => {
+            if (typeof navigator !== "undefined" && navigator.onLine === false) { e.preventDefault(); setStill(true); return; }
+            e.preventDefault();
+            tryAgain();
+          }}
+        >
+          Try again
+        </a>
+      </div>
     </div>
   );
 }

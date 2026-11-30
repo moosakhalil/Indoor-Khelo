@@ -1,11 +1,12 @@
 // Phase G2 (UI redesign): the few extra database reads the number, waiting and delete screens need. Read only, no schema change.
+import { nameNow } from "@/lib/teamNames";
 import { one } from "@/lib/db";
 
 /** The live or paused match that locks this player's number, if any. Same rule as `chooseNumber` in community.ts. */
 export async function liveMatchFor(communityId: string, userId: string): Promise<{ id: string; title: string } | null> {
   const row = await one<{ id: string; title: string | null }>(
     `select m.id,
-            (select string_agg(s.name, ' v ' order by s.position) from match_side s where s.match_id = m.id) as title
+            (select string_agg(${nameNow("s")}, ' v ' order by s.position) from match_side s where s.match_id = m.id) as title
        from match_player p join cricket_match m on m.id = p.match_id
       where m.community_id = $1 and p.user_id = $2 and m.status in ('live', 'paused')
       order by m.updated_at desc limit 1`,

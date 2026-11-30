@@ -37,6 +37,7 @@ vi.mock("@/lib/management", () => ({
 }));
 vi.mock("@/lib/matches", () => ({ listAlerts: async () => h.alerts }));
 vi.mock("@/lib/alertsData", () => ({ myAnswersFor: async () => h.answers }));
+vi.mock("@/lib/b3Data", () => ({ listAllApprovedMembers: async () => h.members }));
 
 const acts = vi.hoisted(() => ({
   markOne: vi.fn(async () => ({ ok: true as const })),
@@ -174,8 +175,8 @@ describe("Alerts list", () => {
     expect(screen.getByRole("heading", { name: "Earlier" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "All 9" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Unread 4" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Matches" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Payments" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Matches 6" })).toBeTruthy();      // every chip carries its count, as drawn
+    expect(screen.getByRole("button", { name: "Payments 3" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Mark all as read \(4\)/ })).toBeTruthy();
     // truth and the 50 limit
     expect(document.body.textContent).toContain("Phone push notifications are not switched on");
@@ -239,9 +240,9 @@ describe("Alerts list", () => {
   });
   it("Matches and Payments filters", () => {
     const { container } = renderList(mixed());
-    fireEvent.click(screen.getByRole("button", { name: "Payments" }));
+    fireEvent.click(screen.getByRole("button", { name: "Payments 3" }));
     expect(container.querySelectorAll("article")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: "Matches" }));
+    fireEvent.click(screen.getByRole("button", { name: "Matches 6" }));
     expect(container.querySelectorAll("article")).toHaveLength(6);
   });
   it("an empty filter says so and offers Show all", () => {
@@ -296,7 +297,7 @@ describe("Alerts list", () => {
     expect(container.querySelector("svg")).toBeTruthy();
     expect(container.textContent).toContain("No alerts yet");
     expect(container.textContent).toContain("phone push notifications are not switched on".replace("phone", "Phone"));
-    expect(screen.getByRole("link", { name: "Back to Home" }).getAttribute("href")).toBe("/c/c1");
+    expect(screen.getByRole("link", { name: "Go to Home" }).getAttribute("href")).toBe("/c/c1");
     cleanup();
     renderList([]);
     expect(document.body.textContent).toContain("No alerts yet");
@@ -432,7 +433,7 @@ describe("Invite: share, fields and replace", () => {
 const invite = async (isNew?: string) => html(<SnackbarProvider>{await InvitePage({ ...P, searchParams: Promise.resolve({ new: isNew }) })}</SnackbarProvider>);
 
 describe("Invite page (server markup)", () => {
-  it("scenario 1: Admin with approval: QR, link, code, Share, gold banner with Change in settings, Replace", async () => {
+  it("scenario 1: Admin with approval: QR, link, code, Share, gold note with Change in settings, Replace in a fold", async () => {
     const out = await invite();
     expect(out).toContain("Invite friends");
     expect(out).toContain('aria-label="Back"');
@@ -441,8 +442,10 @@ describe("Invite page (server markup)", () => {
     expect(out).toContain("Copy link");
     expect(out).toContain("Copy code");
     expect(out).toContain("Share");
-    expect(out).toContain("Approval is on");
-    expect(out).toContain("New people wait until an Admin approves them.");
+    expect(out).toContain("Approval is on: new people wait until an Admin approves them.");
+    expect(out).toContain("Share invite link");
+    expect(out).toContain("Replace link and code (Admin only)");
+    expect(out).toContain("The old ones stop working.");
     expect(out).toContain('href="/c/c1/settings"');
     expect(out).toContain("Change in settings");
     expect(out).toContain("Replace link and code");
@@ -453,8 +456,7 @@ describe("Invite page (server markup)", () => {
     h.role = "member";
     h.approval = false;
     const out = await invite();
-    expect(out).toContain("Open joining");
-    expect(out).toContain("Anyone with this link joins straight away.");
+    expect(out).toContain("Open joining: anyone with the link joins.");
     expect(out).not.toContain("Change in settings");
     expect(out).not.toContain("Replace link and code");
     expect(out).toContain("Share");
@@ -478,7 +480,7 @@ const member = (i: number, over: Partial<(typeof h.members)[number]> = {}) => ({
 const community = async () => html(<SnackbarProvider>{await CommunityPage(P)}</SnackbarProvider>);
 
 describe("Community page (server markup)", () => {
-  it("scenario 1: Admin hub with stats, toolbox badge, timeline icons, kebabs, See all and the red leave card", async () => {
+  it("scenario 1: Admin: card, three numbers, meter, the five rows, recent activity and the communities fold", async () => {
     h.members = [member(1, { user_id: "u1", name: "Ali Raza", role: "admin" }), ...Array.from({ length: 23 }, (_, i) => member(i + 2, { role: i === 0 ? "admin" : "member" }))];
     h.pending = [{ user_id: "p1" }, { user_id: "p2" }, { user_id: "p3" }];
     h.mine = [
@@ -495,71 +497,70 @@ describe("Community page (server markup)", () => {
     expect(out).toContain("Karachi Indoor Cricket Club");
     expect(out).toContain("Clifton, Karachi");
     expect(out).toContain("Weekly indoor cricket");
-    expect(out).toContain("Invite");
-    expect(out).toContain('href="/c/c1/settings"');
-    expect(out).toContain("24<small");
-    expect(out).toContain("/99");
-    expect(out).toContain("Open requests");
-    expect(out).toContain("75 places left");
+    expect(out).toContain("<dt>Members</dt><dd>24</dd>");
+    expect(out).toContain("<dt>Admins</dt><dd>2</dd>");
+    expect(out).toContain("<dt>Places left</dt><dd>75</dd>");
     expect(out).toContain('aria-valuenow="24"');
-    expect(out).toContain("Admin tools");
-    expect(out).toContain("Admin only");
-    expect(out).not.toContain("you see this because you are an Admin");
-    expect(out).toContain('aria-label="3 waiting"');
-    expect(out).toContain("Join requests");
-    expect(out).toContain("Player numbers");
+    // the rows, in the drawn order
+    const rows = ["invite", "requests", "numbers", "settings", "leave"].map((r) => out.indexOf(`href="/c/c1/${r}"`));
+    expect(rows.every((at) => at > 0)).toBe(true);
+    expect([...rows].sort((a, b) => a - b)).toEqual(rows);
+    expect(out).toContain("Code, link, QR");
+    expect(out).toContain("3 waiting");
+    expect(out).toContain("24 in use");
+    expect(out).toContain("Admins only");
+    expect(out).toContain("Recent activity");
+    expect(out).toContain("Ali Raza did settings_changed");
     expect(out).toContain("22 Nov");
-    expect(out).toContain("cm-tl-ico");
-    // the five first members use the gold shirt, with the kebab for Admins (not on yourself)
-    expect(out.match(/class="item cm-member"/g)).toHaveLength(5);
-    expect(out.match(/class="shirt"/g)!.length).toBeGreaterThanOrEqual(5);
-    expect(out).toContain("See all 24");
-    expect(out.match(/aria-label="Manage Player/g)).toHaveLength(4);
-    expect(out).not.toContain('aria-label="Manage Ali Raza"');
-    // your communities: pending ones are not listed; Create another / Join another
+    // my number and my communities: pending ones are not listed; Create another / Join another
+    expect(out).toContain('href="/c/c1/number"');
+    expect(out).toContain("My player number here");
+    expect(out).toContain('aria-label="Player number 7"');
     expect(out).toContain("Gulshan Gully Cricket");
     expect(out).toContain('href="/switch/c2"');
     expect(out).toContain("DHA Friday Night Six");
     expect(out).not.toContain("Waiting Club");
+    expect(out).toContain('href="/create"');
     expect(out).toContain("Create another");
+    expect(out).toContain('href="/join"');
     expect(out).toContain("Join another");
-    // leave
-    expect(out).toContain("cm-leave");
-    expect(out).toContain("Your career stats stay with you.");
-    expect(out).toContain('href="/c/c1/leave"');
+    expect(out).toContain("75 places left");
+    expect(out).toContain("Leave community");
   });
-  it("scenario 2: a member has no Admin card, no Settings button and no kebabs", async () => {
+  it("scenario 2: a member has no Admin rows", async () => {
     h.role = "member";
-    h.members = [member(1, { user_id: "u1", name: "Ali Raza" }), member(2, { role: "admin", name: "Hamza Khan", playing_role: "Batter" })];
+    h.members = [member(1, { user_id: "u1", name: "Ali Raza" }), member(2, { role: "admin", name: "Hamza Khan" })];
     h.mine = [{ id: "c1", name: "Karachi Indoor Cricket Club", role: "member", status: "approved", player_number: 7 }];
     h.activity = [{ action: "member_left", actor_name: "Zain", target_name: null, created_at: new Date() }];
     const out = await community();
-    expect(out).not.toContain("Admin tools");
-    expect(out).not.toContain("Open requests");
+    expect(out).not.toContain("Admins only");
+    expect(out).not.toContain("Join requests");
+    expect(out).not.toContain("Player numbers");
+    expect(out).not.toContain('href="/c/c1/requests"');
+    expect(out).not.toContain('href="/c/c1/numbers"');
     expect(out).not.toContain('href="/c/c1/settings"');
-    expect(out).not.toContain("menu-btn");
-    expect(out).toContain("Your role");
-    expect(out).toContain("Batter");
-    expect(out).toContain('class="pill green">Admin<');
+    expect(out).toContain('href="/c/c1/invite"');
+    expect(out).toContain('href="/c/c1/members"'); // the Members tab
     expect(out).toContain("Leave community");
   });
-  it("scenario 3: a brand-new community: one member, no description, no See all, one activity, no others", async () => {
+  it("scenario 3: a brand-new community: one member, no description, one activity, no others", async () => {
     h.members = [member(1, { user_id: "u1", name: "Ali Raza", role: "admin" })];
     h.activity = [{ action: "community_created", actor_name: "Ali Raza", target_name: null, created_at: new Date() }];
     h.mine = [{ id: "c1", name: "Karachi Indoor Cricket Club", role: "admin", status: "approved", player_number: 7 }];
     const out = await community();
     expect(out).toContain("98 places left");
-    expect(out).not.toContain("See all");
     expect(out).toContain('aria-valuenow="1"');
-    expect(out.match(/class="item cm-member"/g)).toHaveLength(1);
+    expect(out).toContain("None waiting");
     expect(out).toContain("Current");
     expect(out).not.toContain('href="/switch/');
   });
-  it("scenario 3 (exactly 5 members): still no See all", async () => {
-    h.members = Array.from({ length: 5 }, (_, i) => member(i + 1));
-    expect(await community()).not.toContain("See all");
-    h.members = Array.from({ length: 6 }, (_, i) => member(i + 1));
-    expect(await community()).toContain("See all 6");
+  it("scenario 3 (someone choosing a new number): still holds a place, but their number is not in use", async () => {
+    h.members = [member(1, { role: "admin" }), member(2, { player_number: null })];
+    const out = await community();
+    expect(out).toContain("<dt>Members</dt><dd>2</dd>");
+    expect(out).toContain("<dt>Places left</dt><dd>97</dd>");
+    expect(out).toContain("1 in use");
+    expect(out).toContain("Nothing yet.");
   });
   it("scenario 4: a member of 4 communities sees role and number per community and a Switch link each", async () => {
     h.members = [member(1)];

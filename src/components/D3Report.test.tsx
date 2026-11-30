@@ -79,7 +79,7 @@ describe("tabs", () => {
     render(<ReportTabs tabs={REPORT_TABS} active="balls" base="/c/c1/matches/m1/report" />);
     const nav = screen.getByRole("navigation", { name: "Report sections" });
     expect(within(nav).getAllByRole("link")).toHaveLength(8);
-    expect(screen.getByRole("link", { name: "Ball by ball" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Balls" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Worm" }).getAttribute("href")).toBe("/c/c1/matches/m1/report?tab=worm");
     expect(reportTab("nonsense")).toBe("summary");
     expect(reportTab("changes")).toBe("changes");
@@ -94,7 +94,10 @@ describe("summary, scorecard, stats", () => {
     expect(html).toContain("How the app chose");
     expect(html).toContain("Nobody picks the winner");
     expect(html).toContain("class=\"shirt");                  // gold shirts for players
-    expect(html).toContain("Team Alpha");
+    expect(html).toContain("Player of the Match · ");        // one-row card: the team in words
+    expect(html).not.toContain("rp-who-team");                // small tables: shirt and short name, no team line
+    expect(html).toContain("aria-label=\"Alpha One\"");        // the short name is still read out in full
+    expect(html).toContain(">Alpha O.<");
     expect(html).toContain("Dot balls");
     expect(html).toContain("Created by");
     expect(html).not.toContain(won.result!.text);             // the result is in the header, not repeated
@@ -153,7 +156,7 @@ describe("public view shows what it showed before", () => {
     expect(html).not.toContain("Saved ");
   });
   it("the call to action and the not-active page", () => {
-    expect(renderToStaticMarkup(<AppPromoCard />)).toContain("Open Indoor Khelo");
+    expect(renderToStaticMarkup(<AppPromoCard />)).toContain("Open in Indoor Khelo");
     const gone = renderToStaticMarkup(<ReportGone />);
     expect(gone).toContain("This report link is not active");
     expect(gone).toContain("Open Indoor Khelo");
@@ -216,7 +219,8 @@ describe("corrections in the Changes tab", () => {
     expect(html).toContain("by Ali Raza");
     expect(html).toContain("It was three");
     expect(html).toContain("0.1 Bravo One to Alpha One: 3 runs.");
-    expect(html).toContain("Runs:");
+    for (const h of ["Field", "Was", "Now"]) expect(html).toContain(`>${h}</th>`);
+    expect(html).toContain("<td>Runs</td>");
     expect(html).toContain("Saved");
     expect(html).toContain("rp-tl-item corr");
   });

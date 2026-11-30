@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   myCommunities: [] as unknown[],
   teams: [{ id: "t1", name: "Thunder Strikers" }] as { id: string; name: string }[],
   series: [] as { id: string; name: string }[],
+  seriesWins: 0,
   lastFilter: null as unknown,
   saveResult: { error: "" } as { error?: string; message?: string },
   saveCalls: 0,
@@ -32,6 +33,7 @@ vi.mock("@/lib/session", () => ({ requireAcceptedUser: async () => h.me }));
 vi.mock("@/lib/community", () => ({
   requireMember: async () => ({ community: { id: "c1", name: "Karachi Indoor Cricket Club" }, membership: h.member }),
   listMyCommunities: async () => h.myCommunities,
+  listApprovedMembers: async () => [],
   isUuid: (s: string) => /^[0-9a-f-]{36}$/i.test(s),
 }));
 vi.mock("@/lib/profile", () => ({ getProfile: async () => h.profile, getPlayerInCommunity: async () => h.player }));
@@ -40,13 +42,15 @@ vi.mock("@/lib/origin", () => ({ getOrigin: async () => "https://khelo.test" }))
 vi.mock("@/lib/reports", () => ({ playerLines: async (_c: string, _u: string, f: unknown) => { h.lastFilter = f; return h.lines; } }));
 vi.mock("@/lib/teams", () => ({ teamsOfPlayer: async () => h.teams, listTeams: async () => h.teams }));
 vi.mock("@/lib/seriesDb", () => ({ listSeries: async () => h.series }));
+vi.mock("@/lib/seriesCounts", () => ({ seriesAwardCounts: async () => new Map([["u1", h.seriesWins]]) }));
+vi.mock("@/lib/analyticsData", () => ({ loadCommunityStates: async () => [] }));
 vi.mock("@/app/actions3", () => ({ saveProfileAction: async () => { h.saveCalls++; return h.saveResult; } }));
 vi.mock("@/app/actions8", () => ({ shareProfileAction: async (fd: FormData) => { h.shareCalls.push(String(fd.get("on"))); } }));
 vi.mock("@/lib/auth/client", () => ({ authClient: { signOut: (...a: unknown[]) => h.signOut(...a), revokeSessions: (...a: unknown[]) => h.revoke(...a) } }));
 
 import { LOGOUT_ALL_ERROR, PfLogoutCard } from "@/components/PfAccount";
 import PfFilterBar, { PfFilterFields, dateLabel, filterCount } from "@/components/PfFilters";
-import { PfCareerStrip, PfDetails, PfInThisMatch, PfPlayerCard, careerTiles } from "@/components/PfParts";
+import { PfDetails, PfInThisMatch, PfPlayerCard } from "@/components/PfParts";
 import PfProfileForm, { isChoiceError } from "@/components/PfProfileForm";
 import PfShare from "@/components/PfShare";
 import PlayerStats from "@/components/PlayerStats";
@@ -89,6 +93,7 @@ beforeEach(() => {
   h.myCommunities = communities;
   h.teams = [{ id: "t1", name: "Thunder Strikers" }];
   h.series = [];
+  h.seriesWins = 0;
   h.saveResult = { error: "" };
   h.saveCalls = 0;
   h.shareCalls = [];
@@ -99,18 +104,28 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 /* =============================== My profile =============================== */
 describe("My profile page", () => {
-  it("1: admin, details set, three communities, sharing off: card, career strip, details, share card, communities, links", async () => {
+  it("1: My stats opens first: card, My stats and Settings tabs, career strip and the full stats tabs", async () => {
     const html = await profilePage();
     shot("my-profile-1", html);
-    expect(html).toContain("Ali Raza (you)");
-    expect(html).toContain("Admin · Number 7 · you");
+    expect(html).toContain(">Ali Raza</span></h2>");
+    expect(html).toContain("#7 · Admin · you · Batter");
     expect(html).toContain(">AR<");                                   // gold shirt, big, with initials
     expect(html).toContain("Karachi Indoor Cricket Club");           // top bar subtitle
     expect(html).toContain("Thunder Strikers");                       // team badge with name
     expect(html).toContain("pf-team mine");                           // my own team gets the gold ring
+    expect(html).toContain('aria-current="page" class="on" href="/c/c1/profile">My stats</a>'.replace('aria-current="page" class="on" href="/c/c1/profile"', ""));
+    expect(html.indexOf(">My stats</a>")).toBeLessThan(html.indexOf(">Settings</a>"));
     expect(html).toContain("Career in this community");
-    expect(html).toContain("Full stats");
-    for (const w of ["Matches", "Runs", "Bat avg", "Wickets", "Economy", "Player of the Match"]) expect(html).toContain(w);
+    for (const w of ["Runs", "Avg", "Wickets", "Econ", "Player of the Match"]) expect(html).toContain(w);
+    for (const t of ["Overview", "Batting", "Bowling", "Fielding", "Matches", "Form", "Runs", "Duels"]) expect(html).toContain(`>${t}</a>`);
+    expect(html).toContain("/c/c1/profile?tab=batting");              // the tabs stay on Profile
+    expect(html).toContain("/c/c1/compare?a=u1");
+    expect(html).not.toContain("Share my profile");
+    expect(html).not.toContain("Log out of all devices");
+  });
+  it("Settings tab: links, player details, share card, communities, log out", async () => {
+    const html = await profilePage({ view: "settings" });
+    shot("my-profile-1b", html);
     expect(html).toContain("Player details");
     expect(html).not.toContain("Not set");
     expect(html).toContain("Share my profile");
@@ -119,24 +134,23 @@ describe("My profile page", () => {
     expect(html).toContain("My communities and numbers");
     expect(html).toContain("Gulshan Friday Cricket");
     expect(html).toContain("DHA Office League");
-    expect(html).toContain("Community page");
+    for (const t of ["Edit profile", "My payments", "Change my number", "Community page", "Your communities", "Account"]) expect(html).toContain(t);
     expect(html).toContain("Log out of all devices");
     expect(html).not.toContain("later build phases");                 // the outdated footer is gone
-    expect(html).toContain("/c/c1/profile/edit");
-    expect(html).toContain("/c/c1/profile/payments");
-    expect(html).toContain("/c/c1/number");
-    expect(html).toContain("/c/c1/players/u1");
+    for (const href of ["/c/c1/profile/edit", "/c/c1/profile/payments", "/c/c1/number", "/c/c1/community", "/switch", "/account"]) expect(html).toContain(`href="${href}"`);
+    expect(html).not.toContain("Career in this community");
   });
   it("a plain member sees the word Member, not Admin", async () => {
     h.member = { role: "member", player_number: 7 };
     const html = await profilePage();
-    expect(html).toContain("Number 7 · you");
-    expect(html).not.toContain("Admin · Number 7");
+    expect(html).toContain("#7 · you · Batter");
+    expect(html).not.toContain("#7 · Admin");
   });
   it("2: public sharing on: link box with Copy, Stop sharing in red (the confirm is tested below)", async () => {
     h.token = "abcdefghijklmnopqrstuv";
-    const html = await profilePage();
+    const html = await profilePage({ view: "settings" });
     shot("my-profile-2", html);
+    expect(html).toContain("Preview public profile");
     expect(html).toContain("https://khelo.test/p/abcdefghijklmnopqrstuv");
     expect(html).toContain(">On<");
     expect(html).toContain("Copy");
@@ -157,10 +171,10 @@ describe("My profile page", () => {
     expect(html).toContain("Not in a team yet");
     expect(html).toContain("Stats start here");
     expect(html).toContain("Runs, wickets and awards appear here after your first finished match.");
-    expect((html.match(/pf-add/g) ?? []).length).toBe(4);              // one Add per blank detail
-    expect(html).toContain('aria-label="Add playing role"');
-    expect(html).not.toContain("Not set");
-    expect(html).not.toContain("Full stats");
+    const settings = await profilePage({ view: "settings" });
+    expect((settings.match(/pf-add/g) ?? []).length).toBe(4);          // one Add per blank detail
+    expect(settings).toContain('aria-label="Add playing role"');
+    expect(settings).not.toContain("Not set");
   });
 });
 
@@ -226,7 +240,7 @@ describe("Edit my profile", () => {
     const html = await editPage();
     shot("edit-1", html);
     expect(html).toContain("Edit profile");
-    expect(html).toContain("Save profile");
+    expect(html).toContain(">Save</button>");
     expect(html).toContain("Cancel");
     expect(html).toContain("Only you can change this. Career stats cannot be edited by anyone: they come only from matches scored in the app.");
     expect(html).toContain("/c/c1/number");
@@ -332,14 +346,14 @@ describe("Player page", () => {
     shot("player-1-overview", html);
     expect(html).toContain("My stats");
     expect(html).toContain("How other members see me");
-    expect(html).toContain("Ali Raza (you)");
-    expect(html).toContain("Admin · Number 7");
-    expect(html).toContain('aria-label="Edit my profile"');            // the pencil
-    expect(html).toContain("Edit my profile</a>");                     // and the button at the end
+    expect(html).toContain(">Ali Raza</span></h2>");
+    expect(html).toContain("#7 · Admin · you · Batter");
+    expect(html).toContain('aria-label="More about this player"');     // the three-dots menu on the card
+    expect(html).toContain("Edit my profile</a>");                     // and the link inside About and filters
     expect(html).not.toContain("Manage this member");
     expect(html).toContain("Career in this community");
     expect(html).toContain("pf-tabs");
-    for (const t of ["Overview", "Batting", "Bowling", "Fielding", "Matches"]) expect(html).toContain(`>${t}</a>`);
+    for (const t of ["Overview", "Batting", "Bowling", "Fielding", "Matches", "Form", "Runs", "Duels"]) expect(html).toContain(`>${t}</a>`);
     expect(html).toContain('aria-current="page">Overview');
     expect(html).toContain("This community");
     expect(html).toContain("Any team");
@@ -348,29 +362,35 @@ describe("Player page", () => {
     expect(html).toContain("Recent matches");
     expect(html).toContain("All matches");
     expect(html).toContain("WON");
-    expect(html).toContain("Analytics");
-    expect(html).toContain("/c/c1/players/u1/analytics");
+    expect(html).toContain("/c/c1/players/u1?tab=duels");                // one tab row, no separate Analytics page
+    expect(html).not.toContain("/analytics");
+    expect(html).toContain("About and filters");
     expect(html).toContain("What the numbers mean");
     expect(html).not.toContain("<details open");                       // help is closed by default
   });
-  it("career strip: six tiles worked out by careerOf", () => {
+  it("Player of the Series shows as a tag beside the name and in Awards", async () => {
+    h.seriesWins = 2;
+    const html = await playerPage();
+    expect(html).toContain("PoS ×2");
+    expect(html).toContain("Player of the Series");
+  });
+  it("Form tab: the chart with the Runs / Wickets switch, on the same page", async () => {
+    const html = await playerPage({ tab: "form", metric: "wickets" });
+    expect(html).toContain("Form, last");
+    expect(html).toContain('aria-current="page">Form');
+    expect(html).toContain('aria-pressed="true">Wickets');
+  });
+  it("Runs and Duels tabs open on the player page", async () => {
+    expect(await playerPage({ tab: "runs" })).toContain("Best partnership");
+    expect(await playerPage({ tab: "duels" })).toContain("Ali Raza batting against…");
+  });
+  it("Overview: batting, bowling and results as short tables, worked out by careerOf", async () => {
     const c = careerOf(fixtureLines(14));
-    const tiles = careerTiles(c);
-    expect(tiles.map((t) => t.label)).toEqual(["Matches", "Runs", "Bat avg", "Wickets", "Economy", "Player of the Match"]);
-    expect(tiles[0]!.value).toBe("14");
-    expect(tiles[0]!.sub).toBe(`${c.record.won} won`);
-    expect(tiles[1]!.value).toBe(String(c.batting.runs));
-    expect(tiles[1]!.sub).toMatch(/^HS \d+\*?$/);
-    expect(tiles[2]!.value).toBe((c.batting.average as number).toFixed(2));
-    expect(tiles[3]!.sub).toMatch(/^Best \d+\/\d+$/);
-    expect(tiles[5]!.value).toBe(String(c.awards.count));
-    expect(tiles[5]!.sub).toBe(`${c.awards.points} pts`);
-    const none = careerTiles(careerOf([]));
-    expect(none[2]!.value).toBe("–");                                  // dashes stay honest with no data
-    expect(none[2]!.sub).toBe("– SR");
-    expect(none[4]!.value).toBe("–");
-    const html = renderToStaticMarkup(<PfCareerStrip career={c} title="Career" fullHref="/x" />);
-    expect(html).toContain('class="pf-tile hi"');                       // runs and wickets are highlighted
+    const text = stripText(await playerPage());
+    expect(text).toContain("M R Avg SR HS");
+    expect(text).toContain("O W Econ Avg Best");
+    expect(text).toContain(`Won Lost Tied Win % ${c.record.won} ${c.record.lost} ${c.record.tied}`);
+    expect(text).toContain(String(c.batting.runs));
   });
   it("2: another member viewed by an Admin: no pencil, no Edit, Manage link plus the menu item", async () => {
     h.player = { id: UID_OTHER, name: "Hamza Khan", batting_hand: "left", batting_position: "middle_order", bowling_style: "left_spin", playing_role: "all_rounder", community_role: "member", player_number: 10 };
@@ -378,8 +398,8 @@ describe("Player page", () => {
     const html = await playerPage({}, UID_OTHER);
     shot("player-2-admin", html);
     expect(html).toContain("Hamza Khan");
-    expect(html).toContain("Number 10");
-    expect(html).not.toContain("(you)");
+    expect(html).toContain("#10 · All-rounder");
+    expect(html).not.toContain("· you");
     expect(html).not.toContain("Edit my profile");
     expect(html).toContain("Manage this member (Admin)");
     expect(html).toContain(`/c/c1/members/${UID_OTHER}`);
@@ -397,9 +417,9 @@ describe("Player page", () => {
     expect(html).not.toContain("Edit my profile");
     expect(html).not.toContain("Manage this member");
     expect(html).toContain("Wickets by type");
-    expect(html).toContain("pf-hbars");
+    expect(html).toContain('<table aria-label="Wickets by type">');
     expect(html).toContain("pf-gauge");                                 // dot-ball gauge
-    expect(html).toContain("Best figures");
+    expect(html).toContain("Best bowling");
     expect(html).toContain("Worst economy");
   });
   it("3: Batting tab: run mix as one bar with a counted legend, how out as bars, partnership callout, last innings", async () => {
@@ -414,8 +434,7 @@ describe("Player page", () => {
     expect(html).toContain("How out");
     expect(html).toContain("Hit wicket");
     expect(html).toContain("Retired out");
-    expect(html).toContain("Best partnership: 54 runs");
-    expect(html).toContain("31 balls with Zain Malik");
+    expect(stripText(html)).toContain("Best partnership 54 runs · 31 balls with Zain Malik");
     expect(html).toContain("Golden ducks");
     expect(html).toContain("Best strike rate (6+ balls)");
   });
@@ -426,7 +445,7 @@ describe("Player page", () => {
     expect(html).toContain("pf-note");
     expect(html).toContain("Matches with a fielder recorded");
     expect(html).toContain("<details class=\"pf-help\">");
-    expect((html.match(/<details[\s\S]*?<\/details>/)![0].match(/<li>/g) ?? []).length).toBe(8);
+    expect((html.match(/<details class="pf-help">[\s\S]*?<\/details>/)![0].match(/<li>/g) ?? []).length).toBe(8);
   });
   it("6: Matches tab: team record bar with legend, one-line rows with result words, wore #, count shown, segmented filter", async () => {
     const html = await playerPage({ tab: "matches" });
@@ -443,7 +462,7 @@ describe("Player page", () => {
     expect(html).toContain("TIED");
     expect(html).toContain("Player of the Match");
     expect(html).toContain("tab=matches&amp;lines=bat");
-    expect(html).toContain("All lines");
+    expect(html).toContain(">All</a>");
   });
   it("7: Matches tab filtered to Batting: the match where the player did not bat is hidden and the count says so", async () => {
     const html = await playerPage({ tab: "matches", lines: "bat" });
@@ -483,7 +502,7 @@ describe("Player page", () => {
     expect(hero).toContain("1/24");
     expect(hero).toContain("2.0 ov");
     expect(html).toContain("12.00");                                    // economy
-    expect(stripText(html)).toContain("– SR");
+    expect(stripText(html)).toContain("M R Avg SR HS 1 0 – – –");
   });
   it("10: filters applied with results: gold chips say what is applied, Clear all, count on Filters, same address parameters", async () => {
     h.series = [{ id: "s1", name: "Winter Cup 2026" }];

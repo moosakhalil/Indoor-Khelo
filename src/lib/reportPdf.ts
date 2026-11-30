@@ -1,9 +1,9 @@
 // The match report as a PDF. buildReportBlocks turns a finished match into plain blocks (pure, easy to test);
 // renderReportPdf draws the blocks on A4 pages with pdf-lib and the standard Helvetica fonts: no font files, no images.
-// Dark text on white, so it also prints well. Letters the standard fonts do not have print as "?" (known limit).
+// Light or dark, like the app. Letters the standard fonts do not have print as "?" (known limit).
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
-import { teamColor } from "@/components/TeamBadge";
+import { teamColor } from "@/lib/teamColors";
 import { dismissalText, economy, oversText, strikeRate, totalExtras } from "@/lib/engine/engine";
 import type { InningsState, MatchState } from "@/lib/engine/types";
 import { computeMatchStats, matchFigures, oversSummary, partnershipsOf } from "@/lib/stats";
@@ -168,9 +168,6 @@ export function buildReportBlocks(m: MatchState, meta: ReportMeta, opts: { full:
   blocks.push({ t: "heading", text: "Changes during the match, and corrections after it" });
   blocks.push(m.timeline.length ? { t: "bullets", items: m.timeline.map((t) => `${t.text}${t.by ? ` (${t.by})` : ""}`) } : { t: "text", muted: true, text: "Nothing was changed." });
 
-  // the QR box: only when the public share link is on
-  if (meta.reportUrl) blocks.push({ t: "qr", url: meta.reportUrl, title: "Open the report online", text: "Scan to read the full ball-by-ball record." });
-
   // ball by ball (full version only): one row per over with the balls as bubbles, and the full sentence of EVERY ball (with the batter and the bowler) under it (decided 2026-11-24)
   if (opts.full) {
     blocks.push({ t: "heading", text: "Ball by ball" });
@@ -187,6 +184,8 @@ export function buildReportBlocks(m: MatchState, meta: ReportMeta, opts: { full:
       blocks.push({ t: "bullets", items: inn.balls.map((b) => b.text), overs });
     }
   }
+  // the QR box closes the report: only when the public share link is on
+  if (meta.reportUrl) blocks.push({ t: "qr", url: meta.reportUrl, title: "Open the report online", text: "Scan to read the full ball-by-ball record." });
   return blocks;
 }
 
@@ -227,23 +226,35 @@ export function sanitize(text: string): string {
 }
 
 const PAGE_W = 595.28, PAGE_H = 841.89, MARGIN = 40, BOTTOM = 56, CONTENT_W = PAGE_W - MARGIN * 2;
-const INK = rgb(0.09, 0.1, 0.13), MUTED = rgb(0.38, 0.41, 0.48), LINE = rgb(0.82, 0.84, 0.88), SOFT = rgb(0.95, 0.96, 0.98), WHITE = rgb(1, 1, 1);
-const NIGHT = rgb(0.043, 0.063, 0.125), GOLD = rgb(0.96, 0.78, 0.29), RED = rgb(0.78, 0.18, 0.2), AMBER = rgb(1, 0.78, 0.4), BLUE_FILL = rgb(0.58, 0.76, 1), GREEN_FILL = rgb(0.5, 0.86, 0.62);
-const TONES: Record<BannerTone, { fill: ReturnType<typeof rgb>; edge: ReturnType<typeof rgb> }> = {
-  win: { fill: rgb(0.99, 0.94, 0.75), edge: rgb(0.85, 0.62, 0.05) },
-  tie: { fill: rgb(0.88, 0.93, 1), edge: rgb(0.2, 0.43, 0.8) },
-  abandoned: { fill: rgb(0.99, 0.9, 0.9), edge: rgb(0.78, 0.18, 0.2) },
-  neutral: { fill: SOFT, edge: MUTED },
-};
-
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const darken = (h: string, k: number) => rgb((parseInt(h.slice(1, 3), 16) / 255) * k, (parseInt(h.slice(3, 5), 16) / 255) * k, (parseInt(h.slice(5, 7), 16) / 255) * k);
+const WHITE = rgb(1, 1, 1), NIGHT = hex("#14120a"), GOLD = hex("#f5c542"), BLUE = hex("#1d6fd1"), WICKET = hex("#c9363c");
 
-/** Colours for the two sides in charts: from the team names, but never the same for both sides. */
-function chartHex(a: string, b: string): [string, string] {
-  const ca = teamColor(a).bg;
-  let cb = teamColor(b).bg;
-  if (cb === ca) cb = ca === "#5AA9FF" ? "#FFB547" : "#5AA9FF";
+/** The PDF is drawn in the theme the app is showing. The colours are the ones of the design drawing. */
+export type PdfTheme = "light" | "dark";
+function palette(theme: PdfTheme) {
+  const p = (light: string, dark: string) => hex(theme === "dark" ? dark : light);
+  const tones: Record<BannerTone, { fill: ReturnType<typeof rgb>; edge: ReturnType<typeof rgb> }> = {
+    win: { fill: p("#fff0bd", "#352c0e"), edge: p("#b98900", "#f5c542") },
+    tie: { fill: p("#e2eefc", "#0e2440"), edge: p("#0b62c4", "#5aa7ff") },
+    abandoned: { fill: p("#fbe5e5", "#3a1416"), edge: p("#c4262c", "#ff6166") },
+    neutral: { fill: p("#f1f2ef", "#1c1d21"), edge: p("#585d65", "#a0a3ab") },
+  };
+  return {
+    PAGE: p("#ffffff", "#000000"), PANEL: p("#ffffff", "#101114"), SOFT: p("#f1f2ef", "#1c1d21"), ZEBRA: p("#f8f9f6", "#0c0d0f"),
+    INK: p("#121316", "#f6f6f4"), MUTED: p("#585d65", "#a0a3ab"), LINE: p("#dcded8", "#2b2d33"),
+    GOLDSOFT: p("#fff0bd", "#352c0e"), RED: p("#c4262c", "#ff6166"), ORANGE: p("#9a5200", "#ffab45"), TONES: tones,
+  };
+}
+
+type Colour = { bg: string; fg: string; ink: string };
+
+/** Colours for the two sides in charts: the teams' own colours (the stronger shade on white paper), never the same for both. */
+function chartHex(a: string, b: string, colorOf: (n: string) => Colour, theme: PdfTheme): [string, string] {
+  const pick = (c: Colour) => (theme === "dark" ? c.bg : c.ink);
+  const ca = pick(colorOf(a));
+  let cb = pick(colorOf(b));
+  if (cb === ca) cb = ca === "#2A72C4" ? "#C4661F" : "#2A72C4";
   return [ca, cb];
 }
 
@@ -285,7 +296,10 @@ function roundRect(page: PDFPage, x: number, yBottom: number, w: number, h: numb
   page.drawSvgPath(rrPath(w, h, r), { x, y: yBottom + h, color: o.fill, borderColor: o.stroke, borderWidth: o.stroke ? o.width ?? 0.6 : 0 });
 }
 
-export async function renderReportPdf(blocks: Block[], opts: { title?: string; appName?: string } = {}): Promise<Uint8Array> {
+export async function renderReportPdf(blocks: Block[], opts: { title?: string; appName?: string; theme?: PdfTheme; colorOf?: (team: string) => Colour } = {}): Promise<Uint8Array> {
+  const theme = opts.theme ?? "light";
+  const colorOf = opts.colorOf ?? teamColor;
+  const { PAGE, PANEL, SOFT, ZEBRA, INK, MUTED, LINE, GOLDSOFT, RED, ORANGE, TONES } = palette(theme);
   const doc = await PDFDocument.create();
   doc.setTitle(sanitize(opts.title ?? "Match report"));
   doc.setCreator("Indoor Khelo");
@@ -305,7 +319,7 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
 
   /** The team badge: a rounded square with the team's initials, in the colour made from the team name. */
   const badge = (name: string, x: number, yBottom: number, size: number) => {
-    const c = teamColor(name);
+    const c = colorOf(name);
     roundRect(page, x, yBottom, size, size, size * 0.24, { fill: hex(c.bg) });
     const ini = sanitize(initials(name));
     const fs = size * (ini.length > 1 ? 0.4 : 0.48);
@@ -338,7 +352,12 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
       y -= 32;
     }
   };
-  const newPage = () => { page = doc.addPage([PAGE_W, PAGE_H]); y = PAGE_H - MARGIN + 6; pageHeader(doc.getPageCount()); };
+  const newPage = () => {
+    page = doc.addPage([PAGE_W, PAGE_H]);
+    if (theme === "dark") page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: PAGE });
+    y = PAGE_H - MARGIN + 6;
+    pageHeader(doc.getPageCount());
+  };
   const ensure = (h: number) => { if (y - h < BOTTOM) newPage(); };
   newPage();
 
@@ -441,8 +460,8 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
       }
       draw("0", px - 2, pBottom - 9, 6.5, font, MUTED);
       drawRight("balls", px + pw, pBottom - 9, 6.5, font, MUTED);
-      const [c1, c2] = chartHex(b.sides[0], b.sides[1]);
-      const colourFor = (s: WormSeries) => darken(s.side === 1 ? c1 : c2, 0.82);
+      const [c1, c2] = chartHex(b.sides[0], b.sides[1], colorOf, theme);
+      const colourFor = (s: WormSeries) => darken(s.side === 1 ? c1 : c2, theme === "dark" ? 1 : 0.9);
       for (const s of b.series) {
         const col = colourFor(s);
         for (let i = 1; i < s.points.length; i++) {
@@ -450,7 +469,7 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
           page.drawLine({ start: { x: X(p.x), y: Y(p.y) }, end: { x: X(q.x), y: Y(q.y) }, thickness: 1.5, color: col, dashArray: s.side === 2 ? [4, 2.5] : undefined });
         }
       }
-      for (const s of b.series) for (const w of s.wickets) page.drawCircle({ x: X(w.x), y: Y(w.y), size: 2.4, color: RED, borderColor: WHITE, borderWidth: 0.6 });
+      for (const s of b.series) for (const w of s.wickets) page.drawCircle({ x: X(w.x), y: Y(w.y), size: 2.4, color: RED, borderColor: PAGE, borderWidth: 0.6 });
       // legend: badge, name and line sample for each side, then the wicket mark
       let lx = MARGIN + 10;
       const ly = top - H + 24;
@@ -490,7 +509,7 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
     const boxH = gold ? 18 + rowsH.reduce((a, x) => a + x, 0) + 4 : 8 + noteLines.length * 12 + 6;
     ensure(boxH + (gold ? noteLines.length * 12 : 0) + 18);
     y -= 2;
-    roundRect(page, MARGIN, y - boxH, CONTENT_W, boxH, 8, { fill: gold ? rgb(0.995, 0.96, 0.82) : SOFT, stroke: gold ? TONES.win.edge : LINE, width: gold ? 1 : 0.6 });
+    roundRect(page, MARGIN, y - boxH, CONTENT_W, boxH, 8, { fill: gold ? GOLDSOFT : SOFT, stroke: gold ? TONES.win.edge : LINE, width: gold ? 1 : 0.6 });
     if (gold) {
       draw(b.label.toUpperCase(), MARGIN + 12, y - 13, 7, bold, MUTED);
       let cy = y - 18;
@@ -511,7 +530,7 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
         for (const c of it.chips ?? []) {
           const s = sanitize(c), w = textW(s, 7) + 10;
           if (cx + w > tx + avail) { cx = tx; chipY -= 15; }
-          roundRect(page, cx, chipY - 11, w, 12, 6, { fill: WHITE, stroke: TONES.win.edge, width: 0.5 });
+          roundRect(page, cx, chipY - 11, w, 12, 6, { fill: PANEL, stroke: TONES.win.edge, width: 0.5 });
           draw(s, cx + 5, chipY - 7.5, 7, font, INK);
           cx += w + 4;
         }
@@ -532,7 +551,8 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
     ensure(side + 14);
     y -= 4;
     const top = y;
-    roundRect(page, MARGIN, top - side, CONTENT_W, side, 8, { fill: WHITE, stroke: LINE });
+    roundRect(page, MARGIN, top - side, CONTENT_W, side, 8, { fill: PANEL, stroke: LINE });
+    page.drawRectangle({ x: MARGIN + 2, y: top - side + 2, width: side - 4, height: side - 4, color: WHITE });   // a phone camera needs black on white
     const qx = MARGIN + QR_QUIET * QR_MODULE, qy = top - QR_QUIET * QR_MODULE;
     for (const r of runs) page.drawRectangle({ x: qx + r.col * QR_MODULE, y: qy - (r.row + 1) * QR_MODULE - 0.1, width: r.len * QR_MODULE, height: QR_MODULE + 0.1, color: rgb(0, 0, 0) });
     const tx = MARGIN + side + 4, tw = PAGE_W - MARGIN - 14 - tx;
@@ -566,7 +586,7 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
     header();
     b.rows.forEach((row, ri) => {
       if (y - rowH < BOTTOM) { newPage(); header(); }       // the header repeats on every page
-      if (ri % 2 === 1) page.drawRectangle({ x: MARGIN, y: y - rowH + 1, width: CONTENT_W, height: rowH, color: rgb(0.975, 0.98, 0.99) });
+      if (ri % 2 === 1) page.drawRectangle({ x: MARGIN, y: y - rowH + 1, width: CONTENT_W, height: rowH, color: ZEBRA });
       const base = y - (two ? 10 : 10.5);
       row.forEach((cell, i) => {
         if (two && i === 1) { draw(fit(cell, font, 7.5, cols[0]! - 10), xs[0]! + 5, y - 18.5, 7.5, font, MUTED); return; }
@@ -590,7 +610,7 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
     const x0 = xl + (w - slot * n) / 2;
     const base = y0 - H + 12;
     const hMax = 40;
-    const [c1, c2] = chartHex(b.sides?.[0] ?? b.team ?? "", b.sides?.[1] ?? "");
+    const [c1, c2] = chartHex(b.sides?.[0] ?? b.team ?? "", b.sides?.[1] ?? "", colorOf, theme);
     const col = hex(b.side === 2 ? c2 : c1);
     page.drawLine({ start: { x: xl, y: base }, end: { x: xl + w, y: base }, thickness: 0.6, color: LINE });
     b.rows.forEach((r, i) => {
@@ -613,9 +633,9 @@ export async function renderReportPdf(blocks: Block[], opts: { title?: string; a
   };
 
   const bubbleColours: Record<BallBubble["kind"], { fill: ReturnType<typeof rgb> | undefined; stroke: ReturnType<typeof rgb>; text: ReturnType<typeof rgb> }> = {
-    dot: { fill: WHITE, stroke: LINE, text: MUTED }, run: { fill: WHITE, stroke: MUTED, text: INK },
-    four: { fill: BLUE_FILL, stroke: rgb(0.2, 0.43, 0.8), text: INK }, six: { fill: GREEN_FILL, stroke: rgb(0.1, 0.55, 0.3), text: INK },
-    wicket: { fill: RED, stroke: RED, text: WHITE }, extra: { fill: AMBER, stroke: rgb(0.8, 0.55, 0.1), text: INK },
+    dot: { fill: SOFT, stroke: LINE, text: MUTED }, run: { fill: SOFT, stroke: MUTED, text: INK },
+    four: { fill: BLUE, stroke: BLUE, text: WHITE }, six: { fill: GOLD, stroke: GOLD, text: NIGHT },
+    wicket: { fill: WICKET, stroke: WICKET, text: WHITE }, extra: { fill: undefined, stroke: ORANGE, text: ORANGE },
   };
   const bubble = (ball: BallBubble, cx: number, cy: number) => {
     const c = bubbleColours[ball.kind];

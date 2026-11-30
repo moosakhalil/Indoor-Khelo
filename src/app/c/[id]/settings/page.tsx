@@ -19,6 +19,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
   const memberCount = await approvedCount(id);
   const added = names?.added ?? "—";
   const changed = names?.changed ?? "—";
+  // On a phone the preview, history and delete sit in the form; on a very wide screen they move to the side panel.
   return (
     <SettingsProvider
       initial={{ name: community.name, location: community.location, description: community.description, approval: community.approval_required }}
@@ -26,8 +27,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
     >
       <Frame
         communityId={id}
-        title="Community settings"
+        title="Settings"
         back={`/c/${id}/community`}
+        task
         panel={
           <div className="stack">
             <SettingsPreview />
@@ -36,14 +38,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
           </div>
         }
       >
-        <div className="stack">
-          <SettingsForm communityId={id} />
-          <div className="stack st-inline">
-            <SettingsPreview />
-            <SettingsHistory added={added} changed={changed} />
-            <DangerZone communityId={id} />
-          </div>
-        </div>
+        <SettingsForm
+          communityId={id}
+          preview={<SettingsPreview className="st-inline" />}
+          after={
+            <>
+              <SettingsHistory added={added} changed={changed} className="st-inline" />
+              <DangerZone communityId={id} className="st-inline" />
+            </>
+          }
+        />
       </Frame>
     </SettingsProvider>
   );

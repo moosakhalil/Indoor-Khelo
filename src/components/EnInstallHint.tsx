@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import EnIcon from "@/components/EnIcons";
+import { DkList, DkRow } from "@/components/Dk";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
-// Same key and 14-day rule as the install banner in PwaShell: if the person said "Not now" there, the hint stays away too.
+// Same key and 14-day rule as the install banner in PwaShell: if the person said "Not now" there, the one-tap button stays away too.
 const DISMISS_KEY = "ik-install-dismissed-at";
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
 
@@ -18,17 +19,18 @@ function dismissedRecently(): boolean {
   }
 }
 
-/** A quiet row under the privacy line on the welcome page: "Install the app" with an Install button.
- *  Shown only when the browser says the app can be installed (the `beforeinstallprompt` event), never on iPhone
- *  (iPhone has no such event; PwaShell shows the Safari steps there). Non-blocking. It does not replace PwaShell's banner. */
+/** The "Install the app" row on the welcome page. It opens the /install steps. When the browser says the app can be
+ *  installed (the `beforeinstallprompt` event, never on iPhone) it also has a one-tap Install button.
+ *  Gone when the app is already installed. Non-blocking. It does not replace PwaShell's banner. */
 export default function EnInstallHint() {
   const [ev, setEv] = useState<InstallEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    const standalone = window.matchMedia?.("(display-mode: standalone)").matches;
-    if (standalone || dismissedRecently()) return;
+    if (window.matchMedia?.("(display-mode: standalone)").matches) { setInstalled(true); return; }
+    if (dismissedRecently()) return;
     const onPrompt = (e: Event) => { e.preventDefault(); setEv(e as InstallEvent); };
-    const onInstalled = () => setEv(null);
+    const onInstalled = () => { setEv(null); setInstalled(true); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
@@ -37,7 +39,7 @@ export default function EnInstallHint() {
     };
   }, []);
 
-  if (!ev) return null;
+  if (installed) return null;
   async function install() {
     if (!ev) return;
     try {
@@ -46,11 +48,13 @@ export default function EnInstallHint() {
     } catch { /* the browser refused to show it: nothing else to do */ }
     setEv(null);
   }
+  if (!ev) return <DkList><DkRow href="/install" title="Install the app" sub="Add to home screen" /></DkList>;
   return (
-    <div className="en-install">
-      <EnIcon name="download" size={22} />
-      <p><b>Install the app</b><span>Full screen, and scoring works offline.</span></p>
-      <button type="button" className="en-install-btn" onClick={install}>Install</button>
-    </div>
+    <DkList>
+      <div className="dk-row">
+        <Link href="/install" className="dk-grow"><b>Install the app</b><small>Add to home screen</small></Link>
+        <button type="button" className="btn gold small" onClick={install}>Install</button>
+      </div>
+    </DkList>
   );
 }

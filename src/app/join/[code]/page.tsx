@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Fold, Foot } from "@/components/Dk";
 import EnRequestJoin from "@/components/EnRequestJoin";
 import { EnFullCard, EnInvalid, EnInviteCard, EnNextSteps } from "@/components/EnInvite";
 import { EnTopBar } from "@/components/EnParts";
@@ -36,29 +37,26 @@ export default async function JoinPreviewPage({ params, searchParams }: { params
 
   const full = members >= COMMUNITY_MEMBER_CAP;
   const approval = community.approval_required;
+  const next = <Fold title="What happens next"><EnNextSteps approval={approval} signedIn={!!user} /></Fold>;
   return (
-    <main className="app en-app en-wide">
-      <EnTopBar user={user ? { name: user.name } : undefined} />
-      <div className="en-col">
-        <div className="en-split en-invite-split">
-          <EnInviteCard community={community} members={members} adminName={admin?.name ?? "—"} />
-          {full ? (
-            <EnFullCard cap={COMMUNITY_MEMBER_CAP} />
-          ) : (
-            <section className="en-card en-action" aria-labelledby="act-h">
-              <h2 id="act-h" className="en-action-h">{user ? (approval ? "Ask to join" : "Join now") : "Sign in to join"}</h2>
-              {user ? (
-                <EnRequestJoin code={code} approval={approval} />
-              ) : (
-                <>
-                  <SignInButton next={`/join/${code}`} />
-                  <p className="en-hint center"><span>One tap with Google. Only your name is used.</span></p>
-                </>
-              )}
-              <EnNextSteps approval={approval} signedIn={!!user} />
-            </section>
-          )}
-        </div>
+    <main className="app ft6-app">
+      <EnTopBar title="You are invited" user={user ? { name: user.name } : undefined} />
+      <div className="ft6-body">
+        <EnInviteCard community={community} members={members} adminName={admin?.name ?? "—"} />
+        {full ? (
+          <EnFullCard cap={COMMUNITY_MEMBER_CAP} members={members} />
+        ) : user ? (
+          <EnRequestJoin code={code} approval={approval}>
+            {next}
+            <p className="ft6-small">{approval ? "Ask to join." : "Join now."}</p>
+          </EnRequestJoin>
+        ) : (
+          <div className="dk-form">
+            {next}
+            <p className="ft6-small">Sign in to join. One tap with Google. Only your name is used.</p>
+            <Foot><SignInButton next={`/join/${code}`} label="Join with Google" /></Foot>
+          </div>
+        )}
       </div>
     </main>
   );

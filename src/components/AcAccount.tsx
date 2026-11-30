@@ -1,15 +1,16 @@
 "use client";
 
 // Phase G3: the Account page controls. Same behaviour as SignOutButton / SignOutAllButton / DeleteAccountPanel
-// (forget the pages cached on this phone, sign out; delete the app data first, then the sign-in record, then sign out),
-// with the PDF's three zones: Sessions (log out, log out everywhere) and the red Danger zone.
+// (forget the pages cached on this phone, sign out; delete the app data first, then the sign-in record, then sign out).
+// Two parts: the sessions (log out, log out everywhere) on the Account page, and the "Delete my account" screen.
 import Link from "next/link";
 import { useState } from "react";
 import { deleteAccountDataAction } from "@/app/actions2";
 import AcIcon from "@/components/AcIcons";
+import { Chevron, Kv, Note, Sec } from "@/components/Dk";
 import { authClient } from "@/lib/auth/client";
-import { initials } from "@/lib/validation";
 import "./ac.css";
+import "./ft6.css";
 
 export const LOGOUT_ALL_ERROR = "Could not log out of all devices. Please check your internet and try again.";
 export const KEPT_RECORD_NOTE =
@@ -29,7 +30,7 @@ function Spinner() {
   return <span className="ac-spin" aria-hidden="true" />;
 }
 
-/** Zone 2: Sessions. "Log out" is the normal button, "Log out of all devices" is the quieter one. */
+/** Sessions: "Log out" is the gold button, "Log out of all devices" the plain one under it. */
 export function AcSessions() {
   const [busy, setBusy] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
@@ -55,19 +56,16 @@ export function AcSessions() {
   }
   const any = busy || busyAll;
   return (
-    <section className="ac-zone" aria-labelledby="ac-sessions-h">
-      <h2 id="ac-sessions-h" className="ac-zone-h">Sessions</h2>
-      <div className="ac-sess">
-        <button type="button" className="btn ghost ac-logout" onClick={out} disabled={any} aria-busy={busy}>
-          {busy ? <Spinner /> : <AcIcon name="logout" size={18} />}
-          {busy ? "Signing out…" : "Log out"}
-        </button>
-        <button type="button" className="btn ac-lessbtn" onClick={outAll} disabled={any} aria-busy={busyAll}>
-          {busyAll && <Spinner />}
-          {busyAll ? "Logging out everywhere…" : "Log out of all devices"}
-        </button>
-      </div>
-      <p className="ac-hint">Ends every session on every phone and computer, including this one.</p>
+    <section className="ac-zone ft6-sess" aria-label="Sessions">
+      <button type="button" className="btn gold ac-logout" onClick={out} disabled={any} aria-busy={busy}>
+        {busy && <Spinner />}
+        {busy ? "Signing out…" : "Log out"}
+      </button>
+      <button type="button" className="btn ac-lessbtn" onClick={outAll} disabled={any} aria-busy={busyAll}>
+        {busyAll && <Spinner />}
+        {busyAll ? "Logging out everywhere…" : "Log out of all devices"}
+      </button>
+      <p className="ft6-small">Ends every session on every phone and computer, including this one.</p>
       {error && (
         <div className="ac-note red" role="alert">
           <AcIcon name="wifioff" size={20} />
@@ -78,12 +76,9 @@ export function AcSessions() {
   );
 }
 
-function Mark({ name }: { name: string }) {
-  return <span className="ac-mark" aria-hidden="true">{initials(name)}</span>;
-}
-
-/** Zone 3: the red Danger zone. `blockers` / `willDelete` / `willLeave` come from accountPlan (read on the server). */
-export function AcDangerZone({ blockers, willDelete, willLeave }: { blockers: Community[]; willDelete: Community[]; willLeave: Community[] }) {
+/** The "Delete my account" screen. `blockers` / `willDelete` / `willLeave` come from accountPlan (read on the server);
+ *  `roles` is only the word shown under each community's name. */
+export function AcDangerZone({ blockers, willDelete, willLeave, roles = {} }: { blockers: Community[]; willDelete: Community[]; willLeave: Community[]; roles?: Record<string, string> }) {
   const blocked = blockers.length > 0;
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -117,51 +112,39 @@ export function AcDangerZone({ blockers, willDelete, willLeave }: { blockers: Co
   }
 
   return (
-    <section className="ac-zone danger" aria-labelledby="ac-danger-h">
-      <h2 id="ac-danger-h" className="ac-zone-h danger"><AcIcon name="alert" size={22} /> Delete my account</h2>
-      <p className="ac-body">Your name is removed and you leave every community. Past scorecards keep the record that a player took part, shown as &ldquo;Deleted player&rdquo;.</p>
+    <section className="ac-zone danger ft6-del" aria-label="Delete my account">
+      <Sec title="Will be deleted too" />
+      <Kv rows={[["Communities where you are the only member", willDelete.length > 0 ? willDelete.map((c) => c.name).join(", ") : "None"]]} />
 
-      {blocked && (
-        <div className="ac-note gold" role="note">
-          <AcIcon name="shield" size={20} />
-          <div>
-            <b>You are the only Admin of {blockers.map((c) => c.name).join(", ")}, which still {blockers.length === 1 ? "has" : "have"} members.</b>
-            <span>Make someone else Admin first (Community page, Manage members), or delete that community.</span>
-          </div>
-        </div>
-      )}
-      {blocked && (
-        <ul className="ac-rows" aria-label="Communities you must sort out first">
+      <Sec title="You will leave" />
+      {blockers.length + willLeave.length === 0 ? (
+        <Kv rows={[["Communities", "None"]]} />
+      ) : (
+        <ul className="dk-list ft6-ul" aria-label="Communities you will leave">
           {blockers.map((c) => (
             <li key={c.id}>
-              <Link href={`/c/${c.id}/leave`} className="ac-row">
-                <Mark name={c.name} />
-                <span className="ac-row-t"><b>{c.name}</b><small>Choose a new Admin or delete it</small></span>
-                <AcIcon name="chevron" size={18} />
+              <Link href={`/c/${c.id}/leave`} className="dk-row dk-link">
+                <span className="dk-grow"><b>{c.name}</b><small>{roles[c.id] ?? "Admin"} · Choose a new Admin or delete it</small></span>
+                <Chevron />
               </Link>
+            </li>
+          ))}
+          {willLeave.map((c) => (
+            <li key={c.id}>
+              <div className="dk-row"><span className="dk-grow"><b>{c.name}</b>{roles[c.id] && <small>{roles[c.id]}</small>}</span></div>
             </li>
           ))}
         </ul>
       )}
 
-      {willDelete.length > 0 && (
-        <div className="ac-note red" role="note">
-          <AcIcon name="trash" size={20} />
-          <div>
-            <b>These communities will be deleted too</b>
-            <span>These communities have only you in them, so they will be deleted too: {willDelete.map((c) => c.name).join(", ")}.</span>
-          </div>
-        </div>
+      {blocked && (
+        <Note tone="gold" role="note">
+          <b>You are the only Admin of {blockers.map((c) => c.name).join(", ")}, which still {blockers.length === 1 ? "has" : "have"} members.</b>{" "}
+          Make someone else Admin first (Community page, Manage members), or delete that community.
+        </Note>
       )}
 
-      {willLeave.length > 0 && (
-        <div className="ac-leave">
-          <span className="ac-hint" style={{ margin: 0 }}>You will leave:</span>
-          <ul className="ac-chips">
-            {willLeave.map((c) => <li key={c.id} className="ac-chip"><Mark name={c.name} />{c.name}</li>)}
-          </ul>
-        </div>
-      )}
+      <Note>Past scorecards keep the record as &ldquo;Deleted player&rdquo;. A sign-in record may remain. This cannot be undone.</Note>
 
       {note ? (
         <div className="ac-final">
@@ -176,7 +159,7 @@ export function AcDangerZone({ blockers, willDelete, willLeave }: { blockers: Co
           <label className={`ac-confirm${sure ? " on" : ""}${blocked ? " off" : ""}`}>
             <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} disabled={blocked || busy} />
             <span className="ac-tick" aria-hidden="true">{sure && <AcIcon name="check" size={16} />}</span>
-            <span>I understand this cannot be undone. My name is removed and I leave every community.</span>
+            <span>I understand</span>
           </label>
           {error && (
             <div className="ac-note red" role="alert">

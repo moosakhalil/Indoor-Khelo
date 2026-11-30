@@ -7,6 +7,7 @@ import { pdfResponse } from "@/lib/reportPdfResponse";
 import { AuthUnreachableError } from "@/lib/authError";
 import { getSessionUser } from "@/lib/session";
 import { getZone } from "@/lib/zone";
+import { pdfTheme } from "@/lib/theme";
 
 // The match report as a PDF, for signed-in members of the community. Never cached.
 export async function GET(req: Request, ctx: { params: Promise<{ matchId: string }> }) {
@@ -29,8 +30,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ matchId: string
     // the header names the community; the QR box is printed only while the public share link is on
     const [community, token, origin] = await Promise.all([getCommunity(communityId), shareTokenOf(communityId, matchId), getOrigin()]);
     return await pdfResponse(
-      { matchId, side1: match.side1_name, side2: match.side2_name, overs: match.overs, when: match.scheduled_at, venue: match.venue, createdBy: match.created_by_name, communityName: community?.name ?? null, reportUrl: token ? `${origin}/r/${token}` : null },
-      { full: url.searchParams.get("full") === "1", download: url.searchParams.get("download") === "1", tz: await getZone(), cache: "private" },
+      { matchId, communityId, side1: match.side1_name, side2: match.side2_name, overs: match.overs, when: match.scheduled_at, venue: match.venue, createdBy: match.created_by_name, communityName: community?.name ?? null, reportUrl: token ? `${origin}/r/${token}` : null },
+      { theme: pdfTheme(url.searchParams.get("theme"), req.headers.get("cookie")), full: url.searchParams.get("full") === "1", download: url.searchParams.get("download") === "1", tz: await getZone(), cache: "private" },
     );
   } catch (err) {
     console.error("pdf failed", err);

@@ -7,10 +7,12 @@ import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { saveProfileAction } from "@/app/actions3";
 import type { FormState } from "@/app/actions";
+import { Foot } from "@/components/Dk";
 import PfIcon from "@/components/PfIcons";
 import { PfPlayerCard, type PfTeam } from "@/components/PfParts";
 import { BATTING_HANDS, BATTING_POSITIONS, BOWLING_STYLES, PERSON_NAME_MAX, PLAYING_ROLES, labelOf } from "@/lib/validation";
 import "./pf.css";
+import "./r6.css";
 
 const initial: FormState = {};
 type Opt = { value: string; label: string };
@@ -60,7 +62,7 @@ export default function PfProfileForm({ communityId, profile, number, adminLabel
   const shown = name.trim() || "Your name";
 
   return (
-    <form action={action} noValidate className="pf-edit">
+    <form action={action} noValidate className="pf-edit dk-form">
       <input type="hidden" name="communityId" value={communityId} />
       <div className="pf-edit-main">
         {state.message && (
@@ -76,11 +78,13 @@ export default function PfProfileForm({ communityId, profile, number, adminLabel
           </div>
         )}
 
-        <div className="pf-box">
-          <label className="lb" htmlFor={nameId} style={{ marginTop: 0 }}>Name</label>
+        <div className="r6-edit">
+          <div className="r6-namehead">
+            <label htmlFor={nameId}>Name</label>
+            <span className={`pf-count${name.length >= PERSON_NAME_MAX ? " max" : ""}`} aria-label={`${name.length} of ${PERSON_NAME_MAX} letters`}>{name.length}/{PERSON_NAME_MAX}</span>
+          </div>
           <div className={`pf-namebox${nameError ? " bad" : ""}`}>
             <input id={nameId} name="name" className="pf-nameinput" value={name} onChange={(e) => setName(e.target.value)} maxLength={PERSON_NAME_MAX} autoComplete="name" placeholder="Your full name" aria-invalid={!!nameError} aria-describedby={nameError ? errId : undefined} />
-            <span className={`pf-count${name.length >= PERSON_NAME_MAX ? " max" : ""}`} aria-label={`${name.length} of ${PERSON_NAME_MAX} letters`}>{name.length}/{PERSON_NAME_MAX}</span>
           </div>
           {nameError ? <p id={errId} className="pf-err" role="alert"><PfIcon name="alert" size={16} />{nameError}</p> : <p className="pf-hint">This is the name every member sees.</p>}
           <Chips name="playingRole" label="Playing role" options={PLAYING_ROLES} value={role} onChange={setRole} />
@@ -89,13 +93,8 @@ export default function PfProfileForm({ communityId, profile, number, adminLabel
           <Chips name="bowlingStyle" label="Bowling style" options={BOWLING_STYLES} value={bowl} onChange={setBowl} />
         </div>
 
-        <p className="pf-info"><PfIcon name="info" size={18} /><span>Only you can change this. Career stats cannot be edited by anyone: they come only from matches scored in the app.</span></p>
-        <p className="pf-info"><PfIcon name="swap" size={18} /><span>Your player number is changed on its own page. <Link href={`/c/${communityId}/number`} className="pf-link">Change number</Link></span></p>
-
-        <div className="pf-savebar">
-          <Link href={`/c/${communityId}/profile`} className="btn ghost pf-cancel">Cancel</Link>
-          <button className="btn gold pf-save" disabled={pending}>{pending ? "Saving…" : <><PfIcon name="check" size={18} /> Save profile</>}</button>
-        </div>
+        <p className="muted small r6-editnote">Only you can change this. Career stats cannot be edited by anyone: they come only from matches scored in the app.</p>
+        <Link href={`/c/${communityId}/number`} className="btn">Change number</Link>
       </div>
 
       <aside className="pf-edit-side" aria-label="How other members see you">
@@ -110,6 +109,11 @@ export default function PfProfileForm({ communityId, profile, number, adminLabel
           <Link href={`/c/${communityId}/number`} className="btn ghost small">Change number</Link>
         </div>
       </aside>
+
+      <Foot>
+        <Link href={`/c/${communityId}/profile`} className="btn pf-cancel">Cancel</Link>
+        <button className="btn gold pf-save" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      </Foot>
     </form>
   );
 }

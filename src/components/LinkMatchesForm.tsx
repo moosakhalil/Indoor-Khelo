@@ -4,10 +4,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { linkMatchesAction } from "@/app/actions7";
+import { Fold, Foot } from "@/components/Dk";
 import PbIcon from "@/components/PbIcons";
-import TeamBadge from "@/components/TeamBadge";
-import { splitTeams } from "@/lib/pbBooking";
 import "./pb.css";
+import "./pay6.css";
 
 export type LinkMatch = { id: string; name: string; status: string; statusLabel: string; when: string };
 type Tab = "all" | "scheduled" | "completed";
@@ -23,10 +23,9 @@ export default function LinkMatchesForm({ communityId, bookingId, matches, linke
   const n = picked.size;
 
   return (
-    <form action={linkMatchesAction} className="stack pb-link">
+    <form action={linkMatchesAction} className="dk-form pay-narrow">
       <input type="hidden" name="communityId" value={communityId} /><input type="hidden" name="bookingId" value={bookingId} />
       {Array.from(picked).map((id) => <input key={id} type="hidden" name="match" value={id} />)}
-      <p className="muted" style={{ margin: 0 }}>Choose the matches played in this booking: one, or several (for example three on a Saturday).</p>
 
       {matches.length === 0 ? (
         <div className="card pb-empty">
@@ -36,44 +35,36 @@ export default function LinkMatchesForm({ communityId, bookingId, matches, linke
         </div>
       ) : (
         <>
-          <div className="pb-ftabs" role="tablist" aria-label="Filter matches">
+          <div className="dk-chips" role="tablist" aria-label="Filter matches">
             {(["all", "scheduled", "completed"] as const).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={`pb-ftab${tab === t ? " on" : ""}`} onClick={() => setTab(t)}>
-                {t === "all" ? "All" : t === "scheduled" ? "Scheduled" : "Completed"} <b>{counts[t]}</b>
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className={`dk-chip${tab === t ? " on" : ""}`} onClick={() => setTab(t)}>
+                {t === "all" ? "All" : t === "scheduled" ? "Scheduled" : "Completed"} {counts[t]}
               </button>
             ))}
           </div>
-          <section className="card">
-            {shown.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No {tab} matches.</p> : (
-              <div className="pb-members">
-                {shown.map((m) => {
-                  const t = splitTeams(m.name);
-                  const on = picked.has(m.id);
-                  return (
-                    <label key={m.id} className={`pb-mem pb-lm${on ? " on" : ""}`}>
-                      <input type="checkbox" checked={on} onChange={() => toggle(m.id)} />
-                      <span className="pb-tick" aria-hidden="true">{on && <PbIcon name="check" size={16} />}</span>
-                      {t ? <span className="pb-pair"><TeamBadge name={t[0]} size="sm" /><TeamBadge name={t[1]} size="sm" /></span> : null}
-                      <span className="grow pb-lm-t"><b>{m.name}</b><small className="muted">{m.when}</small></span>
-                      <span className={`pb-badge ${m.status === "completed" ? "green" : m.status === "scheduled" ? "blue" : ""}`}>
-                        <PbIcon name={m.status === "completed" ? "check" : "clock"} size={13} />{m.statusLabel.toUpperCase()}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          {shown.length === 0 ? <small className="muted">No {tab} matches.</small> : (
+            <div className="dk-list">
+              {shown.map((m) => {
+                const on = picked.has(m.id);
+                return (
+                  <label key={m.id} className={`dk-row pay-pick${on ? " on" : ""}`}>
+                    <input type="checkbox" checked={on} onChange={() => toggle(m.id)} />
+                    <span className="dk-grow"><b>{m.name}</b><small>{m.when} · {m.statusLabel}</small></span>
+                    <span className="dk-tick" aria-hidden="true"><PbIcon name="check" size={15} /></span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 
-      <div className="pb-sticky">
-        <div className="pb-sum" aria-live="polite">
-          <b>{n} {n === 1 ? "match" : "matches"} linked</b>
-          <small className="muted">{n === 0 ? "Saving with nothing ticked clears the links. " : ""}Linking never changes a score or statistic.</small>
-        </div>
-        <button className="btn gold pb-save"><PbIcon name="check" size={18} />Save linked matches</button>
-      </div>
+      <small className="muted" aria-live="polite">{n} linked</small>
+      <Fold title="About linking">
+        <small className="muted">Choose the matches played in this booking: one, or several (for example three on a Saturday).</small>
+        <small className="muted">{n === 0 ? "Saving with nothing ticked clears the links. " : ""}Linking never changes a score or statistic.</small>
+      </Fold>
+      <Foot><button className="btn gold">Save</button></Foot>
     </form>
   );
 }

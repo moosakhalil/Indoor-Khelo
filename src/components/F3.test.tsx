@@ -23,7 +23,6 @@ vi.mock("@/app/actions7", () => ({
 import PvBookingForm from "@/components/PvBookingForm";
 import PvHome from "@/components/PvHome";
 import PvVenues from "@/components/PvVenues";
-import { PvVenueMenu } from "@/components/PvVenueEdit";
 import { PvVenueBody, PvVenuePanel } from "@/components/PvVenueView";
 import { SnackbarProvider } from "@/components/Snackbar";
 import type { PvBooking } from "@/lib/pvData";
@@ -59,35 +58,42 @@ const past: PvBooking[] = [
   mk({ id: "b6", status: "cancelled", whenText: "Wed 12 Nov, 8:00 pm", contributed: 6500, percent: 54, owing: 5 }),
 ];
 const home = (p: Partial<React.ComponentProps<typeof PvHome>> = {}) => render(wrap(<PvHome communityId="c1" upcoming={upcoming} past={past} venueCount={3} deleted={false} {...p} />));
+const showAll = () => fireEvent.click(screen.getByRole("button", { name: /^All \d/ }));
 
 /* ====================================================================== Payments home ====================================================================== */
 describe("Payments home: bookings that lead with the money (scenario 1)", () => {
   it("each card shows the ring percentage, the money in PKR, the status as a word and one line saying what needs action", () => {
     const { container } = home();
+    showAll();
     const cards = container.querySelectorAll("a.pv-card");
     expect(cards).toHaveLength(5);
     const first = cards[0]!;
     expect(within(first as HTMLElement).getByRole("img", { name: "71 percent contributed" })).toBeTruthy();
     expect(first.textContent).toContain("PKR 8,500");
-    expect(first.textContent).toContain("of PKR 12,000");
-    expect(first.textContent).toContain("CONFIRMED");
-    expect(first.textContent).toContain("12 sharing");
+    expect(first.textContent).toContain("of 12,000");
+    expect(first.textContent).toContain("Confirmed");
+    expect(first.textContent).toContain("Fri 28 Nov · 120 min");
+    expect(first.closest("li")!.textContent).toContain("8:00 pm · 120 min · 12 sharing");
     expect(first.textContent).toContain("3 unpaid");
     expect(first.getAttribute("href")).toBe("/c/c1/payments/b1");
     expect(container.textContent).toContain("over by PKR 500");
     expect(container.textContent).toContain("all covered");
     expect(container.textContent).toContain("refunds by hand");
-    expect(container.textContent).toContain("COMPLETED");
-    expect(container.textContent).toContain("CANCELLED");
+    expect(container.textContent).toContain("Completed");
+    expect(container.textContent).toContain("Cancelled");
   });
   it("upcoming and past sit in their own sections with counts", () => {
     home();
+    showAll();
     expect(screen.getByRole("heading", { name: "Upcoming · 3" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Past and cancelled · 2" })).toBeTruthy();
   });
-  it("filter tabs: All 5, Upcoming 3, Past and cancelled 2; choosing one hides the other section", () => {
+  it("filter tabs: All 5, Upcoming 3 (open first), Past and cancelled 2; choosing one hides the other section", () => {
     home();
     const group = screen.getByRole("group", { name: "Show bookings" });
+    expect(within(group).getByRole("button", { name: /^Upcoming 3/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("heading", { name: /Past and cancelled/ })).toBeNull();
+    fireEvent.click(within(group).getByRole("button", { name: /^All 5/ }));
     expect(within(group).getByRole("button", { name: /^All 5/ }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(group).getByRole("button", { name: /^Upcoming 3/ }));
     expect(screen.queryByRole("heading", { name: /Past and cancelled/ })).toBeNull();
@@ -101,6 +107,8 @@ describe("Payments home: bookings that lead with the money (scenario 1)", () => 
     const fab = Array.from(container.querySelectorAll("a")).filter((a) => a.getAttribute("href") === "/c/c1/payments/new");
     expect(fab.length).toBeGreaterThan(0);
     expect(container.textContent).toContain("never appear on stats pages and never change scores");
+    expect(screen.getByRole("link", { name: /^Venues/ }).getAttribute("href")).toBe("/c/c1/payments/venues");
+    expect(screen.getByRole("link", { name: "My payments" }).getAttribute("href")).toBe("/c/c1/profile/payments");
   });
   it("the preview lists who still has to cover their share, with the exact status words, grey shirt and name for a guest", () => {
     const { container } = home();
@@ -175,7 +183,7 @@ describe("Payments home: after deleting a booking and only past bookings (scenar
     expect(container.textContent).toContain("Nothing upcoming right now.");
     const prev = container.querySelector("aside.pv-prev") as HTMLElement;
     expect(within(prev).getByRole("heading", { name: "Clifton Indoor Arena" })).toBeTruthy();
-    expect(prev.textContent).toContain("COMPLETED");
+    expect(prev.textContent).toContain("Completed");
   });
   it("a completed, fully paid booking says all covered with a full ring", () => {
     const { container } = home({ upcoming: [], past: [past[0]!] });
@@ -194,21 +202,21 @@ const form = (p: Partial<React.ComponentProps<typeof PvBookingForm>> = {}) => re
 const input = (c: HTMLElement, sel: string) => c.querySelector<HTMLInputElement>(sel)!;
 const chip = (name: RegExp) => screen.getByRole("button", { name });
 
+const venueBox = (c: HTMLElement) => c.querySelector<HTMLSelectElement>("#pv-venue")!;
+
 function fillValid(c: HTMLElement) {
-  fireEvent.click(screen.getByRole("radio", { name: /Clifton Indoor Arena/ }));
-  fireEvent.change(input(c, "#pv-date"), { target: { value: "2026-11-28" } });
-  fireEvent.change(input(c, "#pv-time"), { target: { value: "20:00" } });
+  fireEvent.change(venueBox(c), { target: { value: "v1" } });
+  fireEvent.change(input(c, "#pv-when"), { target: { value: "2026-11-28T20:00" } });
   fireEvent.change(input(c, "#pv-cost"), { target: { value: "12000" } });
 }
 
 describe("New booking: the form (scenarios 2 and 3)", () => {
   it("shows the 3 steps with Details first, the venues as a pick list with address, and Add another venue", () => {
     const { container } = form();
-    expect(container.querySelector(".pv-steps")!.getAttribute("aria-label")).toBe("Step 1 of 3");
-    expect(Array.from(container.querySelectorAll(".pv-steps li")).map((l) => l.textContent)).toEqual(["Details", "Who shares", "Payments"]);
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-    expect(screen.getByText("Block 4, Clifton, Karachi")).toBeTruthy();
-    expect(screen.getByText("No address")).toBeTruthy();
+    expect(container.querySelector(".dk-steps")!.getAttribute("aria-label")).toBe("Step 1 of 3");
+    expect(Array.from(container.querySelectorAll(".dk-steps li")).map((l) => l.textContent)).toEqual(["Details", "Who shares", "Pay"]);
+    expect(screen.getByLabelText("Venue")).toBe(venueBox(container));
+    expect(Array.from(venueBox(container).options).map((o) => o.textContent)).toEqual(["Choose a venue", "Clifton Indoor Arena · Block 4, Clifton, Karachi", "Seaview Sports Complex · No address"]);
     expect(screen.getByRole("link", { name: /Add another venue/ }).getAttribute("href")).toBe("/c/c1/payments/venues");
   });
   it("posts the SAME field names as before: communityId, venueId, when, durationMinutes, totalCost, reference, notes and tz", async () => {
@@ -225,8 +233,8 @@ describe("New booking: the form (scenarios 2 and 3)", () => {
   });
   it("duration chips: one tap sets the minutes, Other shows a number box and that number wins", async () => {
     const { container } = form();
-    expect(chip(/^60 min/).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(chip(/^45 min/));
+    expect(chip(/^60$/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip(/^45$/));
     await submit(container);
     expect(sent(createBooking).durationMinutes).toBe("45");
     fireEvent.click(chip(/^Other/));
@@ -240,8 +248,8 @@ describe("New booking: the form (scenarios 2 and 3)", () => {
     const { container } = form();
     expect(container.querySelector(".pv-example")).toBeNull();
     fireEvent.change(input(container, "#pv-cost"), { target: { value: "12000" } });
-    expect(container.querySelector(".pv-example")!.textContent).toContain("If 10 people share: PKR 1,200 each");
-    expect(container.querySelector(".pv-example")!.textContent).toContain("Paying stays up to the group");
+    expect(container.querySelector(".pv-example")!.textContent).toContain("Example: 10 people, PKR 1,200 each");
+    expect(container.textContent).toContain("Paying stays up to the group");
     fireEvent.change(input(container, "#pv-cost"), { target: { value: "10001" } });
     expect(container.querySelector(".pv-example")!.textContent).toContain("PKR 1,001 each (rounded up, PKR 9 extra)");
     fireEvent.change(input(container, "#pv-cost"), { target: { value: "12.5" } });
@@ -249,21 +257,21 @@ describe("New booking: the form (scenarios 2 and 3)", () => {
   });
   it("the notes counter counts to 300 and the hint about choosing who shares afterwards stays", () => {
     const { container } = form();
-    expect(container.textContent).toContain("0 / 300");
+    expect(container.textContent).toContain("0/300");
     fireEvent.change(input(container, "#pv-notes"), { target: { value: "Pay at the counter" } });
-    expect(container.textContent).toContain("18 / 300");
+    expect(container.textContent).toContain("18/300");
     expect(container.textContent).toContain("Choose who shares the cost, and link matches, after saving.");
   });
-  it("only a date, or only a time, sends an empty when so the server asks for both", async () => {
+  it("a date without a time sends an empty when so the server asks for both", async () => {
     const { container } = form();
-    fireEvent.change(input(container, "#pv-date"), { target: { value: "2026-11-28" } });
+    fireEvent.change(input(container, "#pv-when"), { target: { value: "2026-11-28" } });
     await submit(container);
     expect(sent(createBooking).when).toBe("");
   });
   it("Cancel goes back, and the Create button sits in the sticky bar", () => {
     const { container } = form();
     expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/c/c1/payments");
-    expect(container.querySelector(".pv-actions button")!.textContent).toBe("Create booking");
+    expect(container.querySelector(".dk-foot button")!.textContent).toBe("Next: who shares");
   });
 });
 
@@ -283,10 +291,11 @@ describe("New booking: every validation message (scenario 4) and server refusals
     for (const m of Object.values(msgs)) expect(screen.getByText(m)).toBeTruthy();
     expect(container.querySelectorAll(".pv-err svg").length).toBe(6);
     expect(input(container, "#pv-cost").getAttribute("aria-invalid")).toBe("true");
-    expect(input(container, "#pv-date").getAttribute("aria-invalid")).toBe("true");
-    expect(container.querySelector(".pv-cost.bad")).toBeTruthy();
-    expect(container.querySelector(".pv-if.bad")).toBeTruthy();
-    expect(container.querySelectorAll(".pv-venue.bad").length).toBe(2);
+    expect(input(container, "#pv-when").getAttribute("aria-invalid")).toBe("true");
+    expect(container.querySelector("#pv-cost.bad")).toBeTruthy();
+    expect(container.querySelector("#pv-when.bad")).toBeTruthy();
+    expect(container.querySelector("#pv-venue.bad")).toBeTruthy();
+    expect(container.querySelector("details.dk-more")!.hasAttribute("open")).toBe(true);   // the folded fields with errors are opened
     expect(document.activeElement).toBe(banner);
   });
   it("typed values survive a refusal", async () => {
@@ -296,8 +305,8 @@ describe("New booking: every validation message (scenario 4) and server refusals
     fireEvent.change(input(container, "#pv-cost"), { target: { value: "12.5" } });
     await submit(container);
     expect(input(container, "#pv-cost").value).toBe("12.5");
-    expect(input(container, "#pv-date").value).toBe("2026-11-28");
-    expect((screen.getByRole("radio", { name: /Clifton Indoor Arena/ }) as HTMLInputElement).checked).toBe(true);
+    expect(input(container, "#pv-when").value).toBe("2026-11-28T20:00");
+    expect(venueBox(container).value).toBe("v1");
   });
   it("the time zone refusal is a red banner at the top with a Reload page button", async () => {
     createBooking.mockResolvedValueOnce({ error: "We could not read your phone's time zone. Please reload the page and try again." });
@@ -318,7 +327,7 @@ describe("New booking: every validation message (scenario 4) and server refusals
     const { container } = form();
     await submit(container);
     expect(screen.getByText("Choose a venue from this community.")).toBeTruthy();
-    expect(container.querySelectorAll(".pv-venue.bad").length).toBe(2);
+    expect(container.querySelector("#pv-venue.bad")).toBeTruthy();
   });
 });
 
@@ -328,7 +337,7 @@ describe("New booking: saving in progress (scenario 5)", () => {
     createBooking.mockImplementationOnce(() => new Promise<R>((res) => { release = () => res({}); }));
     const { container } = form();
     await submit(container);
-    const btn = container.querySelector(".pv-actions button.gold") as HTMLButtonElement;
+    const btn = container.querySelector(".dk-foot button.gold") as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.textContent).toBe("Saving…");
     await submit(container);
@@ -346,9 +355,9 @@ describe("New booking: typed values survive Add another venue", () => {
     first.unmount();
     const { container } = form();
     expect(input(container, "#pv-cost").value).toBe("12000");
-    expect(input(container, "#pv-date").value).toBe("2026-11-28");
+    expect(input(container, "#pv-when").value).toBe("2026-11-28T20:00");
     expect(input(container, "#pv-notes").value).toBe("Court 2");
-    expect((screen.getByRole("radio", { name: /Clifton Indoor Arena/ }) as HTMLInputElement).checked).toBe(true);
+    expect(venueBox(container).value).toBe("v1");
     cleanup();
     expect(input(form().container, "#pv-cost").value).toBe("");   // used once, then gone
   });
@@ -362,10 +371,9 @@ describe("Edit booking: prefilled (scenarios 1 and 2)", () => {
   it("every current field is prefilled and posts to the update action with the booking id", async () => {
     const { container } = edit();
     expect(input(container, "#pv-cost").value).toBe("12000");
-    expect(input(container, "#pv-date").value).toBe("2026-11-28");
-    expect(input(container, "#pv-time").value).toBe("20:00");
+    expect(input(container, "#pv-when").value).toBe("2026-11-28T20:00");
     expect(input(container, "#pv-ref").value).toBe("CIA-2291");
-    expect(chip(/^120 min/).getAttribute("aria-pressed")).toBe("true");
+    expect(chip(/^120$/).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByText("Step 1 of 3")).toBeNull();
     // no cost change: saved at once
     await submit(container);
@@ -381,7 +389,7 @@ describe("Edit booking: prefilled (scenarios 1 and 2)", () => {
   });
   it("the What this changes panel shows people sharing, the share now and after (rounded up), and the extra, and updates as the cost changes", () => {
     const { container } = edit();
-    const panel = container.querySelector("aside.pv-effect") as HTMLElement;
+    const panel = container.querySelector(".pv-effect") as HTMLElement;
     expect(panel.textContent).toContain("People sharing12");
     expect(panel.textContent).toContain("Suggested share nowPKR 1,000");
     expect(panel.textContent).toContain("Suggested share afterPKR 1,000");
@@ -394,12 +402,28 @@ describe("Edit booking: prefilled (scenarios 1 and 2)", () => {
   });
   it("with nobody sharing yet the panel says a cost change tells no one, and the example split is shown instead", () => {
     const { container } = edit({ people: 0 });
-    expect(container.querySelector("aside.pv-effect")!.textContent).toContain("Nobody has been chosen to share the cost yet");
+    expect(container.querySelector(".pv-effect")!.textContent).toContain("Nobody has been chosen to share the cost yet");
     expect(container.querySelector(".pv-example")).toBeTruthy();
   });
-  it("Cancel is a link back to the booking", () => {
+  it("Discard is a link back to the booking", () => {
     edit();
-    expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/c/c1/payments/b1");
+    expect(screen.getByRole("link", { name: "Discard" }).getAttribute("href")).toBe("/c/c1/payments/b1");
+  });
+  it("status chips, and Cancel or delete: delete only while there is no payment record", () => {
+    const manage = { status: "confirmed" as const, payments: 0, canDelete: true, addedBy: "Ali Raza", venue: "Clifton Indoor Arena", when: "Fri 28 Nov, 8:00 pm" };
+    const a = edit({ manage });
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Pending", "Confirmed", "Completed"]);
+    expect(screen.getByRole("radio", { name: "Confirmed" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: "Cancel booking" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete booking" })).toBeTruthy();
+    // with something typed but not saved, a status tap asks first
+    fireEvent.change(input(a.container, "#pv-cost"), { target: { value: "14000" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Completed" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("not saved yet and will be lost");
+    cleanup();
+    edit({ manage: { ...manage, payments: 2 } });
+    expect(screen.queryByRole("button", { name: "Delete booking" })).toBeNull();
+    expect(screen.getByText("A booking with payment records cannot be deleted. Cancel it instead; the records are kept.")).toBeTruthy();
   });
 });
 
@@ -467,7 +491,7 @@ describe("Edit booking: refusals and saving (scenarios 4 and 5)", () => {
     updateBooking.mockImplementationOnce(() => new Promise<R>((res) => { release = () => res({}); }));
     const { container } = edit();
     await submit(container);
-    const btn = container.querySelector(".pv-actions button.gold") as HTMLButtonElement;
+    const btn = container.querySelector(".dk-foot button.gold") as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.textContent).toBe("Saving…");
     await submit(container);
@@ -485,12 +509,13 @@ const vlist = [
 const venuesPage = (p: Partial<React.ComponentProps<typeof PvVenues>> = {}) => render(wrap(<PvVenues communityId="c1" venues={vlist} added={false} {...p} />));
 
 describe("Venues: the list (scenarios 1 and 2)", () => {
-  it("every row has an initials mark, the address (or No address), the contact and a booking-count badge", () => {
+  it("every row has the name, the address (or No address), the contact and the number of bookings", () => {
     const { container } = venuesPage();
     const rows = container.querySelectorAll("li.pv-vrow");
     expect(rows).toHaveLength(3);
-    expect(rows[0]!.textContent).toContain("CI");
-    expect(rows[0]!.textContent).toContain("Block 4, Clifton, Karachi · 0300 1234567");
+    expect(rows[0]!.textContent).toContain("Clifton Indoor Arena");
+    expect(rows[0]!.textContent).toContain("Block 4, Clifton, Karachi · contact 0300 1234567");
+    expect(rows[1]!.textContent).toContain("contact –");
     expect(rows[0]!.textContent).toMatch(/6 bookings/);
     expect(rows[1]!.textContent).toContain("No address");
     expect(rows[2]!.textContent).toMatch(/0 bookings/);
@@ -505,17 +530,17 @@ describe("Venues: the list (scenarios 1 and 2)", () => {
     expect(locked.title).toBe("It has 6 bookings, so it stays");
     expect((within(rows[2] as HTMLElement).getByRole("button", { name: "Delete Gulshan Sports Hub" }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it("the three-dots menu has Edit venue and Delete venue", () => {
+  it("the three-dots menu has Edit and Delete", () => {
     const { container } = venuesPage();
     const row = container.querySelectorAll("li.pv-vrow")[2] as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Actions for Gulshan Sports Hub" }));
-    expect(screen.getByRole("menuitem", { name: "Edit venue" }).getAttribute("href")).toBe("/c/c1/payments/venues/v4");
-    expect(screen.getByRole("menuitem", { name: "Delete venue" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Edit" }).getAttribute("href")).toBe("/c/c1/payments/venues/v4");
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeTruthy();
   });
   it("the busiest venue's badge stands out", () => {
     const { container } = venuesPage();
-    expect(container.querySelectorAll(".pv-badge.top")).toHaveLength(1);
-    expect(container.querySelector(".pv-badge.top")!.textContent).toBe("6 bookings");
+    expect(container.querySelectorAll(".pay-count.top")).toHaveLength(1);
+    expect(container.querySelector(".pay-count.top")!.textContent).toBe("6 bookings");
   });
   it("search narrows the list by name, address or contact and says when nothing matches", () => {
     const { container } = venuesPage();
@@ -561,7 +586,7 @@ describe("Venues: Add a venue (scenarios 3, 4 and 5)", () => {
     expect(within(card).getByText("The address can be at most 120 characters.")).toBeTruthy();
     expect(card.textContent).not.toContain("2 to 60 characters");
     expect(card.querySelector("[data-pv-summary]")!.textContent).toContain("Please fix the highlighted fields.");
-    expect(card.querySelectorAll(".pv-input.bad, .pv-if.bad")).toHaveLength(2);
+    expect(card.querySelectorAll(".field.bad")).toHaveLength(2);
     expect(card.querySelector("#pv-vc-name")!.getAttribute("aria-invalid")).toBe("true");
   });
   it("the server refusal for a non-member is shown", async () => {
@@ -571,10 +596,12 @@ describe("Venues: Add a venue (scenarios 3, 4 and 5)", () => {
     await act(async () => { fireEvent.submit(card.querySelector("form")!); });
     expect(card.querySelector("[data-pv-summary]")!.textContent).toContain("Only members of this community can add venues.");
   });
-  it("on a phone the Add form opens as a bottom sheet from the top-bar Add button event, and Escape closes it", async () => {
-    venuesPage();
+  it("on a phone the Add form opens as a bottom sheet from the floating Add venue button, and Escape closes it", async () => {
+    const { container } = venuesPage();
     expect(screen.queryByRole("dialog")).toBeNull();
-    await act(async () => { window.dispatchEvent(new Event("pv-add-venue")); });
+    const fab = container.querySelector("button.pay-vfab") as HTMLButtonElement;
+    expect(fab.textContent).toContain("Add venue");
+    await act(async () => { fireEvent.click(fab); });
     const sheet = screen.getByRole("dialog", { name: "Add a venue" });
     expect(sheet.textContent).toContain("Any member can. Your name is kept with it.");
     expect(within(sheet).getByLabelText("Venue name")).toBeTruthy();
@@ -622,13 +649,13 @@ const bks = [{ id: "b1", whenText: "Fri 28 Nov, 8:00 pm", status: "confirmed" as
 const venuePage = (v = v0, b: typeof bks = [], inUse = false) => render(wrap(<PvVenueBody communityId="c1" venue={v} bookings={b} inUse={inUse} />));
 
 describe("Venue page: no bookings (scenario 1)", () => {
-  it("a header card names the venue, counts bookings and says who added it; the edit form is prefilled; Added by and Changed by are shown", () => {
+  it("the edit form is prefilled; one line counts the bookings and says who added and changed it", () => {
     const { container } = venuePage();
-    expect(container.querySelector(".pv-vhead")!.textContent).toContain("Gulshan Sports Hub");
-    expect(container.querySelector(".pv-vhead")!.textContent).toContain("0 bookings · added by Zain Malik");
     expect((container.querySelector("#pv-ve-name") as HTMLInputElement).value).toBe("Gulshan Sports Hub");
     expect((container.querySelector("#pv-ve-addr") as HTMLInputElement).value).toBe("Block 13-D, Gulshan-e-Iqbal");
-    expect(container.querySelector(".pv-by")!.textContent).toBe("Added by Zain Malik · Changed by Zain Malik");
+    expect(container.querySelector(".pv-by")!.textContent).toBe("0 bookings · added by and changed by Zain Malik");
+    cleanup();
+    expect(venuePage({ ...v0, changed_by_name: "Ali Raza" }).container.querySelector(".pv-by")!.textContent).toBe("0 bookings · added by Zain Malik, changed by Ali Raza");
   });
   it("saving posts the venue id and the three fields to the update action", async () => {
     const { container } = venuePage();
@@ -664,33 +691,33 @@ describe("Venue page: no bookings (scenario 1)", () => {
     expect(fd.get("venueId")).toBe("v4");
     expect(fd.get("communityId")).toBe("c1");
   });
-  it("the top-bar menu opens the same confirm", async () => {
-    venuePage();
-    render(wrap(<PvVenueMenu name="Gulshan Sports Hub" bookingCount={0} />));
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Gulshan Sports Hub" }));
-    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Delete venue" })); });
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
+  it("delete is folded under Delete venue until it is wanted", () => {
+    const { container } = venuePage();
+    const fold = screen.getByText("Delete venue", { selector: "summary" }).closest("details")!;
+    expect(fold.hasAttribute("open")).toBe(false);
+    expect(within(fold as HTMLElement).getByRole("button", { name: "Delete Gulshan Sports Hub" })).toBeTruthy();
+    expect(container.querySelector(".dk-foot button")!.textContent).toBe("Save");
   });
 });
 
 describe("Venue page: with bookings (scenarios 2 and 4)", () => {
   it("delete is locked with the reason in words, and the bookings are listed with links", () => {
     const { container } = venuePage(v6, bks);
-    expect(container.textContent).toContain("It has 6 bookings, so it stays. Delete or cancel those bookings first.");
+    expect(container.textContent).toContain("This venue has 6 bookings, so it cannot be deleted. Delete or cancel those bookings first.");
     const btn = screen.getByRole("button", { name: /Delete venue \(not available\)/ }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
-    expect(container.querySelector(".pv-bk-inline")!.textContent).toContain("Fri 28 Nov, 8:00 pm");
+    expect(container.querySelector(".pv-bk-inline")!.textContent).toContain("Fri 28 Nov · Confirmed");
+    expect(container.querySelector(".pv-bk-inline")!.textContent).toContain("PKR 8,500 of 12,000 · 8:00 pm");
     expect(within(container.querySelector(".pv-bk-inline") as HTMLElement).getAllByRole("link")[0]!.getAttribute("href")).toBe("/c/c1/payments/b1");
     const { container: panel } = render(<PvVenuePanel communityId="c1" bookings={bks} />);
-    expect(panel.textContent).toContain("CONFIRMED");
-    expect(panel.textContent).toContain("CANCELLED");
+    expect(panel.textContent).toContain("Confirmed");
+    expect(panel.textContent).toContain("Cancelled");
   });
-  it("the menu's Delete venue is disabled with the reason", () => {
-    render(wrap(<PvVenueMenu name="Clifton Indoor Arena" bookingCount={6} />));
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Clifton Indoor Arena" }));
-    const item = screen.getByRole("menuitem", { name: /Delete venue/ });
-    expect(item.getAttribute("aria-disabled")).toBe("true");
-    expect(item.textContent).toContain("It has 6 bookings, so it stays");
+  it("one booking is worded as a booking, and the locked button cannot open the confirm", () => {
+    const { container } = venuePage({ ...v6, booking_count: 1 }, [bks[0]!]);
+    expect(container.textContent).toContain("This venue has a booking, so it cannot be deleted.");
+    fireEvent.click(screen.getByRole("button", { name: /Delete venue \(not available\)/ }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
   it("the race banner says why and what to do next", () => {
     const { container } = venuePage(v6, bks, true);
@@ -709,7 +736,7 @@ describe("Venue page: edit errors (scenario 5)", () => {
     expect(container.querySelector("[data-pv-summary]")!.textContent).toContain("Please fix the highlighted fields.");
     expect(screen.getByText("A venue with this name already exists in this community.")).toBeTruthy();
     expect(screen.getByText("The address can be at most 120 characters.")).toBeTruthy();
-    expect(container.querySelectorAll(".pv-input.bad, .pv-if.bad")).toHaveLength(2);
+    expect(container.querySelectorAll(".field.bad")).toHaveLength(2);
   });
   it("the server's other refusals are shown", async () => {
     updateVenue.mockResolvedValueOnce({ error: "That venue no longer exists." });

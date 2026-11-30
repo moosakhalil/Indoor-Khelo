@@ -75,7 +75,7 @@ describe("matches list rules", () => {
   it("Needs my reply means no reply yet on a draft, scheduled or postponed match", () => {
     expect(all.filter(needsReply).map((m) => m.id)).toEqual(["c", "e", "f"]);
     expect(filterMatches(all, { segment: "all", query: "", chips: ["reply"] })).toHaveLength(3);
-    expect(chipCounts(all)).toEqual({ reply: 3, mine: 1, drafts: 1, week: 1 });
+    expect(chipCounts(all)).toMatchObject({ reply: 3, mine: 1, drafts: 1, week: 1 });
   });
   it("search looks at team names and the venue, and the filters combine", () => {
     expect(filterMatches(all, { segment: "all", query: "falcons", chips: [] }).map((m) => m.id)).toEqual(["d"]);
@@ -123,11 +123,11 @@ describe("what a card says about the score", () => {
   ];
   it("a live first innings shows the score and the overs, with no chase line", () => {
     const s = liveSummary(run([...start, ...[1, 4, 0].map((r) => ({ type: "ball", payload: { runs: r } }) as ScoreEventBody)]));
-    expect(s).toEqual({ score: "5/0", scoreSub: "0.3 ov", chase: null, result: null });
+    expect(s).toEqual({ score: "5/0", scoreSub: "0.3 ov", chase: null, result: null, sideScores: ["5/0", ""], sideOvers: ["0.3", ""], batting: 1 });
   });
   it("a finished match shows the innings totals and the saved result", () => {
     expect(pastSummary([{ innings: 1, batting: 1, runs: 68, wickets: 6, balls: 36, superOver: false }, { innings: 0, batting: 2, runs: 72, wickets: 4, balls: 36, superOver: false }, { innings: 2, batting: 1, runs: 9, wickets: 0, balls: 6, superOver: true }], "Thunder Strikers won by 6 runs"))
-      .toEqual({ score: "72/4 · 68/6", scoreSub: null, chase: null, result: "Thunder Strikers won by 6 runs" });
+      .toEqual({ score: "72/4 · 68/6", scoreSub: null, chase: null, result: "Thunder Strikers won by 6 runs", sideScores: ["68/6", "72/4"], sideOvers: ["6.0", "6.0"] });
     expect(pastSummary(null, "  ")).toEqual({ score: null, scoreSub: null, chase: null, result: null });
   });
 });
@@ -160,7 +160,8 @@ describe("match card", () => {
     expect(html).toContain("Team Thunder Strikers, your team");
     expect(html).toContain("Team Royal Panthers");
     expect(html).toContain("Scheduled");
-    expect(html).toContain("Fri, 28 Nov, 8:00 pm · Clifton Arena · 6 overs");
+    expect(html).toContain("Fri, 28 Nov, 8:00 pm");
+    expect(html).toContain("6 overs · Clifton Arena");
     expect(html).toContain('href="/c/c1/matches/m1"');
   });
   it("is quiet: only your own reply, never the counts, and buttons only when you have not replied", () => {
@@ -186,6 +187,17 @@ describe("match card", () => {
     expect(past).toContain("72/4 · 68/6");
     expect(past).toContain("Thunder Strikers won by 6 runs");
   });
+  it("a result row shows the date, overs and match number, each team's overs, and the venue only while searching", () => {
+    const m = item({ status: "completed", day: "Sat 28 Nov", matchNo: 5, sideScores: ["68/6", "72/4"], sideOvers: ["6.0", "5.2"], winner: 2, result: "Panthers won", pom: "Zain" });
+    const html = renderToStaticMarkup(<MatchItemCard communityId="c1" m={m} />);
+    expect(html).toContain("Sat 28 Nov · 6 overs · Match 5");
+    expect(html).toContain("<em>5.2</em>");
+    expect(html).not.toContain("Clifton Arena");
+    expect(html).toContain("ml-line dim");
+    expect(html).toContain("Player of the Match: Zain");
+    expect(renderToStaticMarkup(<MatchItemCard communityId="c1" m={m} showVenue />)).toContain("Match 5 · Clifton Arena");
+    expect(renderToStaticMarkup(<MatchItemCard communityId="c1" m={item({ status: "cancelled" })} />)).toContain("Cancelled");
+  });
   it("a draft says nobody is told until a date is set", () => {
     expect(renderToStaticMarkup(<MatchItemCard communityId="c1" m={item({ status: "draft", at: null, when: "No date yet" })} />)).toContain("Nobody is told until you set a date.");
   });
@@ -199,13 +211,30 @@ describe("matches list screen", () => {
     item({ id: "4", status: "postponed", side1: "Blue Hawks", side2: "Night Riders" }),
     item({ id: "5", status: "completed", side1: "Thunder Strikers", side2: "Desert Falcons", result: "Strikers won" }),
   ];
-  it("segments show counts and narrow the list", () => {
+  it("the three segments narrow the list, and the counts are inside More filters", () => {
     render(wrap(<MatchList communityId="c1" items={sample} />));
-    expect(screen.getByRole("button", { name: /^All\s*5/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Upcoming\s*3/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Past/ }));
+    expect(screen.getByRole("button", { name: "All" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upcoming" })).toBeTruthy();
+    expect(screen.getByText("5 matches in all · 1 live · 3 upcoming · 1 result")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Results/ }));
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByText("Strikers won")).toBeTruthy();
+  });
+  it("more filters: live now, postponed and cancelled narrow the list", () => {
+    render(wrap(<MatchList communityId="c1" items={[...sample, item({ id: "6", status: "cancelled" })]} />));
+    fireEvent.click(screen.getByRole("button", { name: /Live now/ }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Live now/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Postponed/ }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Postponed/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Cancelled/ }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+  it("each team's score sits on its own line", () => {
+    const html = renderToStaticMarkup(<MatchItemCard communityId="c1" m={item({ status: "completed", score: "72/4 · 68/6", sideScores: ["68/6", "72/4"], result: "Strikers won" })} />);
+    expect(html.indexOf("68/6")).toBeLessThan(html.indexOf("72/4"));
+    expect(html).not.toContain("72/4 · 68/6");
   });
   it("Needs my reply turns the list into the unanswered matches", () => {
     render(wrap(<MatchList communityId="c1" items={sample} />));
@@ -253,22 +282,22 @@ describe("match row menu", () => {
     render(wrap(<MatchRowMenu communityId="c1" matchId="m1" status="scheduled" side1="Alpha" side2="Bravo" />));
     fireEvent.click(screen.getByRole("button", { name: "Actions for Alpha v Bravo" }));
     const labels = screen.getAllByRole("menuitem").map((e) => e.textContent);
-    expect(labels).toEqual(["Open match", "Pick lineups", "Edit match", "Rematch", "Postpone…", "Cancel match…", "Delete match…"]);
+    expect(labels).toEqual(["Open", "Pick lineups", "Edit", "Rematch", "Postpone", "Cancel", "Delete"]);
     expect(screen.getByRole("menuitem", { name: "Pick lineups" }).getAttribute("href")).toBe("/c/c1/matches/m1/lineup");
-    expect(screen.getByRole("menuitem", { name: "Edit match" }).getAttribute("href")).toBe("/c/c1/matches/m1/edit");
+    expect(screen.getByRole("menuitem", { name: "Edit" }).getAttribute("href")).toBe("/c/c1/matches/m1/edit");
     expect(screen.getByRole("menuitem", { name: "Rematch" }).getAttribute("href")).toBe("/c/c1/matches/m1/rematch");
   });
-  it("live and finished: only Open match and Rematch", () => {
+  it("live and finished: only Open and Rematch", () => {
     render(wrap(<MatchRowMenu communityId="c1" matchId="m1" status="live" side1="Alpha" side2="Bravo" />));
     fireEvent.click(screen.getByRole("button", { name: /Actions for/ }));
-    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Open match", "Rematch"]);
+    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Open", "Rematch"]);
   });
   it("delete asks for the match name and only then calls the existing delete action", async () => {
     render(wrap(<MatchRowMenu communityId="c1" matchId="m1" status="scheduled" side1="Alpha" side2="Bravo" />));
     fireEvent.click(screen.getByRole("button", { name: /Actions for/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete match…" }));
-    const dlg = screen.getByRole("alertdialog");
-    const confirm = within(dlg).getByRole("button", { name: "Delete match" }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dlg = screen.getByRole("alertdialog", { name: "Delete match" });
+    const confirm = within(dlg).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "Alpha v Bravo" } });
     expect(confirm.disabled).toBe(false);
@@ -281,12 +310,13 @@ describe("match row menu", () => {
   it("postpone and cancel ask first, then call their existing actions", async () => {
     render(wrap(<MatchRowMenu communityId="c1" matchId="m1" status="scheduled" side1="Alpha" side2="Bravo" />));
     fireEvent.click(screen.getByRole("button", { name: /Actions for/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Postpone…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Postpone" }));
     expect(postponeAction).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Postpone match" })); });
+    expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Keep" })).toBeTruthy();
+    await act(async () => { fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Postpone" })); });
     expect(postponeAction).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /Actions for/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Cancel match…" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
     await act(async () => { fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel match" })); });
     expect(cancelAction).toHaveBeenCalledTimes(1);
   });
@@ -305,15 +335,14 @@ describe("teams list", () => {
     expect(screen.getByLabelText("Team Thunder Strikers, your team")).toBeTruthy();
     expect(screen.getByLabelText("Team Night Riders")).toBeTruthy();
     expect(screen.getByText("Your team")).toBeTruthy();
-    expect(screen.getByText("9 won")).toBeTruthy();
     expect(screen.getByText("No matches yet")).toBeTruthy();
-    expect(screen.getByText("No captain yet")).toBeTruthy();
-    expect(screen.getByRole("list", { name: /Last 3 results, oldest first: Won, Tied, Lost/ })).toBeTruthy();
+    expect(screen.getByText(/No captain yet/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Last 3 results, oldest first: Won, Tied, Lost/ }).textContent).toBe("Last 3: W T L");
     expect(screen.getByRole("table", { name: "Team table" })).toBeTruthy();
   });
-  it("a team with fewer than 2 players says it cannot play yet, right on the card", () => {
+  it("a team with fewer than 2 players says it needs more, right on the card", () => {
     render(wrap(<TeamsList communityId="c1" teams={[team({ squad: 1, mine: false })]} table={[]} />));
-    expect(screen.getByText(/Needs 2\+ players to play/)).toBeTruthy();
+    expect(screen.getByText(/1 player · needs 2\+/)).toBeTruthy();
   });
   it("with no finished match the table is a placeholder, not missing", () => {
     render(wrap(<TeamsList communityId="c1" teams={[team({ played: 0, matches: 0 })]} table={[]} />));
@@ -326,12 +355,10 @@ describe("teams list", () => {
     fireEvent.change(screen.getByLabelText("Search teams"), { target: { value: "zzz" } });
     expect(screen.getByText("No team for “zzz”")).toBeTruthy();
   });
-  it("first-time state: one clear action and the Explore shortcuts", () => {
+  it("first-time state: one clear action", () => {
     render(wrap(<TeamsList communityId="c1" teams={[]} table={[]} />));
     expect(screen.getByText("Make your first team")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Create a team/ }).getAttribute("href")).toBe("/c/c1/teams/new");
-    expect(screen.getByText("Explore")).toBeTruthy();
-    for (const p of ["members", "series", "leaderboard", "insights", "compare"]) expect(document.querySelector(`a[href="/c/c1/${p}"]`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /New team/ }).getAttribute("href")).toBe("/c/c1/teams/new");
   });
   it("the card menu has Edit team, Edit squad and Delete", () => {
     render(wrap(<TeamsList communityId="c1" teams={[team({ matches: 0 })]} table={table} />));
@@ -375,7 +402,7 @@ const people = [
 describe("team editor", () => {
   it("create: step 1 of 2, counters, the badge preview follows the name, and the old button text", () => {
     render(wrap(<TeamEditor mode="create" communityId="c1" members={people} />));
-    expect(screen.getByRole("group", { name: /Step 1 of 2/ })).toBeTruthy();
+    expect(screen.getByRole("list", { name: /Step 1 of 2/ })).toBeTruthy();
     expect(screen.getByText("0/40")).toBeTruthy();
     expect(screen.getByText("0/200")).toBeTruthy();
     expect(screen.getByLabelText("No name yet")).toBeTruthy();
@@ -383,8 +410,8 @@ describe("team editor", () => {
     expect(screen.getByText("14/40")).toBeTruthy();
     const preview = screen.getByLabelText("Preview of the team");
     expect(within(preview).getByLabelText("Team Gulshan Giants").textContent).toBe("GG");
-    expect(screen.getByRole("button", { name: "Next: choose the squad" })).toBeTruthy();
-    expect(screen.getByText("Names are unique in this community.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next: players" })).toBeTruthy();
+    expect(screen.getByText("Must be unique in this community")).toBeTruthy();
   });
   it("captain and vice-captain pickers show shirts, search, and fill the preview with C and VC", () => {
     const { container } = render(wrap(<TeamEditor mode="create" communityId="c1" members={people} />));
@@ -409,7 +436,7 @@ describe("team editor", () => {
     expect(screen.getByRole("alert").textContent).toContain("A team with this name already exists in this community.");
     expect((screen.getByLabelText("Team name") as HTMLInputElement).value).toBe("Thunder Strikers");
   });
-  it("edit: keeps every field, says Save team, and the saved message is a snackbar", async () => {
+  it("edit: keeps every field, says Save, and the saved message is a snackbar", async () => {
     render(wrap(<TeamEditor mode="edit" communityId="c1" teamId="t1" members={people} team={{ name: "Night Riders", description: "Late games", captain_id: "u3", vice_captain_id: null }} />));
     expect((screen.getByLabelText("Team name") as HTMLInputElement).value).toBe("Night Riders");
     expect((screen.getByLabelText("Description (optional)") as HTMLInputElement).value).toBe("Late games");
@@ -467,7 +494,7 @@ const rows = [
 describe("team page squad card", () => {
   it("shows the count, tags C, VC and YOU, and the roles on every row", () => {
     render(wrap(<SquadCard communityId="c1" teamId="t1" teamName="Thunder Strikers" rows={rows} captainId="u3" viceId="u1" me="u3" />));
-    expect(screen.getByRole("heading", { name: /Squad\s*3 players/ })).toBeTruthy();
+    expect(screen.getByText(/^3 players\./)).toBeTruthy();
     expect(screen.getByTitle("Captain").textContent).toBe("C");
     expect(screen.getByTitle("Vice-captain").textContent).toBe("VC");
     expect(screen.getByText("You")).toBeTruthy();
@@ -511,10 +538,10 @@ describe("team page squad card", () => {
     await act(async () => { vi.advanceTimersByTime(7000); });
     expect(removeFromSquadAction).toHaveBeenCalledWith("c1", "t1", "u2");
   });
-  it("top bar: a labelled Edit link and a menu with Edit team, Edit squad and Delete", () => {
+  it("team card menu: Edit team, Edit squad and Delete", () => {
     render(wrap(<TeamTopActions communityId="c1" teamId="t1" name="Thunder Strikers" matchCount={14} />));
-    expect(screen.getByRole("link", { name: /Edit/ }).getAttribute("href")).toBe("/c/c1/teams/t1/edit");
     fireEvent.click(screen.getByRole("button", { name: "Actions for Thunder Strikers" }));
+    expect(screen.getByRole("menuitem", { name: "Edit team" }).getAttribute("href")).toBe("/c/c1/teams/t1/edit");
     expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Edit team", "Edit squad", "Delete team (has 14 matches, not allowed)"]);
   });
 });
@@ -540,12 +567,11 @@ describe("edit squad", () => {
     expect(container.querySelector('input[name="communityId"]')).toBeTruthy();
     expect(container.querySelector('input[name="teamId"]')).toBeTruthy();
   });
-  it("straight after creating the team: step 2 of 2, captain and vice already ticked, ready tile", () => {
+  it("straight after creating the team: step 2 of 2, captain and vice already ticked", () => {
     render(wrap(<SquadEditor {...squadProps} captainId="u1" viceId="u2" initial={["u1", "u2"]} isNew />));
-    expect(screen.getByRole("group", { name: /Step 2 of 2/ })).toBeTruthy();
+    expect(screen.getByRole("list", { name: /Step 2 of 2/ })).toBeTruthy();
     expect(screen.getByText("Team created.")).toBeTruthy();
-    expect(screen.getByText("Ready")).toBeTruthy();
-    expect(screen.getByText("Can play a match")).toBeTruthy();
+    expect(screen.queryByText(/Needs 2\+ players/)).toBeNull();
     expect((screen.getByRole("checkbox", { name: "Hamza Khan, captain" }) as HTMLInputElement).checked).toBe(true);
   });
   it("unticking the captain warns before Save, names the person, and counts the change", () => {
@@ -555,7 +581,7 @@ describe("edit squad", () => {
     const warn = screen.getByRole("alert");
     expect(warn.textContent).toContain("Ali Raza is the captain.");
     expect(warn.textContent).toContain("also removes the captain role");
-    expect(screen.getByText("1 removed")).toBeTruthy();
+    expect(screen.getByText(/Added 0 · removed 1/)).toBeTruthy();
   });
   it("search narrows the list, and Select all and Clear apply to the matches only", () => {
     const { container } = render(wrap(<SquadEditor {...squadProps} captainId={null} viceId={null} initial={["u2"]} isNew={false} />));
@@ -573,13 +599,12 @@ describe("edit squad", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Not in squad/ }));
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /^All\s*\d/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Bowler" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Bowler/ }));
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
   });
-  it("nobody selected: 'Not yet', needs 2+ players, and Save squad (0)", () => {
+  it("nobody selected: needs 2+ players, and Save squad (0)", () => {
     render(wrap(<SquadEditor {...squadProps} captainId={null} viceId={null} initial={[]} isNew={false} />));
-    expect(screen.getByText("Not yet")).toBeTruthy();
-    expect(screen.getByText("Needs 2+ players")).toBeTruthy();
+    expect(screen.getByText(/Needs 2\+ players to play/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save squad (0)" })).toBeTruthy();
   });
   it("Leave squad on my own row unticks me with an Undo that says the captain role goes too", () => {

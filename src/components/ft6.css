@@ -1,0 +1,111 @@
+/* Redesign stage 6, "first time and account" screens (drawing pages 81, 81a, 92 to 103). Every class starts with ft6-, or is
+   scoped under one. Colours come from the variables in globals.css. */
+
+/* ---------- the page: a plain title bar and one column ---------- */
+.app.ft6-app { padding-top: 0; }
+@media (min-width: 640px) { .app.ft6-app { max-width: 560px; padding-left: 24px; padding-right: 24px; } }
+.ft6-body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.ft6-top { min-height: 54px; }
+.ft6-small { margin: 0; color: var(--mute); font-size: 0.83rem; overflow-wrap: anywhere; }
+.ft6-ul { list-style: none; margin: 0; padding: 0; }
+.ft6-ul > li { border-bottom: 1px solid var(--line); }
+.ft6-ul > li:last-child { border-bottom: 0; }
+.ft6-ul > li > .dk-row { border-bottom: 0; }
+.ft6-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ft6-two > .btn.small { width: 100%; }
+.ft6-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.dk-more > div > .ft6-small { margin: 0; }
+
+/* ---------- the centred brand block (welcome, waiting, install) ---------- */
+.ft6-brand { text-align: center; padding: 48px 16px 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ft6-brand img { width: 70px; height: 70px; border-radius: 18px; display: block; margin-bottom: 8px; }
+.ft6-brand h1, .ft6-brand h2 { font-size: 1.7rem; line-height: 1.2; overflow-wrap: anywhere; }
+.ft6-brand p { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- welcome ---------- */
+.ft6-promises { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ft6-promises b, .ft6-promises small { display: block; }
+.ft6-promises small { color: var(--mute); font-size: 0.83rem; }
+
+/* ---------- create a community ---------- */
+.ft6-lb { font-size: 0.82rem; font-weight: 600; color: var(--mute); margin-bottom: 3px; }
+.ft6-switch { position: relative; flex: 1; min-width: 0; cursor: pointer; min-height: 44px; }
+.ft6-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ft6-switch small { display: block; font-size: 0.83rem; color: var(--mute); }
+.ft6-sw { flex: 0 0 auto; font-size: 0.8rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); }
+.ft6-switch input:checked ~ .ft6-sw { background: var(--green); border-color: var(--green-line); color: var(--on-gold); }
+.ft6-switch input:focus-visible ~ .ft6-sw { outline: 2px solid var(--gold-line); outline-offset: 2px; }
+.ft6-preview { display: flex; align-items: center; gap: 10px; }
+.ft6-prev-t { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.ft6-prev-t small { color: var(--mute); font-size: 0.83rem; }
+
+/* ---------- invite ---------- */
+.ft6-invite { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.ft6-invite .logo-mark.big { width: 60px; height: 60px; border-radius: 8px; font-size: 1.45rem; margin-bottom: 4px; }
+.ft6-invite h2 { font-size: 1.5rem; overflow-wrap: anywhere; }
+.ft6-invite p { margin: 0; color: var(--mute); overflow-wrap: anywhere; }
+.ft6-next { display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- pick your number ---------- */
+.ft6-me { display: flex; align-items: center; gap: 12px; }
+.ft6-me .shirt.big { width: 52px; height: 52px; }
+.ft6-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; }
+.ft6-pick .cn-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ft6-pick .cn-num { position: relative; min-height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; line-height: 1.1; }
+.ft6-pick .cn-num .cn-n { font-family: inherit; font-weight: 700; font-size: 1rem; }
+.ft6-pick .cn-num.taken { background: var(--card2); border-color: var(--line); color: var(--mute); cursor: not-allowed; }
+.ft6-pick .cn-num.taken .cn-n { text-decoration: line-through; }
+.ft6-pick .cn-num.mine { background: var(--card2); border: 2px solid var(--green-line); color: var(--white); }
+.ft6-pick .cn-num.mine small { font-size: 0.87rem; font-weight: 700; color: inherit; }
+.ft6-pick .cn-num.mine.sel .cn-n.ft6-sr { position: static; width: auto; height: auto; margin: 0; clip: auto; }
+.ft6-pick .cn-num.sel { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+.ft6-pick .cn-save { min-height: 44px; }
+.ft6-pick .cn-none { margin: 0; padding: 18px 8px; text-align: center; color: var(--mute); }
+.ft6-footcol { display: flex; flex-direction: column; gap: 8px; }
+.ft6-btns { display: flex; gap: 8px; }
+.ft6-btns > .btn { flex: 1 1 0; min-width: 0; }
+.ft6-note { display: flex; flex-direction: column; gap: 4px; }
+.ft6-note em { font-style: normal; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.ft6-live { font-style: normal; background: var(--red-solid); color: #fff; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 6px; }
+.ft6-pick .cn-sugg small { display: block; color: var(--mute); margin-bottom: 4px; font-size: 0.8rem; }
+.ft6-pick .cn-sugg > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.ft6-pick .cn-pill { min-width: 48px; min-height: 44px; padding: 0 14px; border-radius: 9px; border: 1.5px solid var(--gold); background: var(--me); color: var(--white); font-weight: 700; }
+.ft6-pick .cn-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; display: inline-block; animation: ft6-turn 0.8s linear infinite; flex: 0 0 auto; }
+@keyframes ft6-turn { to { transform: rotate(360deg); } }
+@media (min-width: 640px) { .ft6-pick .cn-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+
+/* ---------- how you play ---------- */
+.ft6-choice { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ft6-choice legend { padding: 0 2px; margin-bottom: 8px; font-size: 0.87rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute); }
+.ft6-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ft6-choice .dk-chip { cursor: pointer; }
+.ft6-choice .dk-chip:has(input:focus-visible) { outline: 2px solid var(--gold-line); outline-offset: 2px; }
+.ft6-need { color: var(--orange-text); font-size: 0.85rem; font-weight: 600; display: flex; flex-direction: column; }
+
+/* ---------- waiting ---------- */
+.ft6-req { display: flex; align-items: center; gap: 10px; }
+.ft6-timeline { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ft6-timeline b, .ft6-timeline small { display: block; }
+.ft6-timeline small { color: var(--mute); font-size: 0.83rem; }
+.ft6-rejx { width: 56px; height: 56px; border-radius: 12px; border: 1px solid var(--red-line); color: var(--red-text); display: inline-flex; align-items: center; justify-content: center; }
+.ft6-rejx svg { width: 28px; height: 28px; }
+
+/* ---------- account ---------- */
+.ft6-idcard { display: flex; flex-direction: column; gap: 6px; }
+.ft6-idrow { display: flex; align-items: center; gap: 10px; }
+.ft6-idrow .shirt.big { width: 52px; height: 52px; }
+.ft6-idrow h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
+.ft6-idrow h2 a { position: relative; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.ft6-idrow h2 a::after { content: ""; position: absolute; inset: -12px 0; }
+.ft6-idrow small { display: block; font-size: 0.83rem; color: var(--mute); }
+.ft6-idcard .chips { margin: 0; gap: 6px; }
+.ft6-teams { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ft6-teams a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; }
+.ft6-theme { display: flex; flex-direction: column; gap: 10px; }
+.ft6-theme .dk-sec small { font-size: 0.8rem; color: var(--mute); }
+.ft6-sess { display: flex; flex-direction: column; gap: 10px; }
+.ft6-del { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- switch ---------- */
+.ft6-open .logo-mark { width: 24px; height: 24px; border-radius: 5px; font-size: 0.68rem; }
+.ft6-open.ft6-pref .dk-chev { color: var(--gold-text); }

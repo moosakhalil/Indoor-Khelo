@@ -67,12 +67,16 @@ describe("G2 helpers", () => {
 
 /* ---------------- Waiting for approval ---------------- */
 describe("Waiting for approval", () => {
-  it("shows the status timeline, a Pending badge, the Admin with a shirt, Check again as the main action and Back", () => {
+  it("shows Request sent, the steps, a Pending badge, the Admin with a shirt, Check again as the main action and Back", () => {
     const { container } = render(<WaitingCard communityId={CID} communityName="Karachi Indoor Cricket Club" adminName="Ali Raza" adminNumber={7} />);
-    expect(screen.getByRole("heading", { name: "Karachi Indoor Cricket Club" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Request sent" })).toBeTruthy();
+    expect(screen.getByText("Karachi Indoor Cricket Club")).toBeTruthy();
     expect(screen.getByText("Pending")).toBeTruthy();
+    expect(screen.getByText("Ali Raza will approve you.")).toBeTruthy();
+    expect(Array.from(container.querySelectorAll(".dk-steps li")).map((l) => l.textContent)).toEqual(["Sent", "Approval", "Number"]);
+    expect(container.querySelector(".dk-steps li.on")?.textContent).toBe("Approval");
     expect(screen.getByText(/Ali Raza will approve you soon/)).toBeTruthy();
-    expect(screen.getByText("Request sent")).toBeTruthy();
+    expect(container.querySelector(".ft6-timeline li.done")?.textContent).toContain("Request sent");
     expect(screen.getByText("Admin approves")).toBeTruthy();
     expect(screen.getByText("Pick your player number")).toBeTruthy();
     expect(container.querySelector("li.now")?.textContent).toContain("Admin approves");
@@ -81,7 +85,7 @@ describe("Waiting for approval", () => {
     const check = screen.getByRole("link", { name: "Check again" });
     expect(check.getAttribute("href")).toBe(`/c/${CID}/waiting`);
     expect(check.className).toContain("gold");
-    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/choose");
+    expect(screen.getByRole("link", { name: "Back to Create or Join" }).getAttribute("href")).toBe("/choose");
   });
 
   it("a grey shirt when the Admin's number is unknown, and a plain name when the Admin is unknown", () => {
@@ -127,15 +131,14 @@ function picker(over: Partial<React.ComponentProps<typeof CnNumberPicker>> = {})
 }
 
 describe("Number picker", () => {
-  it("first time: a board of 99 with a legend, TAKEN labels, the grey shirt and a disabled confirm; hidden fields keep the action's names", () => {
+  it("first time: a board of 99 with a legend, taken numbers marked, the grey shirt and a disabled confirm; hidden fields keep the action's names", () => {
     const { container } = picker({ isNew: true });
     expect(container.querySelectorAll(".cn-grid button")).toHaveLength(99);
     expect(container.querySelectorAll(".cn-num.taken")).toHaveLength(some.length);
-    expect(screen.getAllByText("TAKEN")).toHaveLength(some.length);
-    ["Free", "Taken", "Yours", "Selected"].forEach((w) => expect(within(screen.getByRole("list", { name: "Legend" })).getByText(w)).toBeTruthy());
+    ["Free", "Taken (crossed)", "Yours: YOU", "Selected (gold)"].forEach((w) => expect(within(screen.getByRole("list", { name: "Legend" })).getByText(w)).toBeTruthy());
     expect(screen.getByText("No number yet")).toBeTruthy();
     expect(screen.getByText("Tap a free number")).toBeTruthy();
-    expect(container.querySelector(".cn-confirm svg.shirt")?.getAttribute("aria-label")).toBe("No player number");
+    expect(container.querySelector(".ft6-me svg.shirt")?.getAttribute("aria-label")).toBe("No player number");
     const save = screen.getByRole("button", { name: "Choose a number" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect((container.querySelector("input[name=communityId]") as HTMLInputElement).value).toBe(CID);
@@ -144,15 +147,15 @@ describe("Number picker", () => {
     expect((screen.getByRole("button", { name: "3, already taken" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("picking 12 selects it (gold), shows the shirt and 'Number 12 is free' and enables Confirm; the form posts number 12", async () => {
+  it("picking 12 selects it (gold), shows the shirt and 'This number is free' and enables Take number; the form posts number 12", async () => {
     chooseNumberAction.mockResolvedValue({});
     const { container } = picker();
     fireEvent.click(screen.getByRole("button", { name: "12" }));
     expect(screen.getByRole("button", { name: "12" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Number 12")).toBeTruthy();
     expect(screen.getByText("This number is free")).toBeTruthy();
-    expect(container.querySelector(".cn-confirm svg.shirt")?.getAttribute("aria-label")).toBe("Player number 12");
-    const save = screen.getByRole("button", { name: "Confirm number 12" }) as HTMLButtonElement;
+    expect(container.querySelector(".ft6-me svg.shirt")?.getAttribute("aria-label")).toBe("Player number 12");
+    const save = screen.getByRole("button", { name: "Take number 12" }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
     await act(async () => { fireEvent.click(save); });
     await waitFor(() => expect(chooseNumberAction).toHaveBeenCalled());
@@ -167,7 +170,7 @@ describe("Number picker", () => {
     chooseNumberAction.mockImplementation(() => new Promise((r) => { done = r; }));
     const { container } = picker();
     fireEvent.click(screen.getByRole("button", { name: "12" }));
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm number 12" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Take number 12" })); });
     const busy = await screen.findByRole("button", { name: "Saving…" });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
     expect(container.querySelector(".cn-save .cn-spin")).toBeTruthy();
@@ -176,7 +179,7 @@ describe("Number picker", () => {
 
   it("jump to a number filters the board; Enter picks an exact free number without sending the form", async () => {
     const { container } = picker();
-    const box = screen.getByPlaceholderText("Jump to a number");
+    const box = screen.getByLabelText("Jump to a number");
     fireEvent.change(box, { target: { value: "1" } });
     const shown = Array.from(container.querySelectorAll(".cn-grid .cn-n")).map((e) => e.textContent);
     expect(shown).toContain("1");
@@ -209,11 +212,11 @@ describe("Number picker", () => {
     expect(mine.className).toContain("mine");
     const keep = screen.getByRole("link", { name: "Keep number 7" });
     expect(keep.getAttribute("href")).toBe(`/c/${CID}/profile`);
-    expect(container.querySelector(".cn-confirm svg.shirt")?.getAttribute("aria-label")).toBe("Player number 7");
+    expect(container.querySelector(".ft6-me svg.shirt")?.getAttribute("aria-label")).toBe("Player number 7");
     expect(screen.getByText(/Your current number/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Choose a number" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "15" }));
-    expect(screen.getByRole("button", { name: "Confirm number 15" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Take number 15" })).toBeTruthy();
     // the person's own number is not counted as taken
     expect(container.querySelectorAll(".cn-num.taken")).toHaveLength(some.length);
   });
@@ -222,7 +225,7 @@ describe("Number picker", () => {
     chooseNumberAction.mockResolvedValue({ error: "Number 12 was just taken. Please choose another number." });
     const { container } = picker({ taken: [14, 16, 18] });
     fireEvent.click(screen.getByRole("button", { name: "12" }));
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm number 12" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Take number 12" })); });
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Number 12 was just taken. Please choose another number.");
     expect((screen.getByRole("button", { name: "12, already taken" }) as HTMLButtonElement).disabled).toBe(true);
@@ -231,7 +234,7 @@ describe("Number picker", () => {
     expect(sugg).toEqual(["10", "11", "13"]);
     expect(refresh).toHaveBeenCalled();
     fireEvent.click(within(alert).getByRole("button", { name: "13" }));
-    expect(screen.getByRole("button", { name: "Confirm number 13" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Take number 13" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull(); // the old message goes once you choose again
   });
 
@@ -239,7 +242,7 @@ describe("Number picker", () => {
     chooseNumberAction.mockResolvedValue({ error: "You are in a match that is being played, so your number is locked until it ends." });
     picker();
     fireEvent.click(screen.getByRole("button", { name: "12" }));
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm number 12" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Take number 12" })); });
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("locked until it ends");
     expect(refresh).not.toHaveBeenCalled();
@@ -264,7 +267,7 @@ describe("Number picker", () => {
     expect(screen.getByRole("button", { name: /Free only \(5\)/ }).getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelectorAll(".cn-grid button")).toHaveLength(5);
     fireEvent.click(screen.getByRole("button", { name: "47" }));
-    expect(screen.getByRole("button", { name: "Confirm number 47" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Take number 47" })).toBeTruthy();
   });
 
   it("no free number at all says so", () => {
@@ -283,32 +286,36 @@ const people = [
 ];
 
 describe("Player numbers (Admin)", () => {
-  it("lists members with people without a number first, a NO NUMBER badge, grey shirt and gold shirts for the rest", () => {
-    const { container } = wrap(<CnNumbers communityId={CID} communityName="KICC" members={people} />);
-    const rows = Array.from(container.querySelectorAll(".cn-row"));
-    expect(rows[0]!.textContent).toContain("Moiz Abbasi");
-    expect(rows[0]!.textContent).toContain("NO NUMBER");
+  it("lists members with people without a number first, a No number badge, grey shirt and gold shirts for the rest", () => {
+    const { container } = wrap(<CnNumbers communityId={CID} communityName="KICC" members={people} meId="u4" />);
+    const rows = Array.from(container.querySelectorAll("tbody tr"));
+    expect(Array.from(container.querySelectorAll("thead th")).map((th) => th.textContent)).toEqual(["No", "Name", "Actions"]);
+    expect(rows[0]!.textContent).toContain("Moiz A.");
+    expect(rows[0]!.textContent).toContain("No number");
     expect(rows[0]!.textContent).toContain("Has not picked a number yet");
     expect(rows[0]!.querySelector("svg.shirt")?.getAttribute("aria-label")).toBe("No player number");
-    expect(rows[1]!.textContent).toContain("Zain Malik");
+    expect(rows[1]!.textContent).toContain("Zain M.");
     expect(rows[1]!.querySelector("svg.shirt")?.getAttribute("aria-label")).toBe("Player number 3");
+    expect(screen.getByRole("link", { name: "Open Ali Raza" }).closest("tr")!.className).toBe("me");
     expect(container.textContent).toContain("4 of 99 members, 3 with a number");
     expect(screen.getByText("No conflicts")).toBeTruthy();
-    const link = screen.getByRole("link", { name: /Hamza Khan/ });
-    expect(link.getAttribute("href")).toBe(`/c/${CID}/members/u2`);
+    expect(screen.getByText("Number map 1 to 99")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Hamza Khan" }).getAttribute("href")).toBe(`/c/${CID}/players/u2`);
+    expect(screen.getByRole("link", { name: "Manage Hamza Khan" }).getAttribute("href")).toBe(`/c/${CID}/members/u2`);
   });
 
   it("search by name or exact number; empty result text", () => {
     const { container } = wrap(<CnNumbers communityId={CID} communityName="KICC" members={people} />);
     const box = screen.getByPlaceholderText("Search by name or number");
     fireEvent.change(box, { target: { value: "ham" } });
-    expect(container.querySelectorAll(".cn-row")).toHaveLength(1);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(screen.getByText("1 of 4 members").getAttribute("role")).toBe("status");
     fireEvent.change(box, { target: { value: "7" } });
-    expect(container.querySelector(".cn-row")?.textContent).toContain("Ali Raza");
+    expect(container.querySelector("tbody tr")?.textContent).toContain("Ali R.");
     fireEvent.change(box, { target: { value: "zzz" } });
     expect(screen.getByText(/No one matches/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(container.querySelectorAll(".cn-row")).toHaveLength(4);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(4);
   });
 
   it("Reset number asks first with the number and the person; confirming calls the existing reset action and reloads", async () => {
@@ -338,13 +345,12 @@ describe("Player numbers (Admin)", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("the row menu reaches Manage member and Reset number without hover; Reset is off for someone without a number", () => {
-    const { container } = wrap(<CnNumbers communityId={CID} communityName="KICC" members={people} />);
-    const none = container.querySelectorAll(".cn-row")[0]!;
-    fireEvent.click(within(none as HTMLElement).getByRole("button", { name: "More actions for Moiz Abbasi" }));
-    const reset = screen.getByRole("menuitem", { name: /Reset number/ });
-    expect(reset.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("menuitem", { name: "Manage member" }).getAttribute("href")).toBe(`/c/${CID}/members/u3`);
+  it("every row shows Manage and Reset without hover; Reset is off for someone without a number", () => {
+    wrap(<CnNumbers communityId={CID} communityName="KICC" members={people} />);
+    const reset = screen.getByRole("button", { name: "Reset number for Moiz Abbasi: no number yet" }) as HTMLButtonElement;
+    expect(reset.disabled).toBe(true);
+    expect(screen.getByRole("link", { name: "Manage Moiz Abbasi" }).getAttribute("href")).toBe(`/c/${CID}/members/u3`);
+    expect((screen.getByRole("button", { name: "Reset number 7 for Ali Raza" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("the number map marks which numbers are used and which are free", () => {
@@ -360,25 +366,27 @@ describe("Player numbers (Admin)", () => {
 
 /* ---------------- Leave community ---------------- */
 describe("Leave community", () => {
-  it("member: four facts (a freed number in orange), a red leave button posting communityId, and Stay as the gold button", () => {
+  it("member: a pop-up with four plain facts, a red Leave button posting communityId, and Stay", () => {
     const { container } = render(<LeaveCard communityId={CID} communityName="Karachi Indoor Cricket Club" role="member" number={3} />);
     expect(screen.getByRole("heading", { name: "Leave Karachi Indoor Cricket Club?" })).toBeTruthy();
-    expect(screen.getByText("Member · number 3")).toBeTruthy();
-    ["Your career stats stay with you", "Past scorecards keep your name and number", "Your number 3 becomes free at once", "Others can pick it straight away.", "You can ask to join again later"].forEach((t) => expect(screen.getByText(t)).toBeTruthy());
-    expect(container.querySelectorAll(".cn-facts i.orange")).toHaveLength(1);
-    expect(container.querySelectorAll(".cn-facts i.green")).toHaveLength(3);
+    expect(Array.from(container.querySelectorAll("dl .dk-row")).map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent])).toEqual([
+      ["Your stats", "Stay with you"], ["Old scorecards", "Keep your name and number"], ["Your number 3", "Free at once"], ["Later", "You can ask to join again"],
+    ]);
+    expect(screen.getByText("You are leaving as a Member. Others can pick your number straight away.")).toBeTruthy();
     expect(container.querySelector("form input[name=communityId]")?.getAttribute("value")).toBe(CID);
-    const leave = screen.getByRole("button", { name: "Yes, leave the community" });
+    const leave = screen.getByRole("button", { name: "Leave" });
     expect(leave.className).toContain("cn-leavebtn");
     const stay = screen.getByRole("link", { name: "Stay" });
-    expect(stay.className).toContain("gold");
     expect(stay.getAttribute("href")).toBe(`/c/${CID}/community`);
+    expect(document.activeElement).toBe(stay); // the safe way out has the focus
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    expect(push).toHaveBeenCalledWith(`/c/${CID}/community`);
     expect(screen.queryByText("You can leave now")).toBeNull();
   });
 
-  it("an Admin with another Admin sees 'Admin · number 3'; after making someone Admin a green 'You can leave now' sits above the card", () => {
+  it("an Admin with another Admin is told so; after making someone Admin a green 'You can leave now' sits above the facts", () => {
     render(<LeaveCard communityId={CID} communityName="KICC" role="admin" number={3} justUnblocked />);
-    expect(screen.getByText("Admin · number 3")).toBeTruthy();
+    expect(screen.getByText(/You are leaving as an Admin\./)).toBeTruthy();
     expect(screen.getByText("You can leave now")).toBeTruthy();
     expect(screen.getByText("You are no longer the only Admin.")).toBeTruthy();
   });
@@ -386,7 +394,7 @@ describe("Leave community", () => {
   it("leaving sends the existing leaveAction", async () => {
     leaveAction.mockResolvedValue(undefined);
     render(<LeaveCard communityId={CID} communityName="KICC" role="member" number={3} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Yes, leave the community" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Leave" })); });
     await waitFor(() => expect(leaveAction).toHaveBeenCalledTimes(1));
     expect((leaveAction.mock.calls[0]![0] as FormData).get("communityId")).toBe(CID);
   });
@@ -397,42 +405,42 @@ describe("Leave community", () => {
     { user_id: "u4", name: "Usman Tariq", player_number: 45 },
   ];
 
-  it("only Admin: gold warning, a counted and searchable list with gold shirts, Make Admin per person, Stay primary and Delete quiet", async () => {
+  it("only Admin: gold note, a counted and searchable list with gold shirts and player links, Make Admin per person, delete instead and Stay", async () => {
     setRoleAction.mockResolvedValue(undefined);
-    const { container } = render(<OnlyAdminCard communityId={CID} communityName="Karachi Indoor Cricket Club" candidates={cands} />);
-    expect(screen.getByText("You are the only Admin of Karachi Indoor Cricket Club")).toBeTruthy();
-    expect(screen.getByText("Make someone else Admin first, or delete the community.")).toBeTruthy();
-    expect(screen.getByLabelText("3 members").textContent).toBe("3");
-    expect(container.querySelectorAll(".cn-succ-row svg.shirt")).toHaveLength(3);
+    const { container } = render(<OnlyAdminCard communityId={CID} candidates={cands} />);
+    expect(screen.getByText("You are the only Admin. Choose another before leaving.").className).toContain("gold");
+    expect(screen.getByText("3 members to choose from.")).toBeTruthy();
+    expect(container.querySelectorAll(".cm6-succ svg.shirt")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "Hamza Khan" }).getAttribute("href")).toBe(`/c/${CID}/players/u2`);
     fireEvent.change(screen.getByPlaceholderText("Search members"), { target: { value: "bil" } });
-    expect(container.querySelectorAll(".cn-succ-row")).toHaveLength(1);
+    expect(container.querySelectorAll(".cm6-succ")).toHaveLength(1);
     fireEvent.change(screen.getByPlaceholderText("Search members"), { target: { value: "45" } });
-    expect(container.querySelector(".cn-succ-row")?.textContent).toContain("Usman Tariq");
+    expect(container.querySelector(".cm6-succ")?.textContent).toContain("Usman Tariq");
     fireEvent.change(screen.getByPlaceholderText("Search members"), { target: { value: "nobody" } });
     expect(screen.getByText("No one matches that search.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(container.querySelectorAll(".cn-succ-row")).toHaveLength(3);
+    expect(container.querySelectorAll(".cm6-succ")).toHaveLength(3);
     // the form posts what setRoleAction expects
-    const row = container.querySelectorAll(".cn-succ-row")[0] as HTMLFormElement;
+    const row = container.querySelectorAll(".cm6-succ")[0] as HTMLFormElement;
     expect(row.querySelector("input[name=userId]")?.getAttribute("value")).toBe("u2");
     expect(row.querySelector("input[name=role]")?.getAttribute("value")).toBe("admin");
     expect(row.querySelector("input[name=next]")?.getAttribute("value")).toBe(`/c/${CID}/leave`);
     await act(async () => { fireEvent.click(within(row).getByRole("button", { name: /Make Admin/ })); });
     await waitFor(() => expect(setRoleAction).toHaveBeenCalledTimes(1));
     expect((setRoleAction.mock.calls[0]![0] as FormData).get("userId")).toBe("u2");
-    expect(screen.getByRole("link", { name: "Stay" }).className).toContain("gold");
-    const del = screen.getByRole("link", { name: "Delete the community" });
+    expect(screen.getByRole("link", { name: "Stay" }).getAttribute("href")).toBe(`/c/${CID}/community`);
+    const del = screen.getByRole("link", { name: "Delete community instead" });
     expect(del.getAttribute("href")).toBe(`/c/${CID}/delete`);
-    expect(del.className).toContain("cn-quiet-red");
+    expect(del.className).toContain("red");
   });
 
   it("only Admin with nobody else: an empty state explains the dead end; Stay and Delete remain", () => {
-    const { container } = render(<OnlyAdminCard communityId={CID} communityName="KICC" candidates={[]} />);
+    const { container } = render(<OnlyAdminCard communityId={CID} candidates={[]} />);
     expect(screen.getByText("No other members yet")).toBeTruthy();
     expect(screen.getByText("Invite someone and make them Admin, or delete the community.")).toBeTruthy();
-    expect(container.querySelector(".cn-succ")).toBeNull();
+    expect(container.querySelector(".cm6-succ")).toBeNull();
     expect(screen.getByRole("link", { name: "Stay" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Delete the community" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Delete community instead" })).toBeTruthy();
   });
 });
 
@@ -441,32 +449,32 @@ const NAME = "Karachi Indoor Cricket Club";
 const counts = { members: 24, teams: 5, series: 1, matches: 31, bookings: 6 };
 
 describe("Delete community", () => {
-  it("empty field: lists what will be lost with counts, the button is off, 'Keep KICC' is the way out and Leave is offered instead", () => {
+  const lost = (c: HTMLElement) => Array.from(c.querySelectorAll("dl .dk-row")).map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent]);
+  it("empty field: lists what will be lost with counts, the button is off, 'Keep ...' is the way out and Leave is offered instead", () => {
     const { container } = render(<CnDelete communityId={CID} name={NAME} counts={counts} />);
     expect(screen.getByRole("heading", { name: `Delete ${NAME}?` })).toBeTruthy();
     expect(screen.getByText("This cannot be undone.")).toBeTruthy();
-    expect(screen.getByText("24 members leave")).toBeTruthy();
-    expect(screen.getByText("5 teams, 1 series and 31 matches")).toBeTruthy();
-    expect(screen.getByText("6 bookings and payment records")).toBeTruthy();
+    expect(lost(container)).toEqual([["Members who leave", "24"], ["Teams and series", "5 and 1"], ["Matches", "31"], ["Bookings and payments", "6"], ["Career stats", "Stay with each player"]]);
+    expect(container.textContent).toContain(`This deletes ${NAME} for everyone`);
     expect((screen.getByRole("button", { name: "Delete this community for everyone" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole("link", { name: "Keep KICC" }).getAttribute("href")).toBe(`/c/${CID}/settings`);
+    expect(screen.getByRole("link", { name: `Keep ${NAME}` }).getAttribute("href")).toBe(`/c/${CID}/settings`);
     expect(screen.getByRole("link", { name: "Make someone else Admin and leave" }).getAttribute("href")).toBe(`/c/${CID}/leave`);
     expect(container.querySelector("input[name=communityId]")?.getAttribute("value")).toBe(CID);
     expect(container.querySelector("input[name=typedName]")).toBeTruthy();
-    expect(screen.getByText("Type it exactly, including capital letters.")).toBeTruthy();
+    expect(screen.getByText("Delete stays off until the name matches.")).toBeTruthy();
   });
 
-  it("small communities: singular wording and an empty bookings line", () => {
-    render(<CnDelete communityId={CID} name="Falcons" counts={{ members: 1, teams: 1, series: 0, matches: 1, bookings: 0 }} />);
-    expect(screen.getByText("1 member leaves")).toBeTruthy();
-    expect(screen.getByText("1 team, 0 series and 1 match")).toBeTruthy();
-    expect(screen.getByText("Bookings and payment records")).toBeTruthy();
+  it("small communities: the counts as they are, and the close button goes back to settings", () => {
+    const { container } = render(<CnDelete communityId={CID} name="Falcons" counts={{ members: 1, teams: 1, series: 0, matches: 1, bookings: 0 }} />);
+    expect(lost(container).slice(0, 4).map((r) => r[1])).toEqual(["1", "1 and 0", "1", "0"]);
     expect(screen.getByRole("link", { name: "Keep Falcons" })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    expect(push).toHaveBeenCalledWith(`/c/${CID}/settings`);
   });
 
   it("wrong name: after leaving the field the error shows with a red ring and the button stays off", () => {
     const { container } = render(<CnDelete communityId={CID} name={NAME} counts={counts} />);
-    const box = screen.getByPlaceholderText("Type the community name");
+    const box = screen.getByLabelText(`Type ${NAME}`);
     fireEvent.change(box, { target: { value: "Karachi Indoor Cricket" } });
     expect(screen.queryByRole("alert")).toBeNull(); // not while still typing
     fireEvent.blur(box);
@@ -479,7 +487,7 @@ describe("Delete community", () => {
   it("right name (case and spaces ignored like the server): a tick, 'The name matches.' and the red button works; sends communityId and typedName", async () => {
     deleteCommunityAction.mockResolvedValue({});
     const { container } = render(<CnDelete communityId={CID} name={NAME} counts={counts} />);
-    fireEvent.change(screen.getByPlaceholderText("Type the community name"), { target: { value: "  karachi INDOOR cricket   club " } });
+    fireEvent.change(screen.getByLabelText(`Type ${NAME}`), { target: { value: "  karachi INDOOR cricket   club " } });
     expect(screen.getByText("The name matches.")).toBeTruthy();
     expect(container.querySelector(".cn-typed.ok .cn-tick")).toBeTruthy();
     const btn = screen.getByRole("button", { name: "Delete this community for everyone" }) as HTMLButtonElement;
@@ -495,7 +503,7 @@ describe("Delete community", () => {
     let done: (v: object) => void = () => {};
     deleteCommunityAction.mockImplementation(() => new Promise((r) => { done = r; }));
     const { container } = render(<CnDelete communityId={CID} name={NAME} counts={counts} />);
-    fireEvent.change(screen.getByPlaceholderText("Type the community name"), { target: { value: NAME } });
+    fireEvent.change(screen.getByLabelText(`Type ${NAME}`), { target: { value: NAME } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete this community for everyone" })); });
     const busy = await screen.findByRole("button", { name: "Deleting…" });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
@@ -506,7 +514,7 @@ describe("Delete community", () => {
   it("a real server error is shown on the field with the server's own words; editing the name clears it", async () => {
     deleteCommunityAction.mockResolvedValue({ error: "Only an Admin can delete the community." });
     const { container } = render(<CnDelete communityId={CID} name={NAME} counts={counts} />);
-    const box = screen.getByPlaceholderText("Type the community name");
+    const box = screen.getByLabelText(`Type ${NAME}`);
     fireEvent.change(box, { target: { value: NAME } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete this community for everyone" })); });
     const alert = await screen.findByRole("alert");

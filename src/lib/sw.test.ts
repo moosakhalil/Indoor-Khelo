@@ -51,14 +51,14 @@ describe("service worker: sign-in pages", () => {
     it(`never saves ${path}`, async () => {
       const sw = start(async () => page("sign in"));
       await sw.visit(path);
-      expect(sw.stores.get("ik-pages-v1")?.size ?? 0).toBe(0);
+      expect(sw.stores.get("ik-pages-v2")?.size ?? 0).toBe(0);
     });
   }
 
   it("waits for a slow server on / instead of showing a saved copy after 3 seconds", async () => {
     vi.useFakeTimers();
     const sw = start(() => new Promise((r) => setTimeout(() => r(page("home")), 8000)));
-    await (await sw.open("ik-pages-v1")).put("/?source=pwa", page("old sign in"));
+    await (await sw.open("ik-pages-v2")).put("/?source=pwa", page("old sign in"));
     const answer = sw.visit("/?source=pwa");
     await vi.advanceTimersByTimeAsync(8000);
     expect((await answer).body).toBe("home");
@@ -66,14 +66,14 @@ describe("service worker: sign-in pages", () => {
 
   it("with no internet shows the offline page, not an old sign-in page", async () => {
     const sw = start(async () => { throw new Error("offline"); });
-    await (await sw.open("ik-static-v1")).put("/offline", page("offline"));
-    await (await sw.open("ik-pages-v1")).put("/?source=pwa", page("old sign in"));
+    await (await sw.open("ik-static-v2")).put("/offline", page("offline"));
+    await (await sw.open("ik-pages-v2")).put("/?source=pwa", page("old sign in"));
     expect((await sw.visit("/?source=pwa")).body).toBe("offline");
   });
 
   it("a new version deletes old sign-in copies and keeps other saved pages", async () => {
     const sw = start(async () => page("x"));
-    const pages = await sw.open("ik-pages-v1");
+    const pages = await sw.open("ik-pages-v2");
     for (const p of ["/", "/?source=pwa", "/?rf=1", "/join/KH-7Q4M", "/c/abc/matches"]) await pages.put(p, page(p));
     await sw.activate();
     expect((await pages.keys()).map((k) => k.url)).toEqual([`${ORIGIN}/c/abc/matches`]);
@@ -81,7 +81,7 @@ describe("service worker: sign-in pages", () => {
 
   it("other pages still open from the saved copy with no internet", async () => {
     const sw = start(async () => { throw new Error("offline"); });
-    await (await sw.open("ik-pages-v1")).put("/c/abc/matches", page("saved matches"));
+    await (await sw.open("ik-pages-v2")).put("/c/abc/matches", page("saved matches"));
     expect((await sw.visit("/c/abc/matches")).body).toBe("saved matches");
   });
 });

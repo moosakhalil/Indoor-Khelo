@@ -6,25 +6,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
-import AnalyticsTabs from "@/components/AnalyticsTabs";
+import FormCard from "@/components/FormCard";
 import ComparePicker from "@/components/ComparePicker";
 import { CompareBoard, QuickPicks } from "@/components/CompareParts";
-import { BowlCard, CompareButton, InsightsTabs, PairRows, RecordTiles, StreakBars } from "@/components/InsightsParts";
-import { BoardList, FilterSheet, type BoardItem } from "@/components/LeaderboardClient";
-import { ActiveFilters, GroupTabs, OrderChip, Podium, RankCardView, RuleNote, StatChips, lbHref } from "@/components/LeaderboardParts";
+import { BowlCard, InsightsTabs, PairTable, RecordTable, StreakTable } from "@/components/InsightsParts";
+import { FilterSheet } from "@/components/LeaderboardClient";
+import StandingsTable, { medalFor } from "@/components/StandingsTable";
+import { hasMore } from "@/components/WideTable";
+import { ActiveFilters, GroupTabs, OrderChip, RankCardView, RuleNote, StatChips, lbHref } from "@/components/LeaderboardParts";
 import { BoundariesCard, DuelCard, HowOutCard, PartnershipCard, RunSourcesPanel, formViews } from "@/components/PlayerAnalyticsParts";
 import { compareCareers, formSeries, type DuelRow, type FormPoint, type RecordLine, type RunSources } from "@/lib/analytics";
 import { STATS, buildBoard, careerOf } from "@/lib/career";
-import { rankCard } from "@/lib/ldView";
+import { monthStart, rankCard, whenOf } from "@/lib/ldView";
 
 afterEach(() => cleanup());
 const stat = (k: string) => STATS.find((s) => s.key === k)!;
 const empty = careerOf([]);
 
 /* ---------------- leaderboard ---------------- */
-const items = (n: number, meIndex = 2): BoardItem[] => Array.from({ length: n }, (_, i) => ({
-  userId: `u${i + 1}`, name: `Player ${i + 1}`, number: i + 1, line: `#${i + 1} · Batter`, rank: i < 4 ? i + 1 : 5, tied: i >= 4, ranked: true, note: null, valueText: String(500 - i * 10),
-}));
 const FILTERS = { team: null, series: null, from: null, to: null };
 
 describe("leaderboard links", () => {
@@ -61,64 +60,94 @@ describe("leaderboard links", () => {
   });
 });
 
-describe("rank card and podium", () => {
-  it("your rank first, in words, with your figure; tied is said", () => {
+describe("quick periods", () => {
+  it("the month starts on the first, in the viewer's zone; other values are ignored", () => {
+    expect(monthStart(new Date("2026-11-30T21:00:00Z"), "Asia/Karachi")).toBe("2026-12-01");
+    expect(monthStart(new Date("2026-11-30T12:00:00Z"), "UTC")).toBe("2026-11-01");
+    expect(whenOf("last5")).toBe("last5");
+    expect(whenOf("year")).toBeNull();
+  });
+  it("is a removable chip and stays on links", () => {
+    expect(lbHref("c1", { stat: "runs", when: "month" })).toBe("/c/c1/leaderboard?stat=runs&when=month");
+    const html = renderToStaticMarkup(<ActiveFilters communityId="c1" def={stat("runs")} flip={false} filters={{ ...FILTERS, when: "last5" }} seriesName={null} teamName={null} rangeText={null} />);
+    expect(html).toContain("Remove filter Last 5 matches");
+    expect(html).toContain('href="/c/c1/leaderboard?stat=runs"');
+  });
+});
+
+describe("your rank line", () => {
+  it("your place and figure in one line; tied is said", () => {
     const rows = buildBoard([{ userId: "a", name: "Ana", number: 7, career: { ...empty, batting: { ...empty.batting, runs: 50 } } }, { userId: "b", name: "Bo", number: 8, career: { ...empty, batting: { ...empty.batting, runs: 50 } } }], stat("runs"));
-    const card = rankCard(rows[0], 2, stat("runs"), "50", empty, true);
-    const html = renderToStaticMarkup(<RankCardView card={card} def={stat("runs")} number={7} name="Ana" />);
-    expect(html).toContain("YOUR RANK · RUNS");
+    const html = renderToStaticMarkup(<RankCardView card={rankCard(rows[0], 2, stat("runs"), "50", empty, true)} def={stat("runs")} />);
+    expect(html).toContain("Your rank");
     expect(html).toContain("1st");
     expect(html).toContain("of 2, tied");
     expect(html).toContain("You are 1st of 2 (tied).");
   });
-  it("not ranked yet: the reason and progress, no gold", () => {
-    const html = renderToStaticMarkup(<RankCardView card={{ kind: "unranked", reason: "Needs at least 3 innings and 20 balls faced.", progress: "You have 2 innings and 14 balls so far." }} def={stat("bat_avg")} number={7} name="Ana" />);
+  it("not ranked yet: the reason and progress", () => {
+    const html = renderToStaticMarkup(<RankCardView card={{ kind: "unranked", reason: "Needs at least 3 innings and 20 balls faced.", progress: "You have 2 innings and 14 balls so far." }} def={stat("bat_avg")} />);
     expect(html).toContain("Not ranked yet");
     expect(html).toContain("You have 2 innings and 14 balls so far.");
-    expect(html).not.toContain("gold");
-    expect(renderToStaticMarkup(<RankCardView card={null} def={stat("runs")} number={null} name="" />)).toBe("");
-  });
-  it("podium puts 1st in the middle and says 1st, 2nd, 3rd in words", () => {
-    const rows = buildBoard([1, 2, 3].map((i) => ({ userId: `u${i}`, name: `P${i}`, number: i, career: { ...empty, batting: { ...empty.batting, runs: 100 - i } } })), stat("runs"));
-    const html = renderToStaticMarkup(<Podium rows={rows} def={stat("runs")} valueOf={(r) => String(r.value)} communityId="c1" />);
-    expect(html.indexOf("2ND")).toBeLessThan(html.indexOf("1ST"));
-    expect(html.indexOf("1ST")).toBeLessThan(html.indexOf("3RD"));
-    expect(html).toContain("/c/c1/players/u1");
-    expect(renderToStaticMarkup(<Podium rows={[]} def={stat("runs")} valueOf={() => ""} communityId="c1" />)).toBe("");
+    expect(renderToStaticMarkup(<RankCardView card={null} def={stat("runs")} />)).toBe("");
   });
 });
 
-describe("board list", () => {
-  it("shows the first ten and your own row, then every member on request", () => {
-    render(<BoardList communityId="c1" rows={items(24)} meId="u15" hasData label="Runs leaderboard" />);
-    expect(screen.getAllByRole("listitem").filter((li) => li.className.includes("ld-row")).length).toBe(11);   // ten and you
-    expect(screen.getByText("YOU")).toBeTruthy();
-    const more = screen.getByRole("button", { name: "Show the other 14 members" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(more);
-    expect(screen.getAllByRole("listitem").filter((li) => li.className.includes("ld-row")).length).toBe(24);
-    expect(screen.getByRole("button", { name: "Show only the top 10" }).getAttribute("aria-expanded")).toBe("true");
+describe("standings table", () => {
+  const career = (runs: number, balls: number, o: object = {}) => ({ ...empty, matches: 4, batting: { ...empty.batting, runs, balls, innings: 4, strikeRate: balls ? (100 * runs) / balls : null }, ...o });
+  const squad = [
+    { userId: "a", name: "Ana", number: 1, career: career(90, 60, { awards: { ...empty.awards, count: 2, series: 1 } }) },
+    { userId: "b", name: "Bo", number: 2, career: career(90, 45) },
+    { userId: "c", name: "Cy", number: 3, career: career(40, 30) },
+    { userId: "d", name: "Di", number: 4, career: career(10, 10) },
+    { userId: "e", name: "Ed", number: 5, career: career(0, 3) },
+  ];
+  const people = new Map(squad.map((p) => [p.userId, { career: p.career, role: "Batter" }]));
+  const draw = (key: string, flip = false, hasData = true) => render(<StandingsTable communityId="c1" rows={buildBoard(squad, stat(key), flip)} def={stat(key)} flip={flip} filters={{ ...FILTERS, team: "t1" }} meId="a" people={people} hasData={hasData} />);
+
+  it("equal runs are split by strike rate; wickets by average then economy", () => {
+    expect(buildBoard(squad, stat("runs")).map((r) => [r.name, r.rank, r.tied])).toEqual([["Bo", 1, false], ["Ana", 2, false], ["Cy", 3, false], ["Di", 4, false], ["Ed", 5, false]]);
+    const bowl = (userId: string, name: string, runs: number, balls: number) => ({ userId, name, number: 1, career: { ...empty, bowling: { ...empty.bowling, wickets: 4, runs, balls, bpo: 6, average: runs / 4, economy: runs / (balls / 6) } } });
+    expect(buildBoard([bowl("x", "Xi", 30, 30), bowl("y", "Yo", 20, 24), bowl("z", "Zed", 20, 30)], stat("wickets")).map((r) => r.name)).toEqual(["Zed", "Yo", "Xi"]);
   });
-  it("a short list has no button; ties carry the word TIED and the equals sign", () => {
-    render(<BoardList communityId="c1" rows={items(6)} meId="u1" hasData label="x" />);
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getAllByText("TIED").length).toBe(2);
-    expect(screen.getAllByText("5=").length).toBe(2);
-    expect(screen.getAllByLabelText("Rank 5, tied").length).toBe(2);
+  it("every member in one table, ranked figure first, all group figures as columns that rank when tapped", () => {
+    const { container } = draw("runs");
+    expect(container.querySelectorAll("tbody tr").length).toBe(5);
+    const heads = [...container.querySelectorAll("thead th")].map((h) => h.textContent);
+    expect(heads.slice(0, 3)).toEqual(["#", "Player", "R ▼"]);
+    for (const h of ["Avg", "SR", "HS", "4s", "6s", "30+", "Dot%", "B", "M", "Inns"]) expect(heads).toContain(h);
+    expect(screen.getByRole("link", { name: "Rank by Strike rate" }).getAttribute("href")).toBe("/c/c1/leaderboard?stat=bat_sr&team=t1");
+    expect(screen.getByRole("link", { name: /Tap to turn the order round/ }).getAttribute("href")).toBe("/c/c1/leaderboard?stat=runs&flip=1&team=t1");
   });
-  it("greyed members show a dash and the reason; no data shows dashes instead of everyone tied first", () => {
-    const rows: BoardItem[] = [
-      { userId: "a", name: "Ana", number: 1, line: "#1", rank: 1, tied: false, ranked: true, note: null, valueText: "47.36" },
-      { userId: "b", name: "Bo", number: 2, line: "#2", rank: null, tied: false, ranked: false, note: "Needs at least 3 innings and 20 balls faced", valueText: "–" },
-    ];
-    const { container } = render(<BoardList communityId="c1" rows={rows} meId="a" hasData label="x" />);
-    expect(container.querySelector(".ld-row.dim")?.textContent).toContain("Needs at least 3 innings and 20 balls faced");
-    expect(screen.getByLabelText("Not ranked").textContent).toBe("–");
+  it("names link to player pages, your row is marked, roles and award tags show", () => {
+    const { container } = draw("runs");
+    expect(screen.getByRole("link", { name: "Ana" }).getAttribute("href")).toBe("/c/c1/players/a");
+    const mine = container.querySelector("tr.me")!;
+    expect(mine.textContent).toContain("you");
+    expect(mine.textContent).toContain("Batter");
+    expect(mine.textContent).toContain("★ PoM ×2");
+    expect(mine.textContent).toContain("PoS");
+  });
+  it("gold, silver, bronze for the top three only", () => {
+    const { container } = draw("runs");
+    expect([...container.querySelectorAll(".st-medal")].map((m) => m.className)).toEqual(["st-medal m1", "st-medal m2", "st-medal m3"]);
     cleanup();
-    const none: BoardItem[] = items(3).map((r) => ({ ...r, rank: 1, tied: true, valueText: "0" }));
-    render(<BoardList communityId="c1" rows={none} meId="u1" hasData={false} label="x" />);
-    expect(screen.queryByText("TIED")).toBeNull();
-    expect(screen.getAllByLabelText("Not ranked").length).toBe(3);
+    expect(draw("runs", true).container.querySelector(".st-medal")).toBeNull();
+    cleanup();
+    expect(draw("runs", false, false).container.querySelector(".st-medal")).toBeNull();
+    const zero = { userId: "z", name: "Z", rank: 1, tied: false, ranked: true, note: null, value: 0, number: 1 };
+    expect(medalFor(zero, stat("sixes"), false)).toBeNull();
+    expect(medalFor(zero, stat("economy"), false)).toBe(1);
+  });
+  it("below the minimum: greyed, a dash, and the reason", () => {
+    const { container } = draw("bat_avg");
+    const dim = container.querySelector("tr.dim")!;
+    expect(dim.textContent).toContain("Needs at least 3 innings and 20 balls faced");
+    expect(within(dim as HTMLElement).getByLabelText("Not ranked").textContent).toBe("–");
+  });
+  it("a wide table knows when more columns are hidden", () => {
+    expect(hasMore({ scrollWidth: 700, clientWidth: 360, scrollLeft: 0 })).toBe(true);
+    expect(hasMore({ scrollWidth: 700, clientWidth: 360, scrollLeft: 340 })).toBe(false);
+    expect(hasMore({ scrollWidth: 360, clientWidth: 360, scrollLeft: 0 })).toBe(false);
   });
 });
 
@@ -133,7 +162,8 @@ describe("filters sheet", () => {
     const form = within(dlg).getByRole("form", { name: "Filter the leaderboard" }) as HTMLFormElement;
     expect(form.method).toBe("get");
     expect((form.querySelector('input[name="stat"]') as HTMLInputElement).value).toBe("runs");
-    for (const n of ["series", "team", "from", "to"]) expect(form.querySelector(`[name="${n}"]`)).toBeTruthy();
+    for (const n of ["series", "team", "from", "to", "when"]) expect(form.querySelector(`[name="${n}"]`)).toBeTruthy();
+    expect([...form.querySelectorAll('[name="when"]')].map((r) => r.parentElement!.textContent)).toEqual(["All time", "This month", "Last 5 matches"]);
     expect(within(dlg).getByRole("button", { name: "Apply" })).toBeTruthy();
     expect(within(dlg).getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("/c/c1/leaderboard?stat=runs");
     fireEvent.keyDown(document, { key: "Escape" });
@@ -215,63 +245,55 @@ describe("compare result", () => {
   it("quick picks are links to a ready comparison", () => {
     const html = renderToStaticMarkup(<QuickPicks communityId="c1" picks={[{ a: "u1", b: "u2", aName: "Ali Raza", bName: "Hamza Khan", label: "Ali v Hamza" }]} />);
     expect(html).toContain('href="/c/c1/compare?a=u1&amp;b=u2"');
-    expect(html).toContain("QUICK PICKS");
+    expect(html).toContain("Quick picks");
     expect(renderToStaticMarkup(<QuickPicks communityId="c1" picks={[]} />)).toBe("");
   });
 });
 
 /* ---------------- insights ---------------- */
 const line = (title: string, o: Partial<RecordLine> = {}): RecordLine => ({ title, holder: "Hamza Khan", userId: "u2", figure: "96", detail: "off 48 balls against Desert Falcons", matchId: "m1", ...o });
-describe("insights", () => {
-  it("record tiles: the figure, the holder with a shirt, 'See the match'; a team record uses a team badge", () => {
-    const html = renderToStaticMarkup(<RecordTiles communityId="c1" numberOf={(u) => (u === "u2" ? 10 : null)} lines={[line("Highest score"), line("Longest unbeaten run", { holder: "Thunder Strikers", userId: null, figure: "6 matches", detail: "wins and ties in a row", matchId: null })]} />);
-    expect(html).toContain("HIGHEST SCORE");
+describe("records", () => {
+  it("one row per record: figure, holder with a shirt and a link, 'See the match'; a team record uses a team badge", () => {
+    const html = renderToStaticMarkup(<RecordTable communityId="c1" numberOf={(u: string) => (u === "u2" ? 10 : null)} lines={[line("Highest score"), line("Longest unbeaten run", { holder: "Thunder Strikers", userId: null, figure: "6 matches", detail: "wins and ties in a row", matchId: null })]} />);
+    for (const t of ["Record", "Player or team", "Figure", "Detail", "Highest score"]) expect(html).toContain(t);
     expect(html).toContain("Player number 10");
     expect(html).toContain("/c/c1/players/u2");
-    expect(html).toContain("See the match");
     expect(html).toContain("/c/c1/matches/m1/report");
     expect(html).toContain("Team Thunder Strikers");
     expect(html.match(/See the match/g)!.length).toBe(1);
   });
-  it("calm placeholders when there is nothing yet: dash, question mark, the reason, no link", () => {
-    const html = renderToStaticMarkup(<RecordTiles communityId="c1" numberOf={() => null} lines={[line("Fastest fifty", { holder: null, userId: null, figure: "–", detail: "No fifty yet", matchId: null })]} />);
-    expect(html).toContain("ld-tile calm");
+  it("calm row when there is nothing yet: dash, nobody yet, the reason, no link", () => {
+    const html = renderToStaticMarkup(<RecordTable communityId="c1" numberOf={() => null} lines={[line("Fastest fifty", { holder: null, userId: null, figure: "–", detail: "No fifty yet", matchId: null })]} />);
+    expect(html).toContain('class="dim"');
     expect(html).toContain("Nobody yet");
     expect(html).toContain("No fifty yet");
-    expect(html).toContain(">?<");
     expect(html).not.toContain("See the match");
   });
-  it("unbeaten runs as ranked team badges with bars; fewer than two teams shows nothing", () => {
-    const html = renderToStaticMarkup(<StreakBars streaks={[{ team: "Thunder Strikers", length: 6 }, { team: "Royal Panthers", length: 3 }]} />);
+  it("unbeaten runs by team: longest and now; fewer than two teams shows nothing", () => {
+    const html = renderToStaticMarkup(<StreakTable streaks={[{ team: "Thunder Strikers", length: 6, now: 0 }, { team: "Royal Panthers", length: 3, now: 3 }]} />);
     expect(html).toContain("Unbeaten runs by team");
-    expect(html).toContain('style="width:100%"');
-    expect(html).toContain('style="width:50%"');
+    for (const t of ["Longest", "Now"]) expect(html).toContain(`>${t}</th>`);
     expect(html).toContain("Guests are not in records.");
-    expect(renderToStaticMarkup(<StreakBars streaks={[{ team: "A", length: 1 }]} />)).toBe("");
+    expect(renderToStaticMarkup(<StreakTable streaks={[{ team: "A", length: 1, now: 1 }]} />)).toBe("");
   });
-  it("partnerships: two shirts, both names as links, big run total, balls and best, a Best match link; empty state says why", () => {
-    const html = renderToStaticMarkup(<PairRows communityId="c1" numberOf={(u) => (u === "a" ? 7 : 3)} rows={[{ userIdA: "a", nameA: "Ali Raza", userIdB: "b", nameB: "Zain Malik", runs: 214, balls: 160, partnerships: 9, best: 58, bestMatchId: "m9" }]} />);
-    expect(html).toContain("Ali Raza");
-    expect(html).toContain("9 partnerships · 160 balls · best 58");
-    expect(html).toContain(">214<");
-    expect(html).toContain("/c/c1/matches/m9/report");
-    expect(html).toContain("Best match");
-    expect(renderToStaticMarkup(<PairRows communityId="c1" numberOf={() => null} rows={[]} />)).toContain("No partnerships between members yet.");
+  it("partnerships: both names as links, runs, balls, stands, best and a Best match link; empty state says why", () => {
+    const html = renderToStaticMarkup(<PairTable communityId="c1" numberOf={(u: string) => (u === "a" ? 7 : 3)} rows={[{ userIdA: "a", nameA: "Ali Raza", userIdB: "b", nameB: "Zain Malik", runs: 214, balls: 160, partnerships: 9, best: 58, bestMatchId: "m9" }]} />);
+    for (const t of ["Ali Raza", "Zain Malik", ">214<", ">160<", ">9<", ">58<", "/c/c1/matches/m9/report", "Best match", "/c/c1/players/b"]) expect(html).toContain(t);
+    expect(renderToStaticMarkup(<PairTable communityId="c1" numberOf={() => null} rows={[]} />)).toContain("No partnerships between members yet.");
   });
-  it("bowling by over: best economy in gold, unranked rows dimmed with the reason, empty line kept", () => {
+  it("bowling by phase: economy first, unranked rows dimmed with the reason, empty line kept", () => {
     const rows = [
       { userId: "a", name: "Bilal", balls: 48, runs: 41, wickets: 9, economy: 5.13, ranked: true },
       { userId: "b", name: "Kamran", balls: 6, runs: 5, wickets: 1, economy: 5, ranked: false },
     ];
     const html = renderToStaticMarkup(<BowlCard rows={rows} title="At the start (overs 1 and 2)" communityId="c1" numberOf={() => 5} />);
-    expect(html).toContain('class="best">5.13');
+    expect(html).toContain('class="st-main">5.13');
     expect(html).toContain("needs 12 balls to be ranked");
     expect(html).toContain('class="dim"');
     expect(renderToStaticMarkup(<BowlCard rows={[]} title="At the end" communityId="c1" numberOf={() => null} />)).toContain("No bowling by members yet.");
   });
-  it("Compare players is its own button and the tabs have no fourth chip", () => {
-    expect(renderToStaticMarkup(<CompareButton communityId="c1" />)).toContain('href="/c/c1/compare"');
-    const html = renderToStaticMarkup(<InsightsTabs communityId="c1" tab="partnerships" tabs={[["records", "Records"], ["partnerships", "Partnerships"], ["bowling", "Bowling by over"]]} />);
+  it("the records chips mark the open section", () => {
+    const html = renderToStaticMarkup(<InsightsTabs communityId="c1" tab="partnerships" tabs={[["records", "Records"], ["partnerships", "Partnerships"], ["bowling", "Bowling by phase"]]} />);
     expect(html).toContain('aria-current="page"');
     expect(html).not.toContain("Compare");
   });
@@ -279,15 +301,13 @@ describe("insights", () => {
 
 /* ---------------- player analytics ---------------- */
 const pts = (...v: number[]): FormPoint[] => v.map((value, i) => ({ matchId: `m${i}`, when: `2026-11-${10 + i}`, value, notOut: false, opponent: "X" }));
-const tabsFor = (runs: FormPoint[], wickets: FormPoint[], initialTab: "form" | "runs" | "duels" = "form", initialMetric: "runs" | "wickets" = "runs") => (
-  <AnalyticsTabs initialTab={initialTab} initialMetric={initialMetric} form={formViews(runs, wickets)} runs={<p>RUNS PANEL</p>} duels={<p>DUELS PANEL</p>} />
-);
+const formFor = (runs: FormPoint[], wickets: FormPoint[], metric: "runs" | "wickets" = "runs") => <FormCard initialMetric={metric} form={formViews(runs, wickets)} />;
 
 describe("player analytics form card", () => {
   it("improving: badge, four number tiles, legend in words and the sentence the page always had", () => {
     const p = pts(10, 12, 9, 11, 40, 38, 33, 45, 30, 36);
     p[7]!.notOut = true;
-    const { container } = render(tabsFor(p, []));
+    const { container } = render(formFor(p, []));
     expect(screen.getByText("Form, last 10 matches")).toBeTruthy();
     expect(container.querySelector(".ld-trend.up")?.textContent).toContain("Improving");
     const tiles = within(container.querySelector(".ld-tiles2") as HTMLElement);
@@ -298,20 +318,20 @@ describe("player analytics form card", () => {
     expect(container.querySelector("svg[role=img]")?.getAttribute("aria-label")).toContain("Runs in the last 10 matches, oldest first");
   });
   it("down lately with ducks named in the legend; the dashed duck bar is drawn", () => {
-    const { container } = render(tabsFor(pts(30, 25, 28, 20, 21, 25, 0, 0, 9), []));
+    const { container } = render(formFor(pts(30, 25, 28, 20, 21, 25, 0, 0, 9), []));
     expect(container.querySelector(".ld-trend.down")?.textContent).toContain("Down lately");
     expect(container.innerHTML).toContain('stroke-dasharray="3 2"');
     expect(container.textContent).toContain("Down lately: the last three matches average 3.0 against 24.8 before.");
   });
   it("fewer than six matches: an orange 'Needs 6 matches' badge, dashes in the two trend tiles, the old sentence", () => {
-    const { container } = render(tabsFor(pts(12, 27, 5), []));
+    const { container } = render(formFor(pts(12, 27, 5), []));
     expect(container.querySelector(".ld-trend.need")?.textContent).toContain("Needs 6 matches");
     expect(screen.getByText("Last 3 matches").previousSibling?.textContent).toBe("–");
     expect(screen.getByText("Before that").previousSibling?.textContent).toBe("–");
     expect(container.textContent).toContain("Play six matches to see whether the trend is up or down.");
   });
   it("the Runs / Wickets switch is a two-state control (no reload); wickets draw green bars and their own title", () => {
-    const { container } = render(tabsFor(pts(10, 20), pts(1, 2, 0)));
+    const { container } = render(formFor(pts(10, 20), pts(1, 2, 0)));
     const runs = screen.getByRole("button", { name: "Runs" }), wk = screen.getByRole("button", { name: "Wickets" });
     expect(runs.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(wk);
@@ -322,7 +342,7 @@ describe("player analytics form card", () => {
     expect(screen.getByLabelText("What the colours mean").textContent).toContain("Wickets taken");
   });
   it("no innings yet / no bowling yet: a dashed empty card with the reason", () => {
-    const { container } = render(tabsFor([], []));
+    const { container } = render(formFor([], []));
     expect(screen.getByText("No innings yet")).toBeTruthy();
     expect(container.textContent).toContain("The chart fills in after finished matches.");
     fireEvent.click(screen.getByRole("button", { name: "Wickets" }));
@@ -333,24 +353,10 @@ describe("player analytics form card", () => {
   });
 });
 
-describe("player analytics tabs", () => {
-  it("three tabs without a reload: only the chosen panel is visible; arrow keys move between tabs", () => {
-    const { container } = render(tabsFor(pts(5), [], "form"));
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Form", "Run sources", "Duels"]);
-    expect(container.querySelector(".ld-p-runs")?.hasAttribute("hidden")).toBe(true);
-    fireEvent.click(tabs[1]!);
-    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
-    expect(container.querySelector(".ld-p-runs")?.hasAttribute("hidden")).toBe(false);
-    expect(container.querySelector(".ld-p-form")?.hasAttribute("hidden")).toBe(true);
-    fireEvent.keyDown(tabs[1]!, { key: "ArrowRight" });
-    expect(tabs[2]!.getAttribute("aria-selected")).toBe("true");
-    expect(container.querySelector(".ld-p-duels")?.hasAttribute("hidden")).toBe(false);
-  });
-  it("opens on the tab from the address (?tab=duels&metric=wickets)", () => {
-    render(tabsFor(pts(5), pts(2), "duels", "wickets"));
-    expect(screen.getAllByRole("tab")[2]!.getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("button", { name: "Wickets", hidden: true }).getAttribute("aria-pressed")).toBe("true");
+describe("form chart from the address", () => {
+  it("opens on wickets for ?metric=wickets", () => {
+    render(formFor(pts(5), pts(2), "wickets"));
+    expect(screen.getByRole("button", { name: "Wickets" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
 
@@ -375,7 +381,7 @@ describe("player analytics: where the runs come from and the three new cards", (
     const c = { ...empty, batting: { ...empty.batting, innings: 10, balls: 298, runs: 412, fours: 31, sixes: 14, dots: 98, boundaryPercent: 50.5, ballsPerBoundary: 6.6, dotPercent: 32.9, strikeRate: 138.3, howOut: { not_out: 3, caught: 5, bowled: 2 }, bestPartnership: { innings: 1, runs: 54, balls: 31, withId: "x", withName: "Zain Malik" } } };
     const b = renderToStaticMarkup(<BoundariesCard c={c} />);
     for (const t of ["50.5%", "6.6", "32.9%", "138.3", "31 fours, 14 sixes", "98 dot balls in 298 balls"]) expect(b).toContain(t);
-    expect(b).toContain("New");
+    expect(b).toContain("Boundaries and dots");
     const h = renderToStaticMarkup(<HowOutCard c={c} />);
     expect(h).toContain("Run out");
     expect(h).toContain("Retired out");
@@ -390,23 +396,22 @@ describe("player analytics: where the runs come from and the three new cards", (
   });
 });
 
-const duel = (o: Partial<DuelRow> = {}): DuelRow => ({ opponentUserId: "u2", name: "Hamza Khan", balls: 38, runs: 49, dismissals: 2, dots: 10, strikeRate: 128.9, ...o });
+const duel = (o: Partial<DuelRow> = {}): DuelRow => ({ opponentUserId: "u2", name: "Hamza Khan", balls: 38, runs: 49, dismissals: 2, dots: 10, fours: 5, sixes: 1, strikeRate: 128.9, ...o });
 describe("player analytics: batter v bowler", () => {
   it("opponent with a shirt and a link; strike rate over 140 is gold and named in the header", () => {
     const html = renderToStaticMarkup(<DuelCard kind="bat" communityId="c1" title="Ali Raza batting against…" numberOf={() => 10} rows={[duel(), duel({ opponentUserId: "u3", name: "Hassan Raza", strikeRate: 151.9 })]} />);
     expect(html).toContain("Ali Raza batting against…");
     expect(html).toContain("/c/c1/players/u2");
     expect(html).toContain("Player number 10");
-    expect(html).toContain("over 140 is gold");
-    expect(html).toContain('class="best">151.9');
+    for (const h of ["B", "R", "0s", "4s", "6s", "Out", "SR"]) expect(html).toContain(`>${h}<`);
+    expect(html).toContain("over 140 is highlighted");
+    expect(html).toContain('class="ld-hot">151.9');
     expect(html).toContain(">128.9<");
     expect(html).toContain("Members only.");
   });
-  it("bowling to: Wkts and Dots columns, no gold", () => {
+  it("bowling to: dots, fours, sixes and wickets too", () => {
     const html = renderToStaticMarkup(<DuelCard kind="bowl" communityId="c1" title="x" numberOf={() => null} rows={[duel()]} />);
-    expect(html).toContain(">Wkts<");
-    expect(html).toContain(">Dots<");
-    expect(html).not.toContain('class="best"');
+    for (const h of ["0s", "4s", "6s", "W", "SR"]) expect(html).toContain(`>${h}<`);
   });
   it("each table has its own empty state with the real sentence", () => {
     expect(renderToStaticMarkup(<DuelCard kind="bat" communityId="c1" title="x" numberOf={() => null} rows={[]} />)).toContain("No balls faced against members yet.");

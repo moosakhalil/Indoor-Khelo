@@ -19,7 +19,7 @@ export default async function LinkPage({ params }: { params: Promise<{ id: strin
   if (!b) notFound();
   const [matches, linked, tz] = await Promise.all([matchesToLink(id), linkedMatches(bookingId), getZone()]);
   return (
-    <Frame communityId={id} title="Link matches" subtitle={<small className="muted pb-sub1">{b.venue_name} · {formatWhen(b.starts_at, tz)}</small>} back={`/c/${id}/payments/${bookingId}`}>
+    <Frame communityId={id} title="Link matches" back={`/c/${id}/payments/${bookingId}`} task>
       <LinkMatchesForm
         communityId={id} bookingId={bookingId} createHref={`/c/${id}/matches/new`} linked={linked.map((m) => m.id)}
         matches={matches.map((m) => ({ id: m.id, name: m.name, status: m.status, statusLabel: STATUS_LABEL[m.status as MatchStatus] ?? m.status, when: formatWhen(m.scheduled_at, tz) }))} />

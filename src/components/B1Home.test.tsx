@@ -28,6 +28,7 @@ import BottomNav from "@/components/BottomNav";
 import CommunitySwitcher from "@/components/CommunitySwitcher";
 import Frame from "@/components/Frame";
 import { formatDay, greetingFor } from "@/components/HomeParts";
+import { HomeSide } from "@/components/HomeView";
 import HomeView, { type HomeData } from "@/components/HomeView";
 import { AlertsBell, BellLink, countLabel } from "@/components/ShellParts";
 import { loadScoreLine, scoreLineFromState, scoreText } from "@/lib/scoreLine";
@@ -51,8 +52,12 @@ const base: HomeData = {
   number: 7, live: match({ id: "L", status: "live", side1_name: "Thunder Strikers", side2_name: "Royal Panthers" }), liveLine,
   next: match(), today: null, todayLineup: [], mySide: null,
   results: [result("Thunder Strikers", "Desert Falcons", "Thunder Strikers won by 6 runs"), result("Royal Panthers", "Blue Hawks", "Match tied"), result("Blue Hawks", "Thunder Strikers", "Blue Hawks won")],
+  me: "me", mine: { runs: 54, battingRank: 4, wickets: 1, bowlingRank: 2 },
+  top: [{ userId: "u1", name: "Ali Raza", number: 9, runs: 123, strikeRate: 241.2, wickets: 1 }, { userId: "me", name: "Sara Khan", number: 7, runs: 54, strikeRate: null, wickets: 1 }],
 };
 const home = (d: HomeData) => render(<HomeView d={d} />);
+/** The community card and link list now live in the wide-screen side panel only (on a phone they are on the Community tab). */
+const side = (d: HomeData) => render(<HomeSide d={d} />);
 const lineup = (pos: 1 | 2, n: number, meFirst = false) => Array.from({ length: n }, (_, i) => ({
   id: `${pos}-${i}`, side_id: "s", position: pos, user_id: meFirst && i === 0 ? "me" : `u${pos}${i}`, guest_name: null, name: `Player ${pos}${i}`, player_number: i + 1, playing_role: null, kind: "member", linked_by_name: null,
 })) as never[];
@@ -113,14 +118,12 @@ describe("Home: greeting and dates", () => {
 });
 
 describe("Home scenario 1: Admin, live match, unanswered next match, 3 requests, 2 alerts, 3 results", () => {
-  it("shows banners with buttons, the score bug, the reply buttons, quick actions and results", () => {
+  it("shows one notice (join requests first), the score bug, the reply buttons and results", () => {
     home(base);
     const banners = screen.getAllByRole("link").filter((a) => a.classList.contains("hm-banner"));
-    expect(banners.map((a) => a.getAttribute("href"))).toEqual(["/c/c1/requests", "/c/c1/alerts"]);
+    expect(banners.map((a) => a.getAttribute("href"))).toEqual(["/c/c1/requests"]);
     expect(banners[0]!.textContent).toContain("3 join requests");
     expect(banners[0]!.textContent).toContain("Review");
-    expect(banners[1]!.textContent).toContain("2 new alerts");
-    expect(banners[1]!.textContent).toContain("Open");
     const live = screen.getByRole("region", { name: "Live match" });
     expect(live.textContent).toContain("LIVE");
     expect(live.textContent).toContain("58/3");
@@ -133,27 +136,55 @@ describe("Home scenario 1: Admin, live match, unanswered next match, 3 requests,
     expect(next.textContent).toContain("Reply needed");
     expect(within(next).getByRole("button", { name: /I'm in/ })).toBeTruthy();
     expect(within(next).getByRole("button", { name: /Can't make it/ })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Quick actions" }).textContent).toContain("Continue scoring");
+    expect(within(next).getByRole("link", { name: /Start scoring/ }).getAttribute("href")).toBe("/c/c1/matches/m1/score");
     expect(screen.getByRole("region", { name: "Recent results" }).textContent).toContain("72/4");
   });
-  it("the player's own shirt (normal size, number only) is on the community card with 'Your number · Admin'", () => {
+  it("new alerts are the notice when no request is waiting, and for members", () => {
+    home({ ...base, pending: 0 });
+    const banners = screen.getAllByRole("link").filter((a) => a.classList.contains("hm-banner"));
+    expect(banners.map((a) => a.getAttribute("href"))).toEqual(["/c/c1/alerts"]);
+    expect(banners[0]!.textContent).toContain("2 new alerts");
+    expect(banners[0]!.textContent).toContain("Open");
+  });
+  it("your numbers and the top scorers show, with your row marked and links to profile, players and stats", () => {
     home(base);
+    const mine = screen.getByRole("region", { name: "Your numbers" });
+    expect(mine.textContent).toContain("54Runs");
+    expect(mine.textContent).toContain("#4Batting rank");
+    expect(mine.textContent).toContain("1Wickets");
+    expect(mine.textContent).toContain("#2Bowling rank");
+    expect(within(mine).getByRole("link", { name: "My profile" }).getAttribute("href")).toBe("/c/c1/profile");
+    const top = screen.getByRole("region", { name: "Top scorers" });
+    expect(within(top).getByRole("link", { name: "All stats" }).getAttribute("href")).toBe("/c/c1/leaderboard");
+    expect(within(top).getByRole("link", { name: /Ali Raza/ }).getAttribute("href")).toBe("/c/c1/players/u1");
+    expect(top.querySelector("tr.me")!.textContent).toContain("Sara K. you");             // short name, "you" on the same line
+    expect(top.querySelector("tr.me")!.textContent).toContain("–");
+  });
+  it("a player who has not played sees dashes for ranks, and no top scorers table when nobody has played", () => {
+    home({ ...base, mine: { runs: 0, battingRank: null, wickets: 0, bowlingRank: null }, top: [] });
+    expect(screen.getByRole("region", { name: "Your numbers" }).textContent).toContain("–Batting rank");
+    expect(screen.queryByRole("region", { name: "Top scorers" })).toBeNull();
+  });
+  it("the player's own shirt (normal size, number only) is on the side panel's community card with 'Your number · Admin'", () => {
+    side(base);
     const card = screen.getByRole("region", { name: "Community" });
     expect(card.textContent).toContain("24 of 99 members · Clifton, Karachi");
     expect(card.textContent).toContain("Your number · Admin");
     expect(within(card).getByRole("img", { name: "Player number 7" }).getAttribute("class")).toBe("shirt");
     expect(within(card).getByRole("link", { name: /Open the community page/ }).getAttribute("href")).toBe("/c/c1/community");
   });
-  it("has the floating New match button, hidden by CSS from 640 px up", () => {
+  it("New match appears exactly once, and there is no floating button", () => {
     home(base);
-    const fab = screen.getAllByRole("link", { name: /New match/ }).find((a) => a.classList.contains("hm-fab"));
-    expect(fab?.getAttribute("href")).toBe("/c/c1/matches/new");
+    const links = screen.getAllByRole("link", { name: /New match/ });
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/c/c1/matches/new"]);
+    expect(document.querySelector(".hm-fab")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Quick actions" })).toBeNull();
   });
 });
 
 describe("Home scenario 2/3/4: the reply", () => {
   const answered = (a: "in" | "out" | null) => ({ ...base, live: null, liveLine: null, isAdmin: false, pending: 0, alerts: 5, next: match({ my_answer: a }) });
-  it("2: 'You are in' is a green row with a check and a Change button; no Admin cards; alerts banner says 5", () => {
+  it("2: 'You are in' is a green row with a check and a Change button; no Admin notice; alerts notice says 5", () => {
     home(answered("in"));
     const row = screen.getByRole("status");
     expect(row.textContent).toContain("You are in");
@@ -162,7 +193,9 @@ describe("Home scenario 2/3/4: the reply", () => {
     expect(screen.queryByText(/join request/)).toBeNull();
     expect(screen.queryByText("Join requests")).toBeNull();
     expect(screen.getByText("5 new alerts")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Quick actions" }).textContent).toContain("Start scoring");
+    expect(screen.getByRole("link", { name: /Start scoring/ }).getAttribute("href")).toBe("/c/c1/matches/m1/score");
+    cleanup();
+    side(answered("in"));
     expect(screen.getByRole("region", { name: "Community" }).textContent).toContain("Your number");
     expect(screen.getByRole("region", { name: "Community" }).textContent).not.toContain("Admin");
   });
@@ -205,49 +238,43 @@ describe("Home scenario 2/3/4: the reply", () => {
 
 describe("Home scenario 5 and 6: match day", () => {
   const today = match({ id: "T", side1_name: "Thunder Strikers", side2_name: "Desert Falcons" });
-  it("5: both lineups as lists with a shirt per player and a count; own team has the gold ring; three actions", () => {
+  it("5: both sides with their player count (the lineups are on the match page); own team has the gold ring; the actions", () => {
     home({ ...base, live: null, liveLine: null, pending: 0, alerts: 1, today, next: today, todayLineup: [...lineup(1, 6, true), ...lineup(2, 5)], mySide: 1 });
     const card = screen.getByRole("region", { name: "Match day" });
     expect(card.textContent).toContain("Today");
-    expect(within(card).getAllByRole("listitem")).toHaveLength(11);
-    expect(within(card).getByLabelText("6 players").textContent).toBe("6");
-    expect(within(card).getByLabelText("5 players").textContent).toBe("5");
-    expect(within(card).getAllByRole("img", { name: /^Player number/ })).toHaveLength(11);
+    expect(within(card).queryAllByRole("listitem")).toHaveLength(0);
+    expect(card.textContent).toContain("6 players");
+    expect(card.textContent).toContain("5 players");
+    expect(card.textContent).toContain("a side");
     expect(card.querySelectorAll(".hm-ringwrap.mine")).toHaveLength(1);
     expect(card.querySelector(".hm-ringwrap.mine")!.textContent).toBe("TS");
     expect(card.textContent).toContain("your team");
     expect(within(card).getByRole("link", { name: /Start scoring/ }).getAttribute("href")).toBe("/c/c1/matches/T/score");
     expect(within(card).getByRole("link", { name: /Pick lineups/ }).getAttribute("href")).toBe("/c/c1/matches/T/lineup");
     expect(within(card).getByRole("link", { name: /Toss the coin/ }).getAttribute("href")).toBe("/c/c1/matches/T#toss");
+    expect(within(card).getByRole("link", { name: /Match page/ }).getAttribute("href")).toBe("/c/c1/matches/T");
     expect(within(card).getByRole("link", { name: /Start scoring/ }).className).toContain("gold");
     expect(card.textContent).not.toContain("No lineup yet");
     // match day replaces the next-match card
     expect(screen.queryByRole("region", { name: "Next match" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: /^s*New match$/ })).toHaveLength(1);
   });
-  it("6: empty sides say 'No lineup yet' with a Pick lineup button and a count of 0", () => {
+  it("6: empty sides say 'No lineup yet' and Pick lineups is there", () => {
     home({ ...base, live: null, liveLine: null, pending: 0, alerts: 0, today, next: today, todayLineup: [], mySide: null });
     const card = screen.getByRole("region", { name: "Match day" });
     expect(within(card).getAllByText("No lineup yet")).toHaveLength(2);
-    expect(within(card).getAllByRole("link", { name: /Pick lineup$/ })).toHaveLength(2);
-    expect(within(card).getAllByLabelText("0 players")).toHaveLength(2);
+    expect(within(card).getByRole("link", { name: /Pick lineups/ })).toBeTruthy();
     expect(card.querySelectorAll(".hm-ringwrap.mine")).toHaveLength(0);
-  });
-  it("a guest in the lineup gets the grey no-number shirt", () => {
-    const guest = { ...(lineup(1, 1)[0] as object), kind: "guest", player_number: null, name: "Sami (guest)" } as never;
-    home({ ...base, live: null, liveLine: null, today, next: today, todayLineup: [guest], mySide: null });
-    expect(screen.getByRole("img", { name: "Guest, no player number" })).toBeTruthy();
   });
 });
 
 describe("Home scenario 7: live match and no next match", () => {
-  it("the score bug leads, no 'No match planned' box, New match is in quick actions, scores from both sides", () => {
+  it("the score bug leads with Score, no 'No match planned' box, one New match button, scores from both sides", () => {
     home({ ...base, next: null, pending: 0, alerts: 0 });
-    expect(screen.queryByText("No match planned yet")).toBeNull();
-    expect(screen.getByRole("region", { name: "Live match" })).toBeTruthy();
-    const quick = screen.getByRole("region", { name: "Quick actions" });
-    expect(within(quick).getByRole("link", { name: /Continue scoring/ }).getAttribute("href")).toBe("/c/c1/matches/L/score");
-    expect(within(quick).getByRole("link", { name: /New match/ })).toBeTruthy();
-    expect(within(quick).getByRole("link", { name: /Invite friends/ }).getAttribute("href")).toBe("/c/c1/invite");
+    expect(screen.queryByText("No match planned")).toBeNull();
+    const live = screen.getByRole("region", { name: "Live match" });
+    expect(within(live).getByRole("link", { name: /Score/ }).getAttribute("href")).toBe("/c/c1/matches/L/score");
+    expect(screen.getAllByRole("link", { name: /New match/ })).toHaveLength(1);
   });
   it("a paused match says PAUSED, and a live match with no score yet shows dashes", () => {
     home({ ...base, live: match({ id: "L", status: "paused" }), liveLine: null, next: null });
@@ -259,18 +286,17 @@ describe("Home scenario 7: live match and no next match", () => {
 
 describe("Home scenario 8 and 9: brand-new community, singular wording, empty results", () => {
   const fresh: HomeData = { ...base, live: null, liveLine: null, next: null, pending: 0, alerts: 0, results: [], members: 1 };
-  it("8: 'No match planned yet' with a gold New match button, disabled Start scoring with its reason, a 'No results yet' panel", () => {
+  it("8: 'No match planned' with one gold New match button and a 'No results yet' panel", () => {
     home(fresh);
     const empty = screen.getByRole("region", { name: "No match planned" });
-    expect(empty.textContent).toContain("No match planned yet");
+    expect(empty.textContent).toContain("Everyone is asked when you create one");
     expect(within(empty).getByRole("link", { name: /New match/ }).className).toContain("gold");
-    const quick = screen.getByRole("region", { name: "Quick actions" });
-    const start = within(quick).getByRole("button", { name: /Start scoring/ }) as HTMLButtonElement;
-    expect(start.disabled).toBe(true);
-    expect(start.getAttribute("aria-describedby")).toBe("hm-noscore");
-    expect(document.getElementById("hm-noscore")!.textContent).toBe("Create a match first");
+    expect(screen.getAllByRole("link", { name: /New match/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Start scoring/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Recent results" }).textContent).toContain("No results yet");
-    expect(screen.queryByRole("link", { name: "See all" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "All matches" })).toBeNull();
+    cleanup();
+    side(fresh);
     expect(screen.getByRole("region", { name: "Community" }).textContent).toContain("1 of 99 members");
     expect(screen.getByRole("region", { name: "More" }).textContent).toContain("1 player");
     expect(screen.getByRole("region", { name: "More" }).textContent).not.toContain("1 players");
@@ -278,33 +304,34 @@ describe("Home scenario 8 and 9: brand-new community, singular wording, empty re
   it("9: exactly one request and one alert use the singular", () => {
     home({ ...fresh, pending: 1, alerts: 1 });
     expect(screen.getByText("1 join request")).toBeTruthy();
+    cleanup();
+    home({ ...fresh, pending: 0, alerts: 1 });
     expect(screen.getByText("1 new alert")).toBeTruthy();
   });
-  it("Admin link list has Join requests with the waiting count; a member's list does not", () => {
-    home({ ...fresh, pending: 3, alerts: 2 });
+  it("the side panel's link list has Join requests with the waiting count for an Admin only", () => {
+    side({ ...fresh, pending: 3, alerts: 2 });
     const more = screen.getByRole("region", { name: "More" });
     expect(more.textContent).toContain("3 waiting");
     expect(more.textContent).toContain("2 unread");
     cleanup();
-    home({ ...fresh, isAdmin: false, pending: 0, alerts: 0 });
+    side({ ...fresh, isAdmin: false, pending: 0, alerts: 0 });
     expect(screen.getByRole("region", { name: "More" }).textContent).not.toContain("Join requests");
     expect(screen.getByRole("region", { name: "More" }).textContent).toContain("Nothing new");
   });
 });
 
 describe("Home recent results", () => {
-  it("each result has both badges, the date, both scores and a kebab with Open report and View PDF", () => {
+  it("each result is one row with both badges, the date, both scores and the result, and opens the report", () => {
     home(base);
     const card = screen.getByRole("region", { name: "Recent results" });
     expect(within(card).getAllByRole("img", { name: /^Team / })).toHaveLength(6);
-    expect(card.textContent).toContain("Sun 22 Nov · Thunder Strikers won by 6 runs");
+    expect(card.textContent).toContain("Sun 22 Nov");
+    expect(card.textContent).toContain("Thunder Strikers won by 6 runs");
     expect(card.textContent).toContain("72/4");
     expect(card.textContent).toContain("66/6");
-    expect(within(card).getByRole("link", { name: "See all" }).getAttribute("href")).toBe("/c/c1/matches");
-    fireEvent.click(within(card).getAllByRole("button", { name: /More for/ })[0]!);
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Open report" }).getAttribute("href")).toBe("/c/c1/matches/Thunder StrikersDesert Falcons/report");
-    expect(within(menu).getByRole("menuitem", { name: "View PDF" }).getAttribute("href")).toBe("/api/matches/Thunder StrikersDesert Falcons/pdf?communityId=c1");
+    expect(within(card).getByRole("link", { name: "All matches" }).getAttribute("href")).toBe("/c/c1/matches");
+    expect(within(card).getByRole("link", { name: /^Thunder Strikers v Desert Falcons.*Open the report$/ }).getAttribute("href")).toBe("/c/c1/matches/Thunder StrikersDesert Falcons/report");
+    expect(within(card).queryByRole("button", { name: /More for/ })).toBeNull();
   });
   it("a result whose events cannot be read still shows the teams and the result text", () => {
     home({ ...base, results: [{ ...result("A Team", "B Team", "A Team won by 1 run"), line: null }] });
@@ -381,10 +408,11 @@ describe("community switcher", () => {
     render(<CommunitySwitcher communityId="c1" communityName="Karachi Indoor Cricket Club" items={mine} />);
     const b = screen.getByRole("button", { name: /Switch community/ });
     expect(b.getAttribute("aria-expanded")).toBe("false");
-    expect(b.textContent).toBe("Karachi Indoor Cricket Club");
+    expect(b.textContent).toBe("Karachi Indoor Cricket Club▼");
+    expect(b.querySelector("[aria-hidden]")!.textContent).toBe("▼");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-  it("opens a dialog with every community (role, number, members), shortcuts, Create another and Join another", () => {
+  it("opens a dialog with every community (role, number, members), Create another and Join another; no shortcuts", () => {
     render(<CommunitySwitcher communityId="c1" communityName="Karachi Indoor Cricket Club" items={mine} />);
     fireEvent.click(screen.getByRole("button", { name: /Switch community/ }));
     const dlg = screen.getByRole("dialog", { name: "Your communities" });
@@ -393,19 +421,17 @@ describe("community switcher", () => {
     expect(dlg.textContent).toContain("Member · #21 · 31 members");
     expect(within(dlg).getByRole("link", { name: "Switch to Gulshan Gully Cricket" }).getAttribute("href")).toBe("/switch/c2");
     expect(dlg.querySelector(".crow.current")!.textContent).toContain("Current");
-    const places = ["Series", "Leaderboard", "Insights", "Members", "Alerts", "Community"].map((l) => within(dlg).getByRole("link", { name: l }).getAttribute("href"));
-    expect(places).toEqual(["/c/c1/series", "/c/c1/leaderboard", "/c/c1/insights", "/c/c1/members", "/c/c1/alerts", "/c/c1/community"]);
+    for (const l of ["Series", "Leaderboard", "Insights", "Members", "Alerts", "Community"]) expect(within(dlg).queryByRole("link", { name: l })).toBeNull();
     expect(within(dlg).getByRole("link", { name: /Create another/ }).getAttribute("href")).toBe("/create");
-    expect(within(dlg).getByRole("link", { name: /Join another/ }).getAttribute("href")).toBe("/join");
+    expect(within(dlg).getByRole("link", { name: /Join with code/ }).getAttribute("href")).toBe("/join");
     expect(screen.getByRole("button", { name: /Switch community/ }).getAttribute("aria-expanded")).toBe("true");
   });
-  it("one community: a short hint and the same shortcuts and actions", () => {
+  it("one community: the same actions", () => {
     render(<CommunitySwitcher communityId="c1" communityName="Karachi Indoor Cricket Club" items={mine.slice(0, 1)} />);
     fireEvent.click(screen.getByRole("button", { name: /Switch community/ }));
     const dlg = screen.getByRole("dialog");
-    expect(dlg.textContent).toContain("You are in one community");
     expect(within(dlg).getByRole("link", { name: /Create another/ })).toBeTruthy();
-    expect(within(dlg).getByRole("link", { name: "Members" })).toBeTruthy();
+    expect(within(dlg).getByRole("link", { name: /Join with code/ })).toBeTruthy();
   });
   it("Escape, the close button and a tap on the backdrop close it and focus returns to the button", () => {
     render(<CommunitySwitcher communityId="c1" communityName="Karachi Indoor Cricket Club" items={mine} />);
@@ -467,20 +493,18 @@ describe("community switcher", () => {
 /* ---------- shell: navigation ---------- */
 describe("navigation extras", () => {
   const tabs = () => Array.from(document.querySelectorAll(".nav > ul a")).map((a) => [a.textContent, a.getAttribute("aria-current")]);
-  it("Home stays lit on its sub-pages (members, alerts, community, invite, requests, settings) and only there", () => {
-    for (const p of ["/members", "/alerts", "/community", "/invite", "/requests", "/settings", "/members/u1"]) {
+  it("exactly one tab is lit on every page of a community", () => {
+    const pages: [string, string][] = [["", "Home"], ["/alerts", "Home"], ["/matches", "Matches"], ["/matches/m1/report", "Matches"], ["/series/s1", "Matches"], ["/leaderboard", "Stats"], ["/insights", "Stats"], ["/compare", "Stats"], ["/players/u1", "Stats"], ["/players/u1/analytics", "Stats"], ["/community", "Community"], ["/members/u1", "Community"], ["/teams/t1", "Community"], ["/payments/b1", "Community"], ["/invite", "Community"], ["/requests", "Community"], ["/settings", "Community"], ["/numbers", "Community"], ["/number", "Community"], ["/leave", "Community"], ["/delete", "Community"], ["/profile", "Profile"], ["/profile/edit", "Profile"]];
+    for (const [p, tab] of pages) {
       PATH = `/c/c1${p}`;
       render(<BottomNav communityId="c1" />);
-      expect(tabs().filter(([, c]) => c === "page")).toEqual([["Home", "page"]]);
+      expect(tabs().filter(([, c]) => c === "page"), p || "/").toEqual([[tab, "page"]]);
       cleanup();
     }
-    PATH = "/c/c1/teams/t1";
-    render(<BottomNav communityId="c1" />);
-    expect(tabs().filter(([, c]) => c === "page")).toEqual([["Teams", "page"]]);
   });
-  it("the sidebar list gains Insights and Members and keeps Switch community", () => {
+  it("the sidebar list has the places inside the tabs and keeps Switch community", () => {
     render(<BottomNav communityId="c1" />);
-    expect(Array.from(document.querySelectorAll(".nav-more a")).map((a) => a.textContent)).toEqual(["Community", "Series", "Leaderboard", "Insights", "Members", "Alerts", "Switch community"]);
+    expect(Array.from(document.querySelectorAll(".nav-more a")).map((a) => a.textContent)).toEqual(["Teams", "Payments", "Series", "Members", "Alerts", "Switch community"]);
   });
   it("renders the optional slots in the right places and nothing when they are not given", () => {
     render(<BottomNav communityId="c1" header={<i data-t="head" />} footer={<i data-t="foot" />} matchesSlot={<i data-t="dot" />} alertsSlot={<i data-t="count" />} />);

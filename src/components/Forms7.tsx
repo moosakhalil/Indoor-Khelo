@@ -1,17 +1,21 @@
 "use client";
 // Phase 7: forms for venues, bookings and payments. Recording a payment also works with no signal: it is saved on the phone,
 // marked "not synced", and sent later (the same record sent twice is saved once).
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useCallback, useEffect, useId, useState } from "react";
 import { createBookingAction, createVenueAction, deletePaymentAction, updateBookingAction, updatePaymentAction, updateVenueAction } from "@/app/actions7";
 import type { FormState } from "@/app/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Fold } from "@/components/Dk";
 import PbIcon from "@/components/PbIcons";
 import Shirt from "@/components/Shirt";
 import { useSnackbar } from "@/components/Snackbar";
 import { DURATIONS, METHODS, money, validatePayment } from "@/lib/payments";
 import { flushPayments, queuePayment, readQueuedPayments, removeQueuedPayment, sendPayment, type QueuedPayment } from "@/lib/outbox";
+import { amountText, shortUnique } from "@/lib/pbBooking";
 import "./pb.css";
+import "./pay6.css";
 
 const initial: FormState = {};
 const Err = ({ text }: { text?: string }) => (text ? <p className="err" role="alert">{text}</p> : null);
@@ -101,35 +105,66 @@ export function BookingForm({ mode, communityId, bookingId, venues, defaults }: 
 
 /* ---------- recording a payment (works offline) ---------- */
 // Phase F4: the form is a sheet on a phone and a panel on a desktop (the wrapper is RecordSheet in BookingActions.tsx). The fields,
-// the checks (validatePayment) and the offline queue are exactly as before; the new parts are the method chips, the big amount
-// with quick suggestions, the reference label that follows the method, and the notes with icons.
+// the checks (validatePayment) and the offline queue are exactly as before. As drawn (page 88): the kind, who, amount, quick
+// suggestions and method are on show; the date and note are folded under "Date and note".
 type Person = { value: string; label: string; number?: number | null };
 /** What the form may suggest for one person: what is still to the suggested share, and what they have paid in (the most a refund can be). */
 export type PayHint = { still: number; paidIn: number };
+type Kind = "payment" | "refund";
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** The word on a person's chip: the first name (a guest keeps the whole label). The full name stays the button's name. */
+const firstName = (label: string) => (label.endsWith(" (guest)") ? label : label.trim().split(/\s+/)[0] || label);
 
 const FieldErr = ({ text }: { text?: string }) => (text ? <p className="err pb-err" role="alert"><PbIcon name="alert" size={15} />{text}</p> : null);
 
-function KindTabs({ kind, onChange }: { kind: "payment" | "refund"; onChange: (k: "payment" | "refund") => void }) {
+function KindTabs({ kind, onChange }: { kind: Kind; onChange: (k: Kind) => void }) {
   return (
-    <div className="pb-tabs" role="group" aria-label="Payment or refund">
-      <button type="button" className={`pb-tab${kind === "payment" ? " on" : ""}`} aria-pressed={kind === "payment"} onClick={() => onChange("payment")}><PbIcon name="plus" size={16} />Payment received</button>
-      <button type="button" className={`pb-tab refund${kind === "refund" ? " on" : ""}`} aria-pressed={kind === "refund"} onClick={() => onChange("refund")}><PbIcon name="refund" size={16} />Refund given back</button>
+    <div className="dk-chips" role="group" aria-label="Payment or refund">
+      <button type="button" className="dk-chip" aria-pressed={kind === "payment"} onClick={() => onChange("payment")}>Payment received</button>
+      <button type="button" className="dk-chip" aria-pressed={kind === "refund"} onClick={() => onChange("refund")}>Refund given back</button>
     </div>
   );
 }
 
-function MethodChips({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
-  const id = useId();
+/** "Who paid: Farooq Shafqat", opening to one chip per person (and, when recording, a name typed by hand). */
+function WhoPicker({ kind, people, value, onPick, open, onToggle, error, other }: {
+  kind: Kind; people: Person[]; value: string; onPick: (v: string) => void; open: boolean; onToggle: (open: boolean) => void; error?: string;
+  other?: { text: string; onType: (t: string) => void };
+}) {
+  const chosen = value === "__other" ? other?.text.trim() || "Someone else" : people.find((p) => p.value === value)?.label ?? "";
+  const short = shortUnique(people.map((p) => p.label), firstName);
   return (
     <div>
-      <span className="pb-lb" id={id}>Method</span>
-      <div className="pb-methods" role="radiogroup" aria-labelledby={id}>
+      <details className={`dk-more pay-who${error ? " bad" : ""}`} open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
+        <summary><span>{kind === "refund" ? "Refunded to" : "Who paid"}: <b>{chosen || "choose a person"}</b></span></summary>
+        <div>
+          <div className="dk-chips" role="radiogroup" aria-label={kind === "refund" ? "Refunded to" : "Who paid?"}>
+            {people.map((p, i) => (
+              <button key={p.value} type="button" role="radio" aria-checked={value === p.value} aria-label={p.label} className="dk-chip" onClick={() => onPick(p.value)}>{short[i]}</button>
+            ))}
+            {other && <button type="button" role="radio" aria-checked={value === "__other"} className="dk-chip" onClick={() => onPick("__other")}>Someone else</button>}
+          </div>
+          {other && (
+            <label className="dk-field">
+              <span>Name, if someone else</span>
+              <input className="field" value={other.text} maxLength={60} placeholder="Name" autoComplete="off" onChange={(e) => other.onType(e.target.value)} />
+            </label>
+          )}
+        </div>
+      </details>
+      <FieldErr text={error} />
+    </div>
+  );
+}
+
+const METHOD_SHORT: Record<string, string> = { bank_transfer: "Bank" };
+function MethodChips({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+  return (
+    <div>
+      <div className="dk-chips" role="radiogroup" aria-label="Method">
         {METHODS.map((m) => (
-          <button key={m.value} type="button" role="radio" aria-checked={value === m.value} className={`pb-mchip${value === m.value ? " on" : ""}`} onClick={() => onChange(m.value)}>
-            {value === m.value && <PbIcon name="check" size={14} />}{m.label}
-          </button>
+          <button key={m.value} type="button" role="radio" aria-checked={value === m.value} aria-label={m.label} className="dk-chip" onClick={() => onChange(m.value)}>{METHOD_SHORT[m.value] ?? m.label}</button>
         ))}
       </div>
       <FieldErr text={error} />
@@ -139,23 +174,22 @@ function MethodChips({ value, onChange, error }: { value: string; onChange: (v: 
 
 function AmountBox({ id, value, onChange, error, placeholder, name }: { id: string; value: string; onChange: (v: string) => void; error?: string; placeholder?: string; name?: string }) {
   return (
-    <>
-      <label className="lb" htmlFor={id}>Amount (PKR)</label>
-      <div className={`pb-amount${error ? " bad" : ""}`}>
-        <span aria-hidden="true">PKR</span>
-        <input id={id} name={name} inputMode="numeric" maxLength={10} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
-      </div>
+    <div className="dk-field">
+      <label htmlFor={id}>Amount (PKR)</label>
+      <input id={id} name={name} className={`field${error ? " bad" : ""}`} inputMode="numeric" maxLength={10} value={value} placeholder={placeholder} autoComplete="off" aria-invalid={error ? true : undefined} onChange={(e) => onChange(e.target.value)} />
       <FieldErr text={error} />
-    </>
+    </div>
   );
 }
 
-function QuickChips({ items, onPick }: { items: { label: string; amount: number }[]; onPick: (n: number) => void }) {
+/** The suggestions in one line that swipes; the one matching the amount is lit. */
+function QuickChips({ items, amount, onPick }: { items: { label: string; amount: number }[]; amount: string; onPick: (n: number) => void }) {
   const shown = items.filter((i) => i.amount > 0);
   if (!shown.length) return null;
+  const lit = shown.find((i) => String(i.amount) === amount)?.label;
   return (
-    <div className="pb-quick" role="group" aria-label="Quick suggestions">
-      {shown.map((i) => <button key={i.label} type="button" className="pb-qchip" onClick={() => onPick(i.amount)}>{i.label}<b>{money(i.amount)}</b></button>)}
+    <div className="pay-line" role="group" aria-label="Quick suggestions">
+      {shown.map((i) => <button key={i.label} type="button" className="dk-chip" aria-pressed={i.label === lit} onClick={() => onPick(i.amount)}>{i.label} <small>{amountText(i.amount)}</small></button>)}
     </div>
   );
 }
@@ -164,16 +198,39 @@ function QuickChips({ items, onPick }: { items: { label: string; amount: number 
 const refLabel = (method: string) => (method === "cash" ? "Note (optional)" : "Transaction ID (optional)");
 const refHint = (method: string) => (method === "cash" ? "A note" : method === "bank_transfer" ? "HBL 4471" : method === "card" ? "Last 4 digits" : "Transaction ID");
 
+function DateAndNote({ uid, method, paidOn, onDate, reference, onReference, errors, names, children }: {
+  uid: string; method: string; paidOn: string; onDate: (v: string) => void; reference: string; onReference: (v: string) => void; errors: Record<string, string>; names?: boolean; children?: React.ReactNode;
+}) {
+  return (
+    <Fold title="Date and note" open={!!(errors.paidOn || errors.reference)}>
+      <div className="dk-two pay-two">
+        <div className="dk-field">
+          <label htmlFor={`${uid}-date`}>Date</label>
+          <input id={`${uid}-date`} name={names ? "paidOn" : undefined} type="date" className={`field${errors.paidOn ? " bad" : ""}`} value={paidOn} onChange={(e) => onDate(e.target.value)} />
+          <FieldErr text={errors.paidOn} />
+        </div>
+        <div className="dk-field">
+          <label htmlFor={`${uid}-ref`}>{refLabel(method)}</label>
+          <input id={`${uid}-ref`} name={names ? "reference" : undefined} className={`field${errors.reference ? " bad" : ""}`} maxLength={60} value={reference} onChange={(e) => onReference(e.target.value)} placeholder={refHint(method)} />
+          <FieldErr text={errors.reference} />
+        </div>
+      </div>
+      {children}
+    </Fold>
+  );
+}
+
 export function PaymentForm({ communityId, bookingId, people, share, suggest, remaining = 0, initial, onRecorded }: {
   communityId: string; bookingId: string; people: Person[]; share: number;
   suggest?: Record<string, PayHint>; remaining?: number;
-  initial?: { kind?: "payment" | "refund"; payer?: string; amount?: string };
+  initial?: { kind?: Kind; payer?: string; amount?: string };
   onRecorded?: (info: { id: string; text: string }) => void;
 }) {
   const router = useRouter();
   const uid = useId();
-  const [kind, setKind] = useState<"payment" | "refund">(initial?.kind ?? "payment");
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? "payment");
   const [payer, setPayer] = useState(initial?.payer ?? "");
+  const [whoOpen, setWhoOpen] = useState(!initial?.payer);   // nobody chosen yet: the people are on show
   const [other, setOther] = useState("");
   const [amount, setAmount] = useState(initial?.amount ?? "");
   const [touched, setTouched] = useState(!!initial?.amount);   // once the amount is typed or picked, choosing a person no longer overwrites it
@@ -184,17 +241,18 @@ export function PaymentForm({ communityId, bookingId, people, share, suggest, re
   const [note, setNote] = useState<{ tone: "green" | "mute" | "red"; text: string; detail?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const suggestion = (k: "payment" | "refund", who: string): string => {
+  const suggestion = (k: Kind, who: string): string => {
     const h = suggest?.[who];
     const n = k === "refund" ? h?.paidIn : h?.still;
     return n && n > 0 ? String(n) : "";
   };
-  function pick(who: string) { setPayer(who); if (!touched) setAmount(suggestion(kind, who)); }
-  function changeKind(k: "payment" | "refund") { setKind(k); if (!touched) setAmount(suggestion(k, payer)); }
+  function pick(who: string) { setPayer(who); if (!touched) setAmount(suggestion(kind, who)); if (who !== "__other") setWhoOpen(false); }
+  function typeOther(name: string) { setOther(name); if (payer !== "__other") { setPayer("__other"); if (!touched) setAmount(""); } }
+  function changeKind(k: Kind) { setKind(k); if (!touched) setAmount(suggestion(k, payer)); }
   const hint = suggest?.[payer];
   const personLabel = payer === "__other" ? other.trim() : people.find((p) => p.value === payer)?.label.replace(/ \(guest\)$/, "") ?? "";
 
-  function clear() { setPayer(""); setOther(""); setAmount(""); setTouched(false); setMethod("cash"); setPaidOn(today()); setReference(""); }
+  function clear() { setPayer(""); setWhoOpen(true); setOther(""); setAmount(""); setTouched(false); setMethod("cash"); setPaidOn(today()); setReference(""); }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -203,7 +261,7 @@ export function PaymentForm({ communityId, bookingId, people, share, suggest, re
       payer: payer === "__other" ? (other.trim() ? `g:${other.trim()}` : "") : payer,
     };
     const v = validatePayment(raw, new Date(), uuidOk);
-    if (!v.ok) { setErrors(v.errors); setNote(null); return; }
+    if (!v.ok) { setErrors(v.errors); setNote(null); if (v.errors.payer) setWhoOpen(true); return; }
     setErrors({}); setBusy(true);
     const item: QueuedPayment = { id: crypto.randomUUID(), communityId, bookingId, createdAt: Date.now(), status: "waiting", reason: null, payment: raw };
     // Saved on the phone first, then sent. If there is no signal it simply waits, marked "not synced".
@@ -229,42 +287,26 @@ export function PaymentForm({ communityId, bookingId, people, share, suggest, re
 
   const quick = kind === "refund"
     ? [{ label: "All they paid in", amount: hint?.paidIn ?? 0 }]
-    : [{ label: "Suggested share", amount: share }, { label: "Still to suggested", amount: hint?.still ?? 0 }, { label: "Rest of the booking", amount: remaining }];
+    : [{ label: "Suggested share", amount: share }, { label: "Still to suggested", amount: hint?.still ?? 0 }, { label: "Rest of booking", amount: remaining }];
   const tone = note?.tone === "red" ? "red" : note?.tone === "green" ? "green" : "mute";
 
   return (
-    <form onSubmit={submit} noValidate className="pb-form">
+    <form onSubmit={submit} noValidate className="pb-form pay-form">
       <KindTabs kind={kind} onChange={changeKind} />
-      <label className="lb" htmlFor={`${uid}-payer`}>{kind === "refund" ? "Refunded to" : "Who paid?"}</label>
-      <select id={`${uid}-payer`} className={`field${errors.payer ? " bad" : ""}`} value={payer} onChange={(e) => pick(e.target.value)}>
-        <option value="">Choose a person</option>
-        {people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-        <option value="__other">Someone else (type a name)</option>
-      </select>
-      {payer === "__other" && <input className="field" style={{ marginTop: 8 }} value={other} onChange={(e) => setOther(e.target.value)} maxLength={60} placeholder="Name" aria-label="Name of the person" />}
-      <FieldErr text={errors.payer} />
+      <WhoPicker kind={kind} people={people} value={payer} onPick={pick} open={whoOpen} onToggle={setWhoOpen} error={errors.payer} other={{ text: other, onType: typeOther }} />
       <AmountBox id={`${uid}-amount`} value={amount} onChange={(v) => { setAmount(v); setTouched(true); }} error={errors.amount} placeholder={share > 0 ? String(share) : "600"} />
-      <QuickChips items={quick} onPick={(n) => { setAmount(String(n)); setTouched(true); }} />
+      <QuickChips items={quick} amount={amount} onPick={(n) => { setAmount(String(n)); setTouched(true); }} />
       <MethodChips value={method} onChange={setMethod} error={errors.method} />
-      <div className="two pb-two">
-        <div>
-          <label className="lb" htmlFor={`${uid}-date`}>Date</label>
-          <input id={`${uid}-date`} type="date" className={`field${errors.paidOn ? " bad" : ""}`} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
-          <FieldErr text={errors.paidOn} />
-        </div>
-        <div>
-          <label className="lb" htmlFor={`${uid}-ref`}>{refLabel(method)}</label>
-          <input id={`${uid}-ref`} className={`field${errors.reference ? " bad" : ""}`} maxLength={60} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={refHint(method)} />
-          <FieldErr text={errors.reference} />
-        </div>
-      </div>
+      <DateAndNote uid={uid} method={method} paidOn={paidOn} onDate={setPaidOn} reference={reference} onReference={setReference} errors={errors}>
+        <small className="muted">Money is handed over outside the app. This only writes it down.</small>
+      </DateAndNote>
       {note && (
         <div className={`pb-note ${tone}`} role={note.tone === "red" ? "alert" : "status"}>
           <PbIcon name={note.tone === "green" ? "check" : note.tone === "red" ? "alert" : "phone"} size={18} />
           <span>{note.tone === "green" ? <><b>{note.text}</b> {note.detail}</> : note.text}</span>
         </div>
       )}
-      <button className="btn gold pb-submit" disabled={busy}>{busy ? "Saving…" : kind === "refund" ? "Record refund" : "Record payment"}</button>
+      <button className="btn gold" disabled={busy}>{busy ? "Saving…" : kind === "refund" ? "Save refund" : "Save payment"}</button>
     </form>
   );
 }
@@ -289,46 +331,47 @@ export function QueuedPayments({ bookingId, people }: { bookingId: string; peopl
   };
   const methodName = (m: string) => METHODS.find((x) => x.value === m)?.label ?? m;
   return (
-    <section className="card pb-queue" aria-label="Payments not synced yet">
-      <div className="pb-queue-head">
-        <span className="pb-badge orange"><PbIcon name="clock" size={14} />NOT SYNCED</span>
-        <b className="grow">{items.length} on this phone</b>
-        <button type="button" className="btn ghost small" onClick={async () => { const r = await flushPayments(); setMsg(r.sent ? `Sent ${r.sent}.` : "Still waiting for a signal."); await load(); if (r.sent) router.refresh(); }}><PbIcon name="undo" size={16} />Send now</button>
+    <section className="pay-warn" aria-label="Payments not synced yet">
+      <div className="pay-warn-head">
+        <span className="dk-grow"><b>Not synced: {items.length} {items.length === 1 ? "payment" : "payments"}</b><small>Saved on this phone</small></span>
+        <button type="button" className="btn small" onClick={async () => { const r = await flushPayments(); setMsg(r.sent ? `Sent ${r.sent}.` : "Still waiting for a signal."); await load(); if (r.sent) router.refresh(); }}>Send now</button>
       </div>
-      <div className="pb-queue-list">
-        {items.map((i) => {
-          const w = who(i.payment.payer ?? "");
-          const refused = i.status === "refused";
-          return (
-            <div key={i.id} className="pb-queue-item">
-              <Shirt number={w.number} size="small" label={w.name || "Person"} />
-              <span className="t grow">
-                <b>{i.payment.kind === "refund" ? "Refund" : "Payment"} {money(Number(i.payment.amount.replace(/[,\s]/g, "")) || 0)}{w.name ? ` · ${w.name}` : ""}</b>
-                {refused
-                  ? <small className="pb-red"><PbIcon name="alert" size={14} />The server did not accept it: {i.reason}</small>
-                  : <small className="pb-orange"><PbIcon name="clock" size={14} />Saved on this phone · waiting to sync</small>}
-                <small className="muted">{i.payment.paidOn} · {methodName(i.payment.method ?? "")}</small>
-              </span>
-              {refused && <button type="button" className="btn red small" onClick={async () => { await removeQueuedPayment(i.id); await load(); }}><PbIcon name="trash" size={16} />Discard</button>}
-            </div>
-          );
-        })}
-      </div>
-      <p className="muted small" style={{ margin: "8px 0 0" }}>Do not close this booking page until it has sent. Each one is sent by itself when you are back online.</p>
-      {msg && <p className="muted small" role="status" style={{ margin: "6px 0 0" }}>{msg}</p>}
+      {items.map((i) => {
+        const w = who(i.payment.payer ?? "");
+        const refused = i.status === "refused";
+        return (
+          <div key={i.id} className="pay-warn-item">
+            <Shirt number={w.number} size="small" label={w.name || "Person"} />
+            <span className="t grow">
+              <b>{i.payment.kind === "refund" ? "Refund" : "Payment"} {money(Number(i.payment.amount.replace(/[,\s]/g, "")) || 0)}{w.name ? ` · ${w.name}` : ""}</b>
+              {refused
+                ? <small className="pb-red"><PbIcon name="alert" size={14} />The server did not accept it: {i.reason}</small>
+                : <small><PbIcon name="clock" size={14} />Saved on this phone · waiting to sync</small>}
+              <small>{i.payment.paidOn} · {methodName(i.payment.method ?? "")}</small>
+            </span>
+            {refused && <button type="button" className="btn red small" onClick={async () => { await removeQueuedPayment(i.id); await load(); }}>Discard</button>}
+          </div>
+        );
+      })}
+      <p className="small">Do not close this booking page until it has sent. Each one is sent by itself when you are back online.</p>
+      {msg && <p className="small" role="status">{msg}</p>}
     </section>
   );
 }
 
 /* ---------- editing an existing payment record ---------- */
-export function EditPaymentForm({ communityId, bookingId, paymentId, people, current, checkedBy, suggest, share = 0, payerLabel }: {
+export function EditPaymentForm({ communityId, bookingId, paymentId, people, current, checkedBy, suggest, share = 0, payerLabel, closeHref, about }: {
   communityId: string; bookingId: string; paymentId: string; people: Person[];
-  current: { payer: string; kind: "payment" | "refund"; amount: number; paidOn: string; method: string; reference: string };
+  current: { payer: string; kind: Kind; amount: number; paidOn: string; method: string; reference: string };
   /** Who checked the record earlier (it loses that check when saved), or null when nobody has. */
   checkedBy?: string | null;
   suggest?: Record<string, PayHint>; share?: number;
   /** Name for the removal sentences. */
   payerLabel?: string;
+  /** Where the cross at the top leads. */
+  closeHref?: string;
+  /** Extra block between the form and the removal fold. */
+  about?: React.ReactNode;
 }) {
   const [state, action, pending] = useActionState(updatePaymentAction, initial);
   const snack = useSnackbar();
@@ -336,14 +379,16 @@ export function EditPaymentForm({ communityId, bookingId, paymentId, people, cur
   const [kind, setKind] = useState(current.kind);
   const [method, setMethod] = useState(current.method);
   const [payer, setPayer] = useState(current.payer);
+  const [whoOpen, setWhoOpen] = useState(false);
   const [amount, setAmount] = useState(String(current.amount));
   const [paidOn, setPaidOn] = useState(current.paidOn);
   const [reference, setReference] = useState(current.reference);
   const [local, setLocal] = useState<Record<string, string>>({});
   const [removing, setRemoving] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const fe = { ...(state.fieldErrors ?? {}), ...local };
+  const fe: Record<string, string> = { ...(state.fieldErrors ?? {}), ...local };
   const hint = suggest?.[payer];
+  const choices = people.some((p) => p.value === current.payer) ? people : [...people, { value: current.payer, label: current.payer.slice(2) }];
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -379,9 +424,13 @@ export function EditPaymentForm({ communityId, bookingId, paymentId, people, cur
   const verb = kind === "refund" ? "refund" : "payment";
   return (
     <>
-      <form onSubmit={onSubmit} noValidate className="card pb-form">
+      <form onSubmit={onSubmit} noValidate className="card pb-form pay-form">
         <input type="hidden" name="communityId" value={communityId} /><input type="hidden" name="bookingId" value={bookingId} /><input type="hidden" name="paymentId" value={paymentId} />
-        <input type="hidden" name="kind" value={kind} /><input type="hidden" name="method" value={method} />
+        <input type="hidden" name="kind" value={kind} /><input type="hidden" name="method" value={method} /><input type="hidden" name="payer" value={payer} />
+        <div className="pay-form-head">
+          <h2>Payment</h2>
+          {closeHref && <Link href={closeHref} className="pb-x" aria-label="Close"><PbIcon name="x" size={20} /></Link>}
+        </div>
         {checkedBy && (
           <div className="pb-note gold" role="status">
             <PbIcon name="info" size={18} />
@@ -389,39 +438,25 @@ export function EditPaymentForm({ communityId, bookingId, paymentId, people, cur
           </div>
         )}
         <KindTabs kind={kind} onChange={setKind} />
-        <label className="lb" htmlFor={`${uid}-payer`}>{kind === "refund" ? "Refunded to" : "Who paid?"}</label>
-        <select id={`${uid}-payer`} name="payer" className={`field${fe.payer ? " bad" : ""}`} value={payer} onChange={(e) => setPayer(e.target.value)}>
-          {people.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          {!people.some((p) => p.value === current.payer) && <option value={current.payer}>{current.payer.slice(2)}</option>}
-        </select>
-        <FieldErr text={fe.payer} />
+        <WhoPicker kind={kind} people={choices} value={payer} onPick={(v) => { setPayer(v); setWhoOpen(false); }} open={whoOpen || !!fe.payer} onToggle={setWhoOpen} error={fe.payer} />
         <AmountBox id={`${uid}-amount`} name="amount" value={amount} onChange={setAmount} error={fe.amount} />
         <QuickChips
           items={kind === "refund" ? [{ label: "All they paid in", amount: hint?.paidIn ?? 0 }] : [{ label: "Suggested share", amount: share }, { label: "Still to suggested", amount: hint?.still ?? 0 }]}
-          onPick={(n) => setAmount(String(n))} />
+          amount={amount} onPick={(n) => setAmount(String(n))} />
         <MethodChips value={method} onChange={setMethod} error={fe.method} />
-        <div className="two pb-two">
-          <div>
-            <label className="lb" htmlFor={`${uid}-date`}>Date</label>
-            <input id={`${uid}-date`} name="paidOn" type="date" className={`field${fe.paidOn ? " bad" : ""}`} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
-            <FieldErr text={fe.paidOn} />
-          </div>
-          <div>
-            <label className="lb" htmlFor={`${uid}-ref`}>{refLabel(method)}</label>
-            <input id={`${uid}-ref`} name="reference" className={`field${fe.reference ? " bad" : ""}`} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} placeholder={refHint(method)} />
-            <FieldErr text={fe.reference} />
-          </div>
-        </div>
-        <p className="muted small" style={{ margin: "10px 2px" }}>Your name is saved with the change, and the old and new values go in the history. An edited record needs checking again.</p>
+        <DateAndNote uid={uid} method={method} paidOn={paidOn} onDate={setPaidOn} reference={reference} onReference={setReference} errors={fe} names>
+          <small className="muted">Your name is saved with the change, and the old and new values go in the history. An edited record needs checking again.</small>
+        </DateAndNote>
         {state.error && <div className="pb-note red" role="alert"><PbIcon name="alert" size={18} /><span>{state.error}</span></div>}
-        <button className="btn gold pb-submit" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+        <button className="btn gold" disabled={pending}>{pending ? "Saving…" : kind === "refund" ? "Save refund" : "Save payment"}</button>
       </form>
 
-      <section className="card pb-remove">
-        <h2>Remove this record</h2>
-        <p className="muted small">Removed records disappear from the totals. The removal is written in the booking history.{checkedBy ? ` ${checkedBy} checked this one, so you will be asked to confirm.` : " You can undo it for a few seconds."}</p>
-        <button type="button" className="btn red" onClick={startRemove}><PbIcon name="trash" size={18} />Remove record</button>
-      </section>
+      {about}
+
+      <Fold title="Remove this record">
+        <small className="muted">Removed records disappear from the totals. The removal is written in the booking history.{checkedBy ? ` ${checkedBy} checked this one, so you will be asked to confirm.` : " You can undo it for a few seconds."}</small>
+        <button type="button" className="btn red" onClick={startRemove}>Remove record</button>
+      </Fold>
       <ConfirmDialog
         open={confirm} danger confirmLabel={`Remove this ${verb}`} title="Remove a checked record?"
         body={<>{checkedBy} checked this {verb}. Removing it changes {payerLabel ? `${payerLabel}’s paid amount` : "the person’s paid amount"} and the checked total of the booking. The removal is written in the history and cannot be undone.</>}

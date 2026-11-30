@@ -34,7 +34,7 @@ describe("L1: cancel box shows who said they were coming", () => {
     const d = open(5);
     expect(d.textContent).toContain("5 players said they were coming");
     expect(d.textContent).toContain("Everyone gets an alert");
-    expect(within(d).getByRole("button", { name: "Keep match" })).toBeTruthy();
+    expect(within(d).getByRole("button", { name: "Keep" })).toBeTruthy();
     expect(within(d).getByRole("button", { name: "Cancel match" })).toBeTruthy();
   });
   it("is hidden at zero or when not given", () => {
@@ -120,7 +120,7 @@ describe("L1: lineup Back guard", () => {
   it("no guard after the change is undone", () => {
     mount();
     dirtyIt();
-    fireEvent.click(screen.getByLabelText("Ali Raza: not playing"));
+    dirtyIt();                                                        // a second tap on the same box takes him out again
     back();
     expect(screen.queryByRole("alertdialog", title)).toBeNull();
   });

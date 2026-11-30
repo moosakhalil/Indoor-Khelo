@@ -1,7 +1,8 @@
 "use client";
-// The matches list: segments with counts, search, quick chips, groups, and the empty states.
+// The matches list: search, All / Upcoming / Results with counts, more filters, groups, and the empty states.
 // It works on plain data prepared by the server page, so a filter never asks the server for anything.
 import "./b4.css";
+import "./m6.css";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { IconBall, IconCalendar, IconPlus, IconSearch } from "@/components/B4Icons";
@@ -10,10 +11,11 @@ import { useSnackbar } from "@/components/Snackbar";
 import { chipCounts, counts, filterMatches, groupMatches, type ChipKey, type MatchItem, type Segment } from "@/lib/matchList";
 
 const SEGMENTS: { key: Segment; label: string }[] = [
-  { key: "all", label: "All" }, { key: "live", label: "Live" }, { key: "upcoming", label: "Upcoming" }, { key: "past", label: "Past" },
+  { key: "all", label: "All" }, { key: "upcoming", label: "Upcoming" }, { key: "past", label: "Results" },
 ];
 const CHIPS: { key: ChipKey; label: string }[] = [
-  { key: "reply", label: "Needs my reply" }, { key: "mine", label: "My teams" }, { key: "drafts", label: "Drafts" }, { key: "week", label: "This week" },
+  { key: "live", label: "Live now" }, { key: "reply", label: "Needs my reply" }, { key: "mine", label: "My teams" }, { key: "drafts", label: "Drafts" },
+  { key: "week", label: "This week" }, { key: "postponed", label: "Postponed" }, { key: "cancelled", label: "Cancelled" },
 ];
 
 export function MatchesEmpty({ communityId }: { communityId: string }) {
@@ -43,6 +45,7 @@ export default function MatchList({ communityId, items, deleted, initialQuery = 
 
   const seg = useMemo(() => counts(items), [items]);
   const chipN = useMemo(() => chipCounts(items), [items]);
+  const card = (m: MatchItem) => <MatchItemCard key={m.id} communityId={communityId} m={m} showVenue={query.trim() !== ""} />;
   const shown = useMemo(() => filterMatches(items, { segment, query, chips }), [items, segment, query, chips]);
   const groups = useMemo(() => groupMatches(shown), [shown]);
   const filtering = segment !== "all" || query.trim() !== "" || chips.length > 0;
@@ -53,25 +56,29 @@ export default function MatchList({ communityId, items, deleted, initialQuery = 
 
   return (
     <div className="ml-list">
+      <div className="ml-search">
+        <IconSearch />
+        <input type="search" className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by team or venue" aria-label="Search matches by team or venue" autoComplete="off" />
+        {query && <button type="button" className="ml-clear" onClick={() => setQuery("")} aria-label="Clear what you typed">Clear</button>}
+      </div>
       <div className="ml-seg" role="group" aria-label="Show">
         {SEGMENTS.map((s) => (
           <button key={s.key} type="button" aria-pressed={segment === s.key} className={segment === s.key ? "on" : ""} onClick={() => setSegment(s.key)}>
-            {s.label} <span className="ml-n">{seg[s.key]}</span>
+            {s.label}
           </button>
         ))}
       </div>
-      <div className="ml-search">
-        <IconSearch />
-        <input type="search" className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search teams or venue" aria-label="Search matches by team or venue" autoComplete="off" />
-        {query && <button type="button" className="ml-clear" onClick={() => setQuery("")} aria-label="Clear what you typed">Clear</button>}
-      </div>
-      <div className="ml-chips" role="group" aria-label="Quick views">
-        {CHIPS.map((c) => (
-          <button key={c.key} type="button" aria-pressed={chips.includes(c.key)} className={`ml-chip${chips.includes(c.key) ? " on" : ""}`} onClick={() => toggle(c.key)}>
-            {c.label} {chipN[c.key] > 0 && <span className="ml-n">{chipN[c.key]}</span>}
-          </button>
-        ))}
-      </div>
+      <details className="ml-more">
+        <summary>More filters{chips.length > 0 && <span className="ml-n" aria-label={`${chips.length} on`}>{chips.length}</span>}</summary>
+        <p className="m6-totals">{seg.all} match{seg.all === 1 ? "" : "es"} in all · {seg.live} live · {seg.upcoming} upcoming · {seg.past} result{seg.past === 1 ? "" : "s"}</p>
+        <div className="ml-chips" role="group" aria-label="Quick views">
+          {CHIPS.map((c) => (
+            <button key={c.key} type="button" aria-pressed={chips.includes(c.key)} className={`ml-chip${chips.includes(c.key) ? " on" : ""}`} onClick={() => toggle(c.key)}>
+              {c.label} {chipN[c.key] > 0 && <span className="ml-n">{chipN[c.key]}</span>}
+            </button>
+          ))}
+        </div>
+      </details>
       {chips.includes("reply") && shown.length > 0 && <p className="muted small ml-note" role="status">Showing {shown.length} match{shown.length === 1 ? "" : "es"} you have not answered.</p>}
 
       {shown.length === 0 ? (
@@ -98,9 +105,9 @@ export default function MatchList({ communityId, items, deleted, initialQuery = 
       ) : (
         groups.map((g) => (
           <section key={g.key} className="ml-group" aria-label={g.title}>
-            <h2>{g.title} <span className="ml-n">{g.items.length}</span></h2>
-            <div className="ml-cards">
-              {g.items.map((m) => <MatchItemCard key={m.id} communityId={communityId} m={m} />)}
+            <h2>{g.title}</h2>
+            <div className={g.key === "past" ? "m6-results" : "ml-cards"}>
+              {g.items.map(card)}
             </div>
           </section>
         ))

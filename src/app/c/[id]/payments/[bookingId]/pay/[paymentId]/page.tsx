@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { RecordSummary } from "@/components/BookingBits";
+import { Fold } from "@/components/Dk";
 import Frame from "@/components/Frame";
 import { EditPaymentForm, type PayHint } from "@/components/Forms7";
 import { getBooking, listPayments, listSharing, moneyView } from "@/lib/bookings";
 import { listApprovedMembers, requireMember } from "@/lib/community";
 import { mayManage } from "@/lib/ownerRule";
-import { METHODS, money, netFor } from "@/lib/payments";
+import { METHODS, netFor } from "@/lib/payments";
 import { payerKey } from "@/lib/pbBooking";
 import { requireAcceptedUser } from "@/lib/session";
 
@@ -44,11 +45,12 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
       methodLabel={METHODS.find((m) => m.value === p.method)?.label ?? p.method} paidOn={p.paid_on} checkedBy={checkedBy} recordedBy={p.created_by_name ?? "—"} changedBy={p.changed_by_name} />
   );
   return (
-    <Frame communityId={id} title="Edit payment" subtitle={<small className="muted pb-sub1">{name} · {p.kind === "refund" ? "refund" : "payment"} {money(p.amount)}</small>} back={`/c/${id}/payments/${bookingId}#payments`} panel={summary}>
-      <div className="stack pb-page">
-        <div className="pb-hide-wide">{summary}</div>
-          <EditPaymentForm communityId={id} bookingId={bookingId} paymentId={paymentId} people={people} suggest={suggest} share={others.share} checkedBy={checkedBy} payerLabel={name}
-            current={{ payer: p.payer_user_id ? `u:${p.payer_user_id}` : `g:${p.payer_name}`, kind: p.kind, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference }} />
+    <Frame communityId={id} title={b.venue_name} back={`/c/${id}/payments/${bookingId}#payments`} panel={summary} task>
+      <div className="stack pb-page pay-narrow">
+        <EditPaymentForm communityId={id} bookingId={bookingId} paymentId={paymentId} people={people} suggest={suggest} share={others.share} checkedBy={checkedBy} payerLabel={name}
+          closeHref={`/c/${id}/payments/${bookingId}#payments`}
+          about={<Fold title="About this record" className="pb-hide-wide">{summary}</Fold>}
+          current={{ payer: p.payer_user_id ? `u:${p.payer_user_id}` : `g:${p.payer_name}`, kind: p.kind, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference }} />
       </div>
     </Frame>
   );

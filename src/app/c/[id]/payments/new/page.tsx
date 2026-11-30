@@ -17,11 +17,10 @@ export default async function NewBookingPage({ params }: { params: Promise<{ id:
   const user = await requireAcceptedUser();
   await requireMember(id, user.id);
   const venues = await listVenues(id);
-  const subtitle = <small className="muted">Step 1 of 3 · Details</small>;
   return (
-    <Frame communityId={id} title="New booking" subtitle={subtitle} back={`/c/${id}/payments`}>
+    <Frame communityId={id} title="New booking" back={`/c/${id}/payments`} task>
       {venues.length === 0 ? (
-        <div className="pv-formroot">
+        <div className="pv-formroot stack">
           <StepBar now={1} />
           <div className="pv-start">
             <span className="pv-start-ic"><IconPin size={26} /></span>

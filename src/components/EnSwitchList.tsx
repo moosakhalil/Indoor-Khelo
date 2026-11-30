@@ -1,60 +1,63 @@
 import Link from "next/link";
 import CommunityLogo from "@/components/CommunityLogo";
-import EnIcon from "@/components/EnIcons";
+import { Chevron, Empty } from "@/components/Dk";
 import EnOpenLink from "@/components/EnOpenLink";
 import Shirt from "@/components/Shirt";
 import type { EnMine } from "@/components/EnCommunityList";
 
-/** Each community is a big tappable card: logo, name, role badge, the player's gold shirt (grey with a dash while waiting),
- *  and an Open button. The one the app opens by default is the primary button; "Last opened" is shown only when the
- *  ik_last cookie really points at it. */
+function CreateJoin() {
+  return (
+    <div className="ft6-two">
+      <Link href="/create" className="btn">Create</Link>
+      <Link href="/join" className="btn gold">Join</Link>
+    </div>
+  );
+}
+
+/** Each community is one tappable row: logo, name, role and number in words, the player's gold shirt (grey with a dash
+ *  while waiting) and a chevron. "Last opened" is shown only when the ik_last cookie really points at it; the row the app
+ *  opens by default has a gold chevron. */
 export default function EnSwitchList({ mine, preferredId, lastId }: { mine: EnMine[]; preferredId?: string; lastId?: string }) {
   if (mine.length === 0) {
     return (
-      <section className="en-card en-state" aria-labelledby="none-h">
-        <span className="en-state-ic"><EnIcon name="people" size={30} /></span>
-        <h2 id="none-h">You are not in a community yet</h2>
-        <p>Create one for your group, or join one with an invite link.</p>
-        <div className="en-state-actions">
-          <Link href="/create" className="btn gold"><EnIcon name="plus" size={18} />Create</Link>
-          <Link href="/join" className="btn en-ghostbtn"><EnIcon name="userplus" size={18} />Join</Link>
-        </div>
-      </section>
+      <>
+        <Empty title="You are not in a community yet"><p>Create one for your group, or join one with an invite link.</p></Empty>
+        <CreateJoin />
+      </>
     );
   }
   return (
     <>
-      <ul className="en-cards">
+      <ul className="dk-list ft6-ul">
         {mine.map((c) => {
           const pend = c.status === "pending";
           return (
             <li key={c.id} className={`en-ccard${c.id === preferredId ? " pref" : ""}`}>
-              <CommunityLogo name={c.name} />
-              <div className="en-ccard-t">
-                <b>{c.name}</b>
-                {pend ? (
-                  <>
-                    <span className="en-badges"><span className="en-badge pend">Pending</span><Shirt number={null} size="small" label="No player number yet" /></span>
-                    <small className="muted">Waiting for approval</small>
-                  </>
-                ) : (
-                  <span className="en-badges">
-                    <span className={`en-badge ${c.role === "admin" ? "admin" : "member"}`}>{c.role === "admin" ? "Admin" : "Member"}</span>
-                    <span className="muted small">number</span>
-                    <Shirt number={c.player_number} size="small" />
-                    {c.id === lastId && <span className="en-badge last">Last opened</span>}
-                  </span>
-                )}
-              </div>
-              <EnOpenLink id={c.id} name={c.name} label={pend ? "Status" : "Open"} primary={c.id === preferredId} pending={pend} />
+              <EnOpenLink id={c.id} name={c.name} label={pend ? "Status" : "Open"} primary={c.id === preferredId} pending={pend} describedBy={`sw-${c.id}`}>
+                <CommunityLogo name={c.name} />
+                <span className="dk-grow">
+                  <b>{c.name}</b>
+                  <small id={`sw-${c.id}`}>
+                    {pend ? (
+                      <><span>Pending</span> · <span>Status</span> · <span>Waiting for approval</span></>
+                    ) : (
+                      <>
+                        <span>{c.role === "admin" ? "Admin" : "Member"}</span>
+                        {c.player_number !== null && <> · <span>#{c.player_number}</span></>}
+                        {c.id === lastId && <> · <span>Last opened</span></>}
+                      </>
+                    )}
+                  </small>
+                </span>
+                {pend ? <Shirt number={null} size="small" label="No player number yet" /> : <Shirt number={c.player_number} size="small" />}
+                <Chevron />
+              </EnOpenLink>
             </li>
           );
         })}
       </ul>
-      <div className="two en-two">
-        <Link href="/create" className="btn en-ghostbtn"><EnIcon name="plus" size={18} />Create community</Link>
-        <Link href="/join" className="btn en-ghostbtn"><EnIcon name="userplus" size={18} />Join community</Link>
-      </div>
+      <CreateJoin />
+      <p className="ft6-small">Tap one to open it.</p>
     </>
   );
 }

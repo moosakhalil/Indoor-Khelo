@@ -22,7 +22,7 @@ vi.mock("@/app/actions4", () => ({
 vi.mock("@/lib/coin", async (orig) => ({ ...(await orig<typeof import("@/lib/coin")>()), flipCoin: () => h.flip() }));
 
 import MatchBug, { creaseLine } from "@/components/MatchBug";
-import MatchHero, { type HeroMatch } from "@/components/MatchHero";
+import MatchHero, { MatchFacts, type HeroMatch } from "@/components/MatchHero";
 import MatchToss from "@/components/MatchToss";
 import MdAvailability, { type ReplyPerson } from "@/components/MdAvailability";
 import MdLineups, { type LineupSide, type Linkable } from "@/components/MdLineups";
@@ -119,8 +119,8 @@ const hero = (over: Partial<HeroMatch> = {}): HeroMatch => ({
 });
 
 describe("hero", () => {
-  it("both teams get badges, the own team a gold ring and a label; four fact tiles; notes and who made it", () => {
-    const html = renderToStaticMarkup(<MatchHero communityId="c1" matchId="m1" m={hero()} tz="Asia/Karachi" series={null} mine={[true, false]} />);
+  it("both teams get badges, the own team a gold ring and a label; the facts list; notes and who made it", () => {
+    const html = renderToStaticMarkup(<><MatchHero communityId="c1" matchId="m1" m={hero()} tz="Asia/Karachi" series={null} mine={[true, false]} /><MatchFacts communityId="c1" m={hero()} tz="Asia/Karachi" /></>);
     expect(html).toContain('aria-label="Team Desert Falcons"');
     expect(html).toContain('aria-label="Team Blue Hawks"');
     expect(html).toContain("md-own");
@@ -128,7 +128,8 @@ describe("hero", () => {
     expect(html).toContain("Your team");
     expect(html).toContain("Sat 28 Nov, 8:00 pm");
     expect(html).toContain("Clifton Indoor Arena");
-    expect(html).toContain("8 overs a side");
+    expect(html).toContain("8 overs");
+    expect(html).toContain("<dt>Overs</dt><dd>8</dd>");
     expect(html).toContain("Players per side");
     expect(html).toContain("Mr. Anwar");
     expect(html).toContain("Bring your own bat.");
@@ -136,19 +137,21 @@ describe("hero", () => {
     expect(html).toContain("Scheduled");
     expect(html).not.toContain("shirt");     // teams are badges, never shirts
   });
-  it("a draft shows 'No date yet' with Set date, and 'Not set' for an empty venue; no umpire or notes tile when empty", () => {
-    const html = renderToStaticMarkup(<MatchHero communityId="c1" matchId="m1" m={hero({ status: "draft", scheduled_at: null, venue: "", umpire: "", notes: "" })} tz="UTC" series={null} mine={[false, false]} />);
+  it("a draft shows 'No date yet' with Set date, 'Not set' for an empty venue, and a dash for an empty umpire and notes", () => {
+    const bare = hero({ status: "draft", scheduled_at: null, venue: "", umpire: "", notes: "" });
+    const html = renderToStaticMarkup(<><MatchHero communityId="c1" matchId="m1" m={bare} tz="UTC" series={null} mine={[false, false]} /><MatchFacts communityId="c1" m={bare} tz="UTC" /></>);
     expect(html).toContain("No date yet");
     expect(html).toContain(`${BASE}/edit`);
     expect(html).toContain("Set date");
     expect(html).toContain("Not set");
-    expect(html).not.toContain("Umpire");
-    expect(html).not.toContain("Notes");
+    expect(html).toContain("<dt>Umpire</dt><dd>–</dd>");
+    expect(html).toContain("<dt>Notes</dt><dd>–</dd>");
     expect(html).not.toContain("Your team");
   });
   it("no Set date on a cancelled match without a date; series chip links to the series; rematch link", () => {
     expect(renderToStaticMarkup(<MatchHero communityId="c1" matchId="m1" m={hero({ status: "cancelled", scheduled_at: null })} tz="UTC" series={null} mine={[false, false]} />)).not.toContain("Set date");
-    const html = renderToStaticMarkup(<MatchHero communityId="c1" matchId="m1" m={hero({ rematch_of: "m0" })} tz="UTC" series={{ id: "s1", name: "Winter Cup 2026" }} mine={[false, false]} />);
+    const html = renderToStaticMarkup(<><MatchHero communityId="c1" matchId="m1" m={hero({ rematch_of: "m0" })} tz="UTC" series={{ id: "s1", name: "Winter Cup 2026" }} mine={[false, false]} /><MatchFacts communityId="c1" m={hero({ rematch_of: "m0" })} tz="UTC" /></>);
+    expect(renderToStaticMarkup(<MatchHero communityId="c1" matchId="m1" m={hero()} tz="UTC" series={null} mine={[false, false]} compact />)).not.toContain("Team Blue Hawks");
     expect(html).toContain("/c/c1/series/s1");
     expect(html).toContain("Winter Cup 2026");
     expect(html).toContain("/c/c1/matches/m0");
@@ -238,15 +241,15 @@ const names = ["Shahzaib Khan", "Adnan Siddiqui", "Kamran Baig", "Rizwan Aslam",
 const replies: ReplyPerson[] = names.map((n, i) => ({ id: `u${i}`, name: n, number: i + 3, answer: i < 4 ? "in" : i < 6 ? "out" : null }));
 
 describe("Are you coming?", () => {
-  it("a counts bar, two reply buttons that post to the existing action, and the guidance sentence", () => {
+  it("the three counts, two reply buttons that post to the existing action, and the guidance sentence", () => {
     const { container } = render(<MdAvailability communityId="c1" matchId="m1" mine={null} replies={replies} remindCount={0} />);
-    expect(screen.getByRole("img", { name: "4 in, 2 can’t, 2 no reply" })).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["4In", "2Can’t", "2No reply"]);
     const form = container.querySelector("form")!;
     expect((form.querySelector('[name="communityId"]') as HTMLInputElement).value).toBe("c1");
     expect((form.querySelector('[name="matchId"]') as HTMLInputElement).value).toBe("m1");
     expect(within(form).getByRole("button", { name: /I’m in/ }).getAttribute("value")).toBe("in");
     expect(within(form).getByRole("button", { name: /Can’t make it/ }).getAttribute("value")).toBe("out");
-    expect(screen.getByText(/Replies are only guidance: the lineup can include anyone, even on match day/)).toBeTruthy();
+    expect(screen.getByText(/Replies are only guidance: anyone can be picked/)).toBeTruthy();
   });
   it("my reply is solid and pressed; the other button stays neutral", () => {
     render(<MdAvailability communityId="c1" matchId="m1" mine="in" replies={replies} remindCount={0} />);
@@ -259,7 +262,8 @@ describe("Are you coming?", () => {
     const { container } = render(<MdAvailability communityId="c1" matchId="m1" mine={null} replies={replies} remindCount={0} />);
     expect(screen.getByRole("tab", { name: "In 4" }).getAttribute("aria-selected")).toBe("true");
     expect(within(screen.getByRole("tabpanel")).getByText("Shahzaib Khan")).toBeTruthy();
-    expect(container.querySelectorAll(".md-chip svg.shirt")).toHaveLength(4);
+    expect(container.querySelectorAll(".md-person svg.shirt")).toHaveLength(4);
+    expect(screen.getByRole("link", { name: "Shahzaib Khan" }).getAttribute("href")).toBe("/c/c1/players/u0");
     fireEvent.click(screen.getByRole("tab", { name: "Can’t 2" }));
     expect(within(screen.getByRole("tabpanel")).getByText("Yasir Farooq")).toBeTruthy();
     expect(within(screen.getByRole("tabpanel")).queryByText("Shahzaib Khan")).toBeNull();
@@ -299,11 +303,10 @@ const linkable: Linkable[] = [
 const sides2 = (): [LineupSide, LineupSide] => [side(1, "Desert Falcons", [member(0), member(1)], true), side(2, "Blue Hawks", [member(2), guest, linked])];
 
 describe("lineups", () => {
-  it("one card per team with badge, 'x of 6 picked' and a progress bar; players are gold shirts, the guest a grey shirt with the name", () => {
+  it("one list per team with badge and 'x of 6 picked'; players are gold shirts, the guest a grey shirt with the name; one Pick lineups", () => {
     const { container } = render(<MdLineups communityId="c1" matchId="m1" canPick sides={sides2()} linkable={linkable} />);
     expect(screen.getByText("2 of 6 picked")).toBeTruthy();
     expect(screen.getByText("3 of 6 picked")).toBeTruthy();
-    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
     expect(screen.getByRole("img", { name: "Team Desert Falcons" })).toBeTruthy();
     expect(container.querySelectorAll(".md-own")).toHaveLength(1);
     const guestShirts = screen.getAllByRole("img", { name: "Guest, no player number" });
@@ -311,7 +314,7 @@ describe("lineups", () => {
     for (const g of guestShirts) expect(g.innerHTML).toContain("#8A97B5");
     expect(screen.getAllByText("Adeel Rana").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "Player number 5" }).innerHTML).toContain("#F5C84B");
-    expect(screen.getAllByRole("link", { name: /Pick lineups/ })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Pick lineups" }).getAttribute("href")).toBe(`${BASE}/lineup`);
   });
   it("members link to their player page; guests do not; no Pick lineups once the match started", () => {
     render(<MdLineups communityId="c1" matchId="m1" canPick={false} sides={sides2()} linkable={linkable} />);
@@ -372,32 +375,33 @@ const sel = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
 const submitForm = async (c: HTMLElement) => { await act(async () => { fireEvent.submit(c.querySelector("form")!); }); };
 
 describe("toss card", () => {
-  it("not recorded: a gold Toss the coin button, the manual form in its own card, the same hint about clearing", () => {
+  it("not recorded: Flip the coin and Enter by hand, the form below, the hint about clearing", () => {
     const { container } = toss();
     expect(container.querySelector("#toss")).toBeTruthy();
     expect(screen.getByText("Not recorded")).toBeTruthy();
     expect(screen.getByText("Not recorded yet. Record it here before the match, or at the start of scoring.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Toss the coin/ })).toBeTruthy();
-    expect(screen.getByText("Or enter a toss that was done in real life below.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /Enter or correct the toss/ })).toBeTruthy();
-    expect(sel("Who won the toss?").value).toBe("");
-    expect(screen.getByText(/Choose “Not decided yet” in both to clear it/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Flip the coin" }).className).toContain("gold");
+    fireEvent.click(screen.getByRole("button", { name: "Enter by hand" }));
+    expect(document.activeElement).toBe(sel("Winner"));
+    expect(screen.getByRole("form", { name: "Enter or correct the toss" })).toBeTruthy();
+    expect(sel("Winner").value).toBe("");
+    expect(screen.getByText(/Choose “Choose” and “Bat or bowl” to clear it/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save toss" })).toBeTruthy();
   });
-  it("recorded: a Recorded badge, the summary, who bats first with the badge, a Change button; the fields start filled", () => {
+  it("recorded: a Recorded badge, the summary, who bats first with the badge, Enter by hand; the fields start filled", () => {
     const { container } = toss({ winner: 2, decision: "bowl", battingFirst: 1 });
     expect(screen.getByText("Recorded")).toBeTruthy();
     expect(container.textContent).toContain("Blue Hawks won the toss and chose to bowl.");
     expect(container.textContent).toContain("Desert Falcons bats first.");
     expect(container.querySelector(".md-bats [role=img]")?.getAttribute("aria-label")).toBe("Team Desert Falcons");
-    expect(screen.getByRole("button", { name: /Change/ })).toBeTruthy();
-    expect(sel("Who won the toss?").value).toBe("2");
-    expect(sel("The winner chose to").value).toBe("bowl");
+    expect(screen.getByRole("button", { name: "Enter by hand" })).toBeTruthy();
+    expect(sel("Winner").value).toBe("2");
+    expect(sel("Decision").value).toBe("bowl");
   });
   it("after the match started: the summary only, no buttons and no form", () => {
     toss({ winner: 1, decision: "bat", battingFirst: 1, canEdit: false });
     expect(screen.getByText("Recorded")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Toss the coin/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Flip the coin" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save toss" })).toBeNull();
     cleanup();
     toss({ canEdit: false });
@@ -406,7 +410,7 @@ describe("toss card", () => {
   });
   it("coin open: four steps, team tiles with badges, heads and tails tiles, the button off until a call, with its reason", () => {
     toss();
-    fireEvent.click(screen.getByRole("button", { name: /Toss the coin/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Flip the coin" }));
     const steps = screen.getByRole("list", { name: "Step 1 of 4: Who calls" });
     expect(within(steps).getAllByRole("listitem")).toHaveLength(4);
     const who = screen.getByRole("radiogroup", { name: "Who calls the toss" });
@@ -429,7 +433,7 @@ describe("toss card", () => {
   it("the flip: in the air for about 2.2 seconds with a status chip and a disabled Tossing button, then the result in words", () => {
     vi.useFakeTimers();
     toss();
-    fireEvent.click(screen.getByRole("button", { name: /Toss the coin/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Flip the coin" }));
     fireEvent.click(screen.getByRole("radio", { name: /Heads/ }));       // Desert Falcons call heads
     h.flip.mockImplementation(() => "tails");                              // ...and the coin shows tails
     fireEvent.click(screen.getAllByRole("button", { name: /Toss the coin/ }).pop()!);
@@ -448,15 +452,15 @@ describe("toss card", () => {
   it("choosing bat or bowl fills the two fields below and says who bats first; Save toss still has to be pressed", async () => {
     vi.useFakeTimers();
     const { container } = toss();
-    fireEvent.click(screen.getByRole("button", { name: /Toss the coin/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Flip the coin" }));
     fireEvent.click(screen.getByRole("radio", { name: /Tails/ }));       // Desert Falcons call tails, the coin shows heads: Blue Hawks win
     fireEvent.click(screen.getAllByRole("button", { name: /Toss the coin/ }).pop()!);
     act(() => { vi.advanceTimersByTime(2300); });
     vi.useRealTimers();
     expect(screen.getByText("Blue Hawks won the toss.")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Bowl first/ }));
-    expect(sel("Who won the toss?").value).toBe("2");
-    expect(sel("The winner chose to").value).toBe("bowl");
+    expect(sel("Winner").value).toBe("2");
+    expect(sel("Decision").value).toBe("bowl");
     expect(screen.getByText(/Blue Hawks chose to bowl. Desert Falcons bats first. Filled into the form below: press Save toss to keep it./)).toBeTruthy();
     expect(h.toss).not.toHaveBeenCalled();
     await submitForm(container);
@@ -470,7 +474,7 @@ describe("toss card", () => {
   it("reduced motion: the result shows at once, with no waiting", () => {
     Object.defineProperty(window, "matchMedia", { value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), configurable: true });
     toss();
-    fireEvent.click(screen.getByRole("button", { name: /Toss the coin/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Flip the coin" }));
     fireEvent.click(screen.getByRole("radio", { name: /Heads/ }));
     fireEvent.click(screen.getAllByRole("button", { name: /Toss the coin/ }).pop()!);
     expect(screen.getByText("It’s HEADS")).toBeTruthy();
@@ -478,10 +482,10 @@ describe("toss card", () => {
   });
   it("validation: winner without a decision puts the message on the decision field, the button stays available, nothing is sent", async () => {
     const { container } = toss();
-    fireEvent.change(sel("Who won the toss?"), { target: { value: "2" } });
+    fireEvent.change(sel("Winner"), { target: { value: "2" } });
     await submitForm(container);
     expect(h.toss).not.toHaveBeenCalled();
-    const dec = sel("The winner chose to");
+    const dec = sel("Decision");
     expect(dec.getAttribute("aria-invalid")).toBe("true");
     expect(dec.className).toContain("bad");
     expect(screen.getByRole("alert").textContent).toBe("Choose what the toss winner decided: bat or bowl.");
@@ -491,15 +495,15 @@ describe("toss card", () => {
   });
   it("validation: a decision without a winner marks the winner field", async () => {
     const { container } = toss();
-    fireEvent.change(sel("The winner chose to"), { target: { value: "bat" } });
+    fireEvent.change(sel("Decision"), { target: { value: "bat" } });
     await submitForm(container);
-    expect(sel("Who won the toss?").getAttribute("aria-invalid")).toBe("true");
+    expect(sel("Winner").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByRole("alert").textContent).toBe("Choose which team won the toss.");
   });
   it("both 'Not decided yet' clears the toss: it is sent as empty values", async () => {
     const { container } = toss({ winner: 2, decision: "bowl", battingFirst: 1 });
-    fireEvent.change(sel("Who won the toss?"), { target: { value: "" } });
-    fireEvent.change(sel("The winner chose to"), { target: { value: "" } });
+    fireEvent.change(sel("Winner"), { target: { value: "" } });
+    fireEvent.change(sel("Decision"), { target: { value: "" } });
     await submitForm(container);
     const fd = h.toss.mock.calls[0]![1];
     expect(fd.get("winner")).toBe("");
@@ -511,7 +515,7 @@ describe("toss card", () => {
     await submitForm(container);
     expect(screen.getByRole("alert").textContent).toContain("This match has already started, so the toss can no longer be changed here.");
     expect(screen.queryByRole("button", { name: "Save toss" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Toss the coin/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Flip the coin" })).toBeNull();
     expect(container.textContent).toContain("Blue Hawks won the toss and chose to bowl.");
   });
   it("another server error stays under the form and the form stays", async () => {
@@ -582,6 +586,12 @@ describe("banners above the page", () => {
 
 /* ---------------- primary button, rules, link ---------------- */
 describe("primary button, rules and link", () => {
+  it("a finished match's button reads Full report; the person scoring gets Open scoring pad", () => {
+    render(<><MdPrimary primary={primaryAction(BASE, "completed", { iHoldTheLock: false, scorerName: null })} gap={null} communityId="c1" matchId="m1" />
+      <MdPrimary primary={primaryAction(BASE, "live", { iHoldTheLock: true, scorerName: null })} gap={null} communityId="c1" matchId="m1" /></>);
+    expect(screen.getByRole("link", { name: "Full report" }).getAttribute("href")).toBe(`${BASE}/report`);
+    expect(screen.getByRole("link", { name: "Open scoring pad" }).getAttribute("href")).toBe(`${BASE}/score`);
+  });
   it("Start scoring with the lineup gap above it; the gap only before scoring", () => {
     const p = primaryAction(BASE, "scheduled", { iHoldTheLock: false, scorerName: null });
     const { container } = render(<MdPrimary primary={p} gap="Each side needs at least 2 players before scoring can start." communityId="c1" matchId="m1" />);
@@ -654,14 +664,14 @@ describe("Manage match and the top-right menu", () => {
   it("the menu lists the same actions in the proposal's order, risky ones last", () => {
     render(manage("scheduled"));
     fireEvent.click(screen.getByRole("button", { name: "Match actions" }));
-    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Edit match", "Rematch", "Postpone", "Cancel match", "Delete match"]);
-    expect(screen.getByRole("menuitem", { name: "Edit match" }).getAttribute("href")).toBe(`${BASE}/edit`);
+    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Share match link", "Edit", "Rematch", "Postpone", "Cancel match", "Delete match"]);
+    expect(screen.getByRole("menuitem", { name: "Edit" }).getAttribute("href")).toBe(`${BASE}/edit`);
     expect(screen.getByRole("menuitem", { name: "Cancel match" }).className).toContain("danger");
   });
-  it("menu for a finished match is only Rematch; a series changes its wording", () => {
+  it("menu for a finished match: Rematch (a series changes its wording), Correct a ball and View PDF", () => {
     render(manage("completed", "Play another match in this series"));
     fireEvent.click(screen.getByRole("button", { name: "Match actions" }));
-    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Play another match in this series"]);
+    expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["Share match link", "Correct a ball", "View PDF", "Play another match in this series"]);
   });
   it("Postpone from the menu opens the card's dialog and the dialog posts the existing action with the match", async () => {
     render(manage("scheduled"));
@@ -669,26 +679,26 @@ describe("Manage match and the top-right menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Postpone" }));
     const dlg = screen.getByRole("alertdialog", { name: "Postpone this match?" });
     expect(dlg.textContent).toContain("Desert Falcons v Blue Hawks");
-    await act(async () => { fireEvent.click(within(dlg).getByRole("button", { name: "Postpone and tell everyone" })); });
+    await act(async () => { fireEvent.click(within(dlg).getByRole("button", { name: "Postpone" })); });
     expect(h.postpone).toHaveBeenCalledTimes(1);
     const fd = h.postpone.mock.calls[0]![0] as FormData;
     expect(fd.get("communityId")).toBe("c1");
     expect(fd.get("matchId")).toBe("m1");
   });
-  it("Cancel from the menu: 'Keep match' is the safe button, and Cancel match posts the existing action", async () => {
+  it("Cancel from the menu: 'Keep' is the safe button, and Cancel match posts the existing action", async () => {
     render(manage("scheduled"));
     fireEvent.click(screen.getByRole("button", { name: "Match actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Cancel match" }));
     const dlg = screen.getByRole("alertdialog", { name: "Cancel this match?" });
-    expect(within(dlg).getByRole("button", { name: "Keep match" })).toBeTruthy();
+    expect(within(dlg).getByRole("button", { name: "Keep" })).toBeTruthy();
     await act(async () => { fireEvent.click(within(dlg).getByRole("button", { name: "Cancel match" })); });
     expect(h.cancel).toHaveBeenCalledTimes(1);
   });
   it("Delete asks for the match name and stays off until it is typed", async () => {
     render(manage("scheduled"));
     fireEvent.click(within(card()).getByRole("button", { name: /Delete match/ }));
-    const dlg = screen.getByRole("alertdialog", { name: "Delete this match for good?" });
-    const go = within(dlg).getByRole("button", { name: "Delete forever" }) as HTMLButtonElement;
+    const dlg = screen.getByRole("alertdialog", { name: "Delete match" });
+    const go = within(dlg).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "desert falcons v blue hawks" } });
     expect(go.disabled).toBe(false);
@@ -697,13 +707,14 @@ describe("Manage match and the top-right menu", () => {
   });
 });
 
-describe("share button", () => {
+describe("share in the menu", () => {
   it("copies the match link when the browser cannot share", async () => {
     const write = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
     render(manage("scheduled"));
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Share match link" })); });
+    fireEvent.click(screen.getByRole("button", { name: "Match actions" }));
+    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Share match link" })); });
     expect(write).toHaveBeenCalledWith("https://x/y");
     expect(screen.getByText("Match link copied.")).toBeTruthy();
   });

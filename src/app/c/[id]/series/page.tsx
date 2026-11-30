@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Frame from "@/components/Frame";
+import SectionTabs from "@/components/SectionTabs";
 import SeriesList, { SeriesEmpty } from "@/components/SeriesList";
 import { IconPlus } from "@/components/SrIcons";
 import { requireMember } from "@/lib/community";
@@ -24,15 +25,14 @@ export default async function SeriesListPage({ params, searchParams }: { params:
   return (
     <Frame
       communityId={id}
-      title="Series"
-      subtitle={list.length ? <small className="muted">{list.length} series</small> : undefined}
-      back={`/c/${id}/teams`}
+      title="Matches"
       right={<Link href={`/c/${id}/series/new`} className="btn gold small sr-topnew"><IconPlus /> New series</Link>}
     >
       <div className="stack">
+        <SectionTabs communityId={id} section="matches" current="series" />
         {deleted && <div className="banner green sr-banner" role="status">Series deleted. Its matches were kept. Their stats are unchanged.</div>}
         {list.length === 0 ? <SeriesEmpty communityId={id} /> : <SeriesList communityId={id} items={items} />}
-        <p className="muted small" style={{ margin: 0 }}>Being in a series never changes how stats are counted.</p>
+        {list.length > 0 && <p className="muted small" style={{ margin: 0 }}>Being in a series never changes how stats are counted.</p>}
       </div>
     </Frame>
   );

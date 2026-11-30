@@ -2,6 +2,7 @@
 // The Series list: a card per series with both team badges and the series score, All / Open / Closed, search, and the menu on every card.
 // It works on plain data prepared by the server page, so a filter never asks the server for anything.
 import "./sr.css";
+import "./ts6.css";
 import Link from "next/link";
 import { useState } from "react";
 import { SeriesMenu, SeriesQuickTools } from "@/components/SeriesActions";
@@ -30,33 +31,29 @@ export function SeriesCard({ communityId, s }: { communityId: string; s: SeriesC
   const two = s.sides.length === 2 && s.wins;
   const lead = two && s.wins![0] !== s.wins![1] ? (s.wins![0] > s.wins![1] ? 0 : 1) : -1;
   return (
-    <article className={`sr-card${state.kind === "won" ? " won" : ""}`} data-state={state.kind}>
-      <div className="sr-card-head">
-        <div className="sr-badges">
-          {s.sides.slice(0, 4).map((x) => <SideBadge key={x.name} name={x.name} mine={x.mine} size="sm" />)}
-          {s.sides.length > 4 && <span className="sr-more">+{s.sides.length - 4}</span>}
-        </div>
-        <div className="sr-title">
-          <Link href={href} className="sr-name">{s.name}</Link>
-          <small>{matchesText(s.matchCount)} · {formatShort(s.format, s.bestOf)}</small>
-        </div>
-        <div className="sr-tools">
-          <SeriesQuickTools communityId={communityId} series={ref} />
-          <SeriesMenu communityId={communityId} series={ref} />
-        </div>
+    <article className={`card sr-card ts-series${state.kind === "won" ? " won" : ""}`} data-state={state.kind}>
+      <div className="ts-tagrow">
+        <OpenChip open={s.open} />
+        <small className="ts-sum">{formatShort(s.format, s.bestOf)} · {matchesText(s.matchCount)}</small>
+        <SeriesQuickTools communityId={communityId} series={ref} />
+        <SeriesMenu communityId={communityId} series={ref} />
       </div>
+      <Link href={href} className="sr-name">{s.name}</Link>
       {two ? (
         <div className="sr-score" aria-label={`${s.sides[0]!.name} ${s.wins![0]}, ${s.sides[1]!.name} ${s.wins![1]}`}>
-          <SideBadge name={s.sides[0]!.name} mine={s.sides[0]!.mine} size="md" />
+          <SideBadge name={s.sides[0]!.name} mine={s.sides[0]!.mine} size="sm" />
           <b className={lead === 0 ? "lead" : undefined}>{s.wins![0]}</b>
           <small>{scoreWord(s.wins!, s.counted)}</small>
           <b className={lead === 1 ? "lead" : undefined}>{s.wins![1]}</b>
-          <SideBadge name={s.sides[1]!.name} mine={s.sides[1]!.mine} size="md" />
+          <SideBadge name={s.sides[1]!.name} mine={s.sides[1]!.mine} size="sm" />
         </div>
       ) : (
-        <p className="sr-line">{s.line}</p>
+        <>
+          <div className="ts-badges">{s.sides.slice(0, 4).map((x) => <SideBadge key={x.name} name={x.name} mine={x.mine} size="sm" />)}{s.sides.length > 4 && <span className="sr-more">+{s.sides.length - 4}</span>}</div>
+          <p className="sr-line">{s.line}</p>
+        </>
       )}
-      <div className="sr-chips"><OpenChip open={s.open} /><StatePill state={state} /></div>
+      <div className="sr-chips"><StatePill state={state} /></div>
     </article>
   );
 }
@@ -71,7 +68,7 @@ export default function SeriesList({ communityId, items }: { communityId: string
       <div className="sr-seg" role="group" aria-label="Show series">
         {SEGMENTS.map((x) => (
           <button key={x.key} type="button" className={seg === x.key ? "on" : undefined} aria-pressed={seg === x.key} onClick={() => setSeg(x.key)}>
-            {x.label} <span className="sr-n">{counts[x.key]}</span>
+            {x.label} {counts[x.key]}
           </button>
         ))}
       </div>
@@ -89,7 +86,7 @@ export default function SeriesList({ communityId, items }: { communityId: string
       ) : (
         <div className="sr-grid">{shown.map((s) => <SeriesCard key={s.id} communityId={communityId} s={s} />)}</div>
       )}
-      <Link href={`/c/${communityId}/series/new`} className="btn gold sr-fab"><IconPlus /> New series</Link>
+      <Link href={`/c/${communityId}/series/new`} className="btn gold small sr-fab"><IconPlus size={16} /> New series</Link>
     </div>
   );
 }

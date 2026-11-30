@@ -1,0 +1,97 @@
+/* Shared blocks of the drawing (Indoor_Khelo_Redesign), used by Dk.tsx. Sizes: the drawing's px at a 15px root. */
+
+.dk-chev { flex: 0 0 auto; }
+.dk-grow { flex: 1; min-width: 0; }
+
+/* bordered list of rows */
+.dk-list { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.dk-row { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 11px; border-bottom: 1px solid var(--line); color: var(--white); }
+.dk-row:last-child { border-bottom: 0; }
+.dk-row.on { background: var(--me); }
+.dk-row b { display: block; overflow-wrap: anywhere; }
+.dk-row small { display: block; font-size: 0.83rem; color: var(--mute); overflow-wrap: anywhere; }
+.dk-link { min-height: 48px; }
+.dk-link:hover { background: var(--card2); }
+.dk-kv dt { flex: 1; min-width: 0; color: var(--mute); }
+.dk-kv dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; max-width: 70%; }
+
+/* folded section */
+.dk-more { border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.dk-more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 11px; font-weight: 600; color: var(--gold-text); }
+.dk-more > summary::-webkit-details-marker { display: none; }
+.dk-more > summary::after { content: "▾"; margin-left: auto; padding-left: 6px; }
+.dk-more[open] > summary::after { content: "▴"; }
+.dk-more > summary b { color: var(--white); }
+.dk-more > div { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+.dk-more > div > p { margin: 0; }
+
+/* number strip */
+.dk-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 8px 0; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.dk-strip div { display: flex; flex-direction: column-reverse; min-width: 0; }
+.dk-strip dt { font-size: 0.74rem; color: var(--mute); }
+.dk-strip dd { margin: 0; font-family: var(--font-num); font-weight: 700; font-size: 1.47rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* section heading */
+.dk-sec { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 3px; padding: 0 2px; }
+.dk-sec h2 { font-size: 0.87rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute); }
+.dk-sec a, .dk-sec button { color: var(--gold-text); font-weight: 600; font-size: 0.87rem; }
+
+/* steps */
+.dk-steps { display: flex; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.dk-steps li { flex: 1; min-width: 0; font-size: 0.74rem; font-weight: 600; color: var(--mute); }
+.dk-steps li::before { content: ""; display: block; height: 4px; border-radius: 3px; background: var(--card2); margin-bottom: 3px; }
+.dk-steps li.done::before { background: var(--green); }
+.dk-steps li.on { color: var(--white); }
+.dk-steps li.on::before { background: var(--gold); }
+
+/* a form screen: the buttons sit at the bottom of the screen and stay there while the page scrolls */
+.dk-form { display: flex; flex-direction: column; flex: 1; gap: 10px; min-width: 0; }
+.dk-foot {
+  position: sticky; bottom: 0; z-index: 15; display: flex; gap: 8px; margin: auto calc(-1 * var(--gutter)) 0;
+  padding: 8px var(--gutter) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--line);
+}
+.dk-foot > * { flex: 1 1 0; min-width: 0; }
+.dk-foot > .btn { margin: 0; }
+.app.has-nav .dk-foot { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); padding-bottom: 8px; }
+.app:not(.has-nav) .dk-foot:last-child { margin-bottom: calc(-1 * max(20px, env(safe-area-inset-bottom, 0px))); }
+@media (min-width: 640px) { .app.has-nav .dk-foot { bottom: 0; } }
+
+/* task screens: no bottom bar on a phone */
+@media (max-width: 639px) {
+  body:has(.app.dk-task) .nav { display: none; }
+  .app.has-nav.dk-task { padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+  .app.has-nav.dk-task .dk-foot { bottom: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .app.has-nav.dk-task .dk-foot:last-child { margin-bottom: calc(-1 * max(20px, env(safe-area-inset-bottom, 0px))); }
+}
+
+/* notes */
+.dk-note { border: 1px solid var(--line); border-left: 3px solid var(--blue-line); border-radius: 6px; background: var(--card); padding: 8px 10px; font-size: 0.9rem; }
+.dk-note.gold { border-left-color: var(--gold); }
+.dk-note.green { border-left-color: var(--green-line); }
+.dk-note.red { border-left-color: var(--red-line); }
+
+/* centred message */
+.dk-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 40px 14px; }
+.dk-empty h2 { font-size: 1rem; }
+.dk-empty p { margin: 0; color: var(--mute); max-width: 34ch; }
+.dk-empty .btn { width: auto; margin-top: 6px; }
+
+/* a field as drawn: small label above, the control below, a hint under it */
+.dk-field { display: block; min-width: 0; }
+.dk-field > span, .dk-field > label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--mute); margin-bottom: 3px; }
+.dk-field > small { display: block; font-size: 0.83rem; color: var(--mute); margin-top: 3px; }
+.dk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* filter chips in one line that swipes */
+.dk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dk-chips.one { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px 0; margin: -5px 0; }
+.dk-chips.one > * { flex: 0 0 auto; }
+.dk-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--white); font-weight: 600; font-size: 0.87rem; white-space: nowrap; }
+.dk-chip::after { content: ""; position: absolute; inset: -5px 0; }
+.dk-chip.on, .dk-chip[aria-pressed="true"], .dk-chip[aria-checked="true"] { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+
+/* the square tick box on the right of a pickable row */
+.dk-tick { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 6px; border: 1.5px solid var(--mute); display: inline-grid; place-items: center; }
+.dk-tick svg { visibility: hidden; }
+.on > .dk-tick, input:checked ~ .dk-tick { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+.on > .dk-tick svg, input:checked ~ .dk-tick svg { visibility: visible; }

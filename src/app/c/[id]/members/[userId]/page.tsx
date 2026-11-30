@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Frame from "@/components/Frame";
-import ManageMember from "@/components/ManageMember";
-import { countAdmins } from "@/lib/b3Data";
-import { getMembership, isUuid, requireAdmin } from "@/lib/community";
-import { one } from "@/lib/db";
+import MembersList from "@/components/MembersList";
+import SectionTabs from "@/components/SectionTabs";
+import { listAllApprovedMembers, memberFigures } from "@/lib/b3Data";
+import { getMembership, isUuid, listPending, requireAdmin } from "@/lib/community";
 import { requireAcceptedUser } from "@/lib/session";
 import "@/components/b3.css";
 
 export const metadata: Metadata = { title: "Manage member" };
 
-// Admin only (checked here on the server). The actions themselves are checked again in the server actions.
+// The Members table with this person's pop-up open. Admin only (checked here on the server); the actions themselves are
+// checked again in the server actions.
 export default async function ManageMemberPage({
   params,
   searchParams,
@@ -25,23 +26,25 @@ export default async function ManageMemberPage({
   const { community } = await requireAdmin(id, me.id);
   const m = await getMembership(id, userId);
   if (!m || m.status !== "approved") notFound();
-  const person = await one<{ name: string }>("select name from app_user where id = $1", [userId]);
-  const adminCount = await countAdmins(id);
+  const [members, figures, pending] = await Promise.all([listAllApprovedMembers(id), memberFigures(id), listPending(id)]);
 
   return (
-    <Frame communityId={id} title="Manage member" back={`/c/${id}/members`}>
-      <ManageMember
+    <Frame communityId={id} title="Community">
+      <SectionTabs communityId={id} section="community" current="members" />
+      <MembersList
+        members={members}
+        figures={figures}
+        pending={pending.length}
+        meId={me.id}
+        isAdmin
         communityId={id}
         communityName={community.name}
-        userId={userId}
-        name={person?.name ?? "Member"}
-        role={m.role}
-        number={m.player_number}
-        isSelf={userId === me.id}
-        adminCount={adminCount}
-        initialError={error}
-        initialDone={done === "number"}
-        autoOpen={wants === "role" || wants === "number" || wants === "remove" ? wants : undefined}
+        open={{
+          userId,
+          error,
+          done: done === "number",
+          wants: wants === "role" || wants === "number" || wants === "remove" ? wants : undefined,
+        }}
       />
     </Frame>
   );

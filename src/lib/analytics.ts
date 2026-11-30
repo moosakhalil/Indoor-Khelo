@@ -64,7 +64,7 @@ export function compareCareers(a: Career, b: Career): CompareRow[] {
 }
 
 /* ---------- 3. batter v bowler ---------- */
-export type DuelRow = { opponentUserId: string; name: string; balls: number; runs: number; dismissals: number; dots: number; strikeRate: number | null };
+export type DuelRow = { opponentUserId: string; name: string; balls: number; runs: number; dismissals: number; dots: number; fours: number; sixes: number; strikeRate: number | null };
 
 /** How a batter does against each bowler (members only; guests have no career). Only balls faced count; a wide is not a ball faced. */
 export function batterVsBowler(rows: StateRow[], userId: string): DuelRow[] {
@@ -76,10 +76,12 @@ export function batterVsBowler(rows: StateRow[], userId: string): DuelRow[] {
         if (userOf(s, r.striker) !== userId || r.extra === "wide") continue;
         const bu = userOf(s, r.bowler);
         if (!bu) continue;
-        const d = by.get(bu) ?? { opponentUserId: bu, name: s.players[r.bowler]!.name, balls: 0, runs: 0, dismissals: 0, dots: 0, strikeRate: null };
+        const d = by.get(bu) ?? { opponentUserId: bu, name: s.players[r.bowler]!.name, balls: 0, runs: 0, dismissals: 0, dots: 0, fours: 0, sixes: 0, strikeRate: null };
         d.balls++;
         d.runs += r.batRuns;
         if (r.counted && r.batRuns === 0) d.dots++;
+        if (r.batRuns === 4) d.fours++;
+        if (r.batRuns === 6) d.sixes++;
         if (wicketForBowler(r) && r.out === r.striker) d.dismissals++;
         by.set(bu, d);
       }
@@ -98,10 +100,12 @@ export function bowlerVsBatters(rows: StateRow[], userId: string): DuelRow[] {
         if (userOf(s, r.bowler) !== userId || r.extra === "wide") continue;
         const bu = userOf(s, r.striker);
         if (!bu) continue;
-        const d = by.get(bu) ?? { opponentUserId: bu, name: s.players[r.striker]!.name, balls: 0, runs: 0, dismissals: 0, dots: 0, strikeRate: null };
+        const d = by.get(bu) ?? { opponentUserId: bu, name: s.players[r.striker]!.name, balls: 0, runs: 0, dismissals: 0, dots: 0, fours: 0, sixes: 0, strikeRate: null };
         d.balls++;
         d.runs += r.batRuns;
         if (r.counted && r.batRuns === 0) d.dots++;
+        if (r.batRuns === 4) d.fours++;
+        if (r.batRuns === 6) d.sixes++;
         if (wicketForBowler(r) && r.out === r.striker) d.dismissals++;
         by.set(bu, d);
       }
@@ -200,7 +204,7 @@ export function ballsToFifty(inn: InningsState, entryId: string): number | null 
   return null;
 }
 
-export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; streaks: { team: string; length: number }[] } {
+export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; streaks: { team: string; length: number; now: number }[] } {
   let high: { runs: number; balls: number; notOut: boolean; name: string; userId: string; matchId: string; opp: string } | null = null;
   let bowl: { wickets: number; runs: number; balls: number; name: string; userId: string; matchId: string } | null = null;
   let fifty: { balls: number; runs: number; name: string; userId: string; matchId: string } | null = null;
@@ -248,7 +252,7 @@ export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; strea
   const streaks = Array.from(results.values()).map((e) => {
     let best = 0, cur = 0;
     for (const r of e.list) { cur = r === "loss" ? 0 : cur + 1; best = Math.max(best, cur); }
-    return { team: e.name, length: best };
+    return { team: e.name, length: best, now: cur };
   }).filter((x) => x.length > 0).sort((a, b) => b.length - a.length || a.team.localeCompare(b.team));
 
   const lines: RecordLine[] = [

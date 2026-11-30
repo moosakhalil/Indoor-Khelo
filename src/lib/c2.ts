@@ -64,6 +64,13 @@ export function quickDates(sourceIso: string | null, now: Date): { nextWeek: { v
   return { nextWeek, tomorrow: { value: tv, label: `Tomorrow, ${clock(h, mi)}` } };
 }
 
+/** "Now" and, before 8 pm, "Tonight" for a rematch. */
+export function soonDates(now: Date): { value: string; label: string }[] {
+  const out = [{ label: "Now", value: toLocalString(now) }];
+  if (now.getHours() < 20) out.push({ label: "Tonight, 8:00 pm", value: toLocalString(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 20, 0)) });
+  return out;
+}
+
 /* ---------- plan several: the rows ---------- */
 export type SevRow = { id: string; when: string; venue: string; preset: string; custom: string };
 export const newRow = (id: string, over: Partial<SevRow> = {}): SevRow => ({ id, when: "", venue: "", preset: "6", custom: "", ...over });

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import CnNumberPicker from "@/components/CnNumberPicker";
 import CnTopBar from "@/components/CnTopBar";
+import { Steps } from "@/components/Dk";
 import { getCommunity, getMembership, takenNumbers } from "@/lib/community";
 import { liveMatchFor } from "@/lib/cnData";
+import { ALL_NUMBERS } from "@/lib/cn";
 import { requireAcceptedUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Your player number" };
@@ -21,30 +23,25 @@ export default async function NumberPage({ params, searchParams }: { params: Pro
   const taken = await takenNumbers(id);
   const changing = m.player_number !== null;
   const live = await liveMatchFor(id, user.id);
+  const free = ALL_NUMBERS.length - new Set(taken.filter((n) => n !== m.player_number)).size;
   return (
-    <main className="app cn-page cn-wide">
-      <CnTopBar back={changing ? `/c/${id}/profile` : undefined} />
-      {isNew === "1" && (
-        <ol className="cn-progress" aria-label="Setting up your community">
-          <li className="done"><i aria-hidden="true" /><span>1 Community</span></li>
-          <li className="now" aria-current="step"><i aria-hidden="true" /><span>2 Player number</span></li>
-          <li className="later"><i aria-hidden="true" /><span>3 Invite friends</span></li>
-        </ol>
-      )}
-      <h1 className="cn-h1">{changing ? "Change your number" : "Pick your player number"}</h1>
-      <p className="muted cn-intro">
-        {changing
-          ? "Only free numbers can be picked. Your old number is free for others straight away, and past matches keep the number you used."
-          : `Every member needs a number from 1 to 99, so this step cannot be skipped. First come, first served: crossed-out numbers are already taken in ${community.name}. You can change it later.`}
-      </p>
-      <CnNumberPicker
-        communityId={id}
-        taken={taken}
-        mine={m.player_number}
-        isNew={isNew === "1"}
-        liveMatch={live ? { title: live.title } : null}
-        keepHref={changing ? `/c/${id}/profile` : undefined}
-      />
+    <main className="app ft6-app">
+      <CnTopBar title={changing ? "Change your number" : "Pick your number"} sub={`${free} free`} back={changing ? `/c/${id}/profile` : undefined} />
+      <div className="ft6-body">
+        {(isNew === "1" || !changing) && <Steps steps={isNew === "1" ? ["Name", "Number", "Invite"] : ["Community", "Number", "How you play"]} at={1} />}
+        <CnNumberPicker
+          communityId={id}
+          taken={taken}
+          mine={m.player_number}
+          isNew={isNew === "1"}
+          name={user.name}
+          liveMatch={live ? { title: live.title } : null}
+          keepHref={changing ? `/c/${id}/profile` : undefined}
+          note={changing
+            ? "Only free numbers can be picked. Your old number is free for others straight away, and past matches keep the number you used."
+            : `Every member needs a number from 1 to 99, so this step cannot be skipped. First come, first served: crossed-out numbers are already taken in ${community.name}. You can change it later.`}
+        />
+      </div>
     </main>
   );
 }

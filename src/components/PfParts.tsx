@@ -1,99 +1,89 @@
 // Phase F5: shared pieces of My profile, Edit my profile and the Player page. Plain markup (no hooks), so a server page can use them
 // and the edit form can use the same card as a live preview.
 import Link from "next/link";
+import { AwardTags } from "@/components/Awards";
 import PfIcon from "@/components/PfIcons";
 import Shirt from "@/components/Shirt";
 import TeamBadge from "@/components/TeamBadge";
-import { fmt, type Career, type MatchLine } from "@/lib/career";
+import type { MatchLine } from "@/lib/career";
 import { oversText } from "@/lib/engine/engine";
 import "./pf.css";
-
-const n1 = (v: number | null) => fmt(v, { decimals: 1 });
-const n2 = (v: number | null) => fmt(v, { decimals: 2 });
 
 export const pfDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /* ---------- the player card ---------- */
 export type PfTeam = { id: string; name: string; mine?: boolean };
 
+/** Role, hand, position and bowling as chips. */
+function PfChipRow({ role, hand, position, bowling }: { role: string | null; hand: string | null; position: string | null; bowling: string | null }) {
+  return (
+    <div className="pf-chips">
+      {role ? <span className="pf-chip role">{role}</span> : <span className="pf-chip quiet">Role not set</span>}
+      {hand && <span className="pf-chip">{hand}</span>}
+      {position && <span className="pf-chip">{position}</span>}
+      {bowling && <span className="pf-chip">{bowling}</span>}
+    </div>
+  );
+}
+
+function PfTeamList({ communityId, teams }: { communityId: string; teams: PfTeam[] }) {
+  if (teams.length === 0) return <p className="pf-noteam">Not in a team yet</p>;
+  return (
+    <ul className="pf-teams" aria-label="Teams">
+      {teams.map((t) => (
+        <li key={t.id}>
+          <Link href={`/c/${communityId}/teams/${t.id}`} className={`pf-team${t.mine ? " mine" : ""}`}>
+            <TeamBadge name={t.name} size="sm" />
+            <span>{t.name}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * The broadcast-style player card: the gold shirt (number and initials), the name, the role and hand chips, the team badges
- * and, only for the owner, a pencil to edit. The faded number behind is decoration.
+ * The player card, as drawn: a small gold shirt (number and initials), the name, one line under it, the award tags and the
+ * three-dots menu. Without `compact` (the preview on Edit profile) the chips and teams sit inside the card.
  */
 export function PfPlayerCard({
-  communityId, name, number, isMe, subtitle, role, hand, position, bowling, teams, editHref, label = "Player",
+  communityId, name, number, subtitle, role, hand, position, bowling, teams, label = "Player", awards, menu, compact,
 }: {
-  communityId: string; name: string; number: number | null; isMe?: boolean; subtitle?: string;
+  communityId: string; name: string; number: number | null; subtitle?: string;
   role: string | null; hand: string | null; position: string | null; bowling: string | null;
-  teams: PfTeam[]; editHref?: string; label?: string;
+  teams: PfTeam[]; label?: string;
+  /** Player of the Match and Player of the Series tags under the name. */
+  awards?: { pom: number; series: number };
+  /** The three-dots menu on the right. */
+  menu?: React.ReactNode;
+  /** Chips and teams are drawn by PfAbout instead, so the tabs are higher up. */
+  compact?: boolean;
 }) {
   return (
     <section className="pf-card" aria-label={label}>
-      <span className="pf-ghostnum" aria-hidden="true">{number ?? ""}</span>
       <div className="pf-card-top">
         <Shirt number={number} size="big" name={name} />
         <div className="pf-card-id">
-          <div className="pf-card-name">
-            <h2>{name}{isMe ? " (you)" : ""}</h2>
-            {editHref && <Link href={editHref} className="pf-pencil" aria-label="Edit my profile"><PfIcon name="pencil" size={18} /></Link>}
-          </div>
+          <h2><span className="pl">{name}</span></h2>
           {subtitle && <p className="pf-sub">{subtitle}</p>}
-          <div className="pf-chips">
-            {role ? <span className="pf-chip role">{role}</span> : <span className="pf-chip quiet">Role not set</span>}
-            {hand && <span className="pf-chip">{hand}</span>}
-            {position && <span className="pf-chip">{position}</span>}
-            {bowling && <span className="pf-chip">{bowling}</span>}
-          </div>
+          {awards && <AwardTags pom={awards.pom} series={awards.series} />}
         </div>
+        {menu}
       </div>
-      {teams.length === 0 ? (
-        <p className="pf-noteam">Not in a team yet</p>
-      ) : (
-        <ul className="pf-teams" aria-label="Teams">
-          {teams.map((t) => (
-            <li key={t.id}>
-              <Link href={`/c/${communityId}/teams/${t.id}`} className={`pf-team${t.mine ? " mine" : ""}`}>
-                <TeamBadge name={t.name} size="sm" />
-                <span>{t.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!compact && <div className="pf-card-more"><PfChipRow role={role} hand={hand} position={position} bowling={bowling} /><PfTeamList communityId={communityId} teams={teams} /></div>}
     </section>
   );
 }
 
-/* ---------- career strip ---------- */
-export type PfTile = { key: string; label: string; value: string; sub: string; hi?: boolean };
-
-/** The six headline numbers. Every figure comes from careerOf (nothing is worked out here). */
-export function careerTiles(c: Career): PfTile[] {
-  const b = c.batting, w = c.bowling;
-  return [
-    { key: "matches", label: "Matches", value: String(c.matches), sub: `${c.record.won} won` },
-    { key: "runs", label: "Runs", value: String(b.runs), sub: `HS ${b.highest ? `${b.highest.score}${b.highest.notOut ? "*" : ""}` : "–"}`, hi: true },
-    { key: "avg", label: "Bat avg", value: b.average === null ? "–" : n2(b.average), sub: `${n1(b.strikeRate)} SR` },
-    { key: "wickets", label: "Wickets", value: String(w.wickets), sub: `Best ${w.best ? `${w.best.wickets}/${w.best.runs}` : "–"}`, hi: true },
-    { key: "economy", label: "Economy", value: n2(w.economy), sub: `${oversText(w.balls, w.bpo)} ov` },
-    { key: "pom", label: "Player of the Match", value: String(c.awards.count), sub: `${c.awards.points} pts` },
-  ];
-}
-
-export function PfCareerStrip({ career, title, fullHref }: { career: Career; title: string; fullHref?: string }) {
+/** "About and filters": the chips, the teams and whatever else belongs to the player, behind one row. */
+export function PfAbout({ communityId, title = "About and filters", open, role, hand, position, bowling, teams, children }: {
+  communityId: string; title?: string; open?: boolean; role: string | null; hand: string | null; position: string | null; bowling: string | null; teams: PfTeam[]; children?: React.ReactNode;
+}) {
   return (
-    <section className="pf-box" aria-label={title}>
-      <div className="pf-box-head"><h2>{title}</h2>{fullHref && <Link href={fullHref} className="pf-link">Full stats</Link>}</div>
-      <div className="pf-tiles">
-        {careerTiles(career).map((t) => (
-          <div key={t.key} className={`pf-tile${t.hi ? " hi" : ""}`}>
-            <b>{t.value}</b>
-            <span className="pf-tl">{t.label}</span>
-            <small>{t.sub}</small>
-          </div>
-        ))}
-      </div>
-    </section>
+    <details className="pf-about" open={open || undefined}>
+      <summary>{title}</summary>
+      <div><PfChipRow role={role} hand={hand} position={position} bowling={bowling} /><PfTeamList communityId={communityId} teams={teams} />{children}</div>
+    </details>
   );
 }
 

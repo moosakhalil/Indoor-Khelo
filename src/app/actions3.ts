@@ -73,7 +73,7 @@ export async function createTeamAction(_prev: FormState, formData: FormData): Pr
   if (res.outcome === "name_taken") return { fieldErrors: { name: "A team with this name already exists in this community." }, error: "Please fix the highlighted fields." };
   if (res.outcome === "forbidden") return { error: "Only members of this community can create teams." };
   if (res.outcome === "bad_person") return { error: "The captain and vice-captain must be members of this community." };
-  revalidatePath(`/c/${communityId}/teams`);
+  revalidatePath(`/c/${communityId}`, "layout");
   redirect(`/c/${communityId}/teams/${res.id}/squad?new=1`);
 }
 
@@ -89,7 +89,7 @@ export async function updateTeamAction(_prev: FormState, formData: FormData): Pr
   if (outcome === "forbidden") return { error: "Only members of this community can change teams." };
   if (outcome === "not_found") return { error: "That team no longer exists." };
   if (outcome === "bad_person") return { error: "The captain and vice-captain must be members of this community." };
-  revalidatePath(`/c/${communityId}/teams`, "layout");
+  revalidatePath(`/c/${communityId}`, "layout");
   return { message: "Saved." };
 }
 

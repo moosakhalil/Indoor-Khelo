@@ -305,17 +305,18 @@ const free: FreeMatch[] = [
 ];
 const pvStart = () => screen.getAllByLabelText("Preview")[0]!;
 const pvGroup = () => screen.getAllByLabelText("Preview")[1]!;
-const addTeam = (id: string) => {
-  fireEvent.click(screen.getAllByRole("button", { name: /^Add team \d$/ })[0]!);
-  fireEvent.change(screen.getByLabelText(/choose a team/i), { target: { value: id } });
-};
+// New series: a team is picked by tapping its chip; "+ Other" opens the box for a match-only name.
+const addTeam = (id: string) => { fireEvent.click(screen.getByRole("button", { name: teams.find((t) => t.id === id)!.name })); };
+const openOther = () => { fireEvent.click(screen.getByRole("button", { name: "+ Other" })); };
+const typeOther = (name: string) => { openOther(); fireEvent.change(screen.getByLabelText("Match-only team name"), { target: { value: name } }); fireEvent.click(screen.getByRole("button", { name: "Add" })); };
 
 describe("New series: Start a series", () => {
-  it("blank: four empty rows with Add, open-ended format, a preview that says to choose 2 teams, and the real hints", () => {
+  it("blank: a chip for every team plus Other, open format, a preview that says to choose 2 teams, and the real hints", () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
-    expect(screen.getAllByRole("button", { name: /^Add team \d$/ })).toHaveLength(4);
-    expect(screen.getByText("Teams (at least 2, up to 6 here)")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Open-ended" }).getAttribute("aria-checked")).toBe("true");
+    for (const t of teams) expect(screen.getByRole("button", { name: t.name }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "+ Other" })).toBeTruthy();
+    expect(screen.getByText("Teams (2 to 6)")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Open" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("No fixed number of matches. Ranked on points.")).toBeTruthy();
     expect(screen.getByText("You can change the format later, for example from best of 3 to best of 5, and keep playing.")).toBeTruthy();
     const pv = pvStart();
@@ -334,38 +335,36 @@ describe("New series: Start a series", () => {
     fireEvent.click(tabs[0]!);
     expect((screen.getByLabelText("Series name") as HTMLInputElement).value).toBe("Winter Cup");
   });
-  it("a chosen team becomes a badge row with a remove button; the preview follows", () => {
+  it("a chosen team chip stays pressed and tapping it again takes the team out; the preview follows", () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
     addTeam("t-ts"); addTeam("t-rp");
-    expect(screen.getAllByText("Team of this community")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Royal Panthers" }).getAttribute("aria-pressed")).toBe("true");
     const pv = pvStart();
     expect(pv.textContent).toContain("2 teams · open-ended");
     expect(within(pv).getAllByRole("img")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Royal Panthers" }));
-    expect(screen.getAllByText("Team of this community")).toHaveLength(1);
+    addTeam("t-rp");
+    expect(screen.getByRole("button", { name: "Royal Panthers" }).getAttribute("aria-pressed")).toBe("false");
     expect(pv.textContent).toContain("Choose at least 2 teams");
   });
-  it("a team already in the series is not offered again; a match-only name is tagged", () => {
+  it("a match-only name is added from Other and can be taken out again", () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
     addTeam("t-ts");
-    fireEvent.click(screen.getAllByRole("button", { name: /^Add team \d$/ })[0]!);
-    const options = within(screen.getByLabelText(/choose a team/i)).getAllByRole("option").map((o) => o.textContent);
-    expect(options).not.toContain("Thunder Strikers");
-    expect(options).toContain("Royal Panthers");
-    fireEvent.change(screen.getByLabelText(/match-only name/i), { target: { value: "Walk-ins" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add team" }));
-    expect(screen.getByText("Match-only team")).toBeTruthy();
+    typeOther("Walk-ins");
+    expect(screen.getByRole("button", { name: "Remove Walk-ins" }).getAttribute("aria-pressed")).toBe("true");
+    expect(pvStart().textContent).toContain("2 teams · open-ended");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Walk-ins" }));
+    expect(screen.queryByRole("button", { name: "Remove Walk-ins" })).toBeNull();
   });
   it("best of: a stepper that cannot go outside 1 to 21, with the 'first to N wins' line", () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
-    fireEvent.click(screen.getByRole("radio", { name: "Best of a number" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Best of" }));
     const box = screen.getByLabelText("Best of (1 to 21)") as HTMLInputElement;
     expect(box.value).toBe("3");
-    expect(screen.getByText(/first to 2 wins/)).toBeTruthy();
+    expect(screen.getByText(/first to 2 wins/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More matches" }));
     fireEvent.click(screen.getByRole("button", { name: "More matches" }));
     expect(box.value).toBe("5");
-    expect(screen.getByText(/first to 3 wins/)).toBeTruthy();
+    expect(screen.getByText(/first to 3 wins/i)).toBeTruthy();
     fireEvent.change(box, { target: { value: "21" } });
     expect((screen.getByRole("button", { name: "More matches" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(box, { target: { value: "1" } });
@@ -375,10 +374,8 @@ describe("New series: Start a series", () => {
   it("every validation message shows beside its field at once, and nothing is sent to the server", async () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
     fireEvent.change(screen.getByLabelText("Series name"), { target: { value: "A" } });
-    fireEvent.click(screen.getAllByRole("button", { name: /^Add team \d$/ })[0]!);
-    fireEvent.change(screen.getByLabelText(/match-only name/i), { target: { value: "X" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add team" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Best of a number" }));
+    typeOther("X");
+    fireEvent.click(screen.getByRole("radio", { name: "Best of" }));
     fireEvent.change(screen.getByLabelText("Best of (1 to 21)"), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText("Starts (optional)"), { target: { value: "2026-11-30" } });
     fireEvent.change(screen.getByLabelText("Ends (optional)"), { target: { value: "2026-11-01" } });
@@ -406,7 +403,7 @@ describe("New series: Start a series", () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
     fireEvent.change(screen.getByLabelText("Series name"), { target: { value: "Winter Cup 2026" } });
     addTeam("t-ts"); addTeam("t-rp");
-    fireEvent.click(screen.getByRole("radio", { name: "Best of a number" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Best of" }));
     fireEvent.change(screen.getByLabelText("Notes (optional)"), { target: { value: "Prize: a trophy" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create series" })); });
     expect(createSeriesF1Action).toHaveBeenCalledTimes(1);
@@ -419,9 +416,9 @@ describe("New series: Start a series", () => {
     render(wrap(<NewSeries communityId="c1" teams={teams} matches={free} />));
     fireEvent.change(screen.getByLabelText("Series name"), { target: { value: "Street match" } });
     addTeam("t-ts");
-    fireEvent.click(screen.getAllByRole("button", { name: /^Add team \d$/ })[0]!);
-    fireEvent.change(screen.getByLabelText(/match-only name/i), { target: { value: "Walk-ins" } });
-    fireEvent.keyDown(screen.getByLabelText(/match-only name/i), { key: "Enter" });
+    openOther();
+    fireEvent.change(screen.getByLabelText("Match-only team name"), { target: { value: "Walk-ins" } });
+    fireEvent.keyDown(screen.getByLabelText("Match-only team name"), { key: "Enter" });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create series" })); });
     const fd = vi.mocked(createSeriesF1Action).mock.calls[0]![1] as FormData;
     expect([fd.get("side1Team"), fd.get("side1Name")]).toEqual(["", "Walk-ins"]);
@@ -435,7 +432,7 @@ describe("New series: Start a series", () => {
     expect(document.body.textContent).toContain("A series with this name already exists in this community.");
     expect(document.body.textContent).toContain("Please fix the highlighted fields.");
     expect((screen.getByLabelText("Series name") as HTMLInputElement).value).toBe("Winter Cup 2026");
-    expect(screen.getAllByText("Team of this community")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Royal Panthers" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByLabelText("Series name").getAttribute("aria-invalid")).toBe("true");
   });
   it("saving: the button is disabled and reads 'Saving…' (no second tap)", async () => {
@@ -460,15 +457,15 @@ describe("New series: Group matches I have", () => {
   const boxes = () => screen.getAllByRole("checkbox") as HTMLInputElement[];
   it("rows show both badges, the date and a state chip; the button counts what is ticked and is off at zero", () => {
     open();
-    expect(screen.getByText("5 free matches")).toBeTruthy();
+    expect(screen.getByText(/^5 free matches/)).toBeTruthy();
     const row = screen.getByLabelText("Select Thunder Strikers v Desert Falcons").closest("label")!;
     expect(within(row).getAllByRole("img")).toHaveLength(2);
     expect(row.textContent).toContain("Sat, 22 Nov, 8:00 pm");
     expect(row.textContent).toContain("Completed");
-    const go = screen.getByRole("button", { name: "Group into a series" }) as HTMLButtonElement;
+    const go = screen.getByRole("button", { name: "Group matches" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     fireEvent.click(boxes()[0]!); fireEvent.click(boxes()[2]!);
-    expect(screen.getByRole("button", { name: "Group into a series (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Group 2 matches" })).toBeTruthy();
   });
   it("the preview shows the badges of every team found in the ticked matches and the automatic name", () => {
     open();
@@ -488,21 +485,21 @@ describe("New series: Group matches I have", () => {
     open();
     fireEvent.click(boxes()[1]!); fireEvent.click(boxes()[3]!);
     fireEvent.change(screen.getByLabelText("Series name (optional)"), { target: { value: "Mix" } });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Group into a series (2)" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Group 2 matches" })); });
     const fd = vi.mocked(groupMatchesF1Action).mock.calls[0]![1] as FormData;
     expect(fd.getAll("match")).toEqual(["g2", "g4"]);
     expect([fd.get("communityId"), fd.get("name")]).toEqual(["c1", "Mix"]);
     expect(screen.getByRole("alert").textContent).toContain("A match can be in only one series. One of the matches you chose is already in another series.");
     expect(boxes()[1]!.checked).toBe(true);
     expect(boxes()[3]!.checked).toBe(true);
-    expect(screen.getByRole("button", { name: "Group into a series (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Group 2 matches" })).toBeTruthy();
   });
   it("a ticked match hidden by the status filter is still sent", async () => {
     open();
     fireEvent.click(boxes()[0]!); // completed
-    fireEvent.change(screen.getByLabelText("Filter by status"), { target: { value: "scheduled" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Filter by status" })).getByRole("button", { name: "Scheduled" }));
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Group into a series (1)" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Group 1 match" })); });
     const fd = vi.mocked(groupMatchesF1Action).mock.calls[0]![1] as FormData;
     expect(fd.getAll("match")).toEqual(["g1"]);
   });
@@ -515,7 +512,7 @@ describe("New series: Group matches I have", () => {
     expect(screen.getByText("No matches are free to group")).toBeTruthy();
     expect(document.body.textContent).toContain("Every match is already in a series or was cancelled or abandoned.");
     expect(screen.getByRole("link", { name: /New match/ }).getAttribute("href")).toBe("/c/c1/matches/new");
-    expect((screen.getByRole("button", { name: "Group into a series" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Group matches" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -533,10 +530,11 @@ describe("Edit series", () => {
     expect(document.body.textContent).toContain("A team that already has matches in this series cannot be taken out");
     expect(document.body.textContent).toContain("Changing the format never changes the record.");
     expect((screen.getByLabelText("Best of (1 to 21)") as HTMLInputElement).value).toBe("3");
-    expect(screen.getByText(/first to 2 wins/)).toBeTruthy();
+    expect(screen.getByText(/first to 2 wins/i)).toBeTruthy();
     expect((screen.getByLabelText("Notes (optional)") as HTMLTextAreaElement).value).toBe("Winner takes the trophy.");
     expect(screen.getByText("26/60")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "+ Other" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
   });
   it("a team without matches can still be removed; a locked one never", () => {
     edit([...locked2, { teamId: "t-df", name: "Desert Falcons", locked: false }]);
@@ -549,18 +547,18 @@ describe("Edit series", () => {
     fireEvent.click(screen.getByRole("button", { name: "More matches" }));
     fireEvent.click(screen.getByRole("button", { name: "More matches" }));
     expect((screen.getByLabelText("Best of (1 to 21)") as HTMLInputElement).value).toBe("5");
-    expect(screen.getByText(/first to 3 wins/)).toBeTruthy();
+    expect(screen.getByText(/first to 3 wins/i)).toBeTruthy();
     expect(pvStart().textContent).toContain("2 teams · best of 5");
   });
   it("a tournament (open-ended, four teams, all locked): adding a fifth team is allowed", async () => {
     edit(four.map((s) => ({ teamId: s.teamId, name: s.name, locked: true })), { format: "open", bestOf: null, name: "Winter Cup 2026" });
     expect(screen.getAllByText("Locked")).toHaveLength(4);
-    expect(screen.getByRole("radio", { name: "Open-ended" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getAllByRole("button", { name: /^Add team \d$/ })[0]!);
-    fireEvent.change(screen.getByLabelText(/match-only name/i), { target: { value: "Walk-ins" } });
+    expect(screen.getByRole("radio", { name: "Open" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Add team" }));
+    fireEvent.change(screen.getByLabelText("Match-only team name"), { target: { value: "Walk-ins" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(pvStart().textContent).toContain("5 teams · open-ended");
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save changes" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
     const fd = vi.mocked(updateSeriesF1Action).mock.calls[0]![1] as FormData;
     expect([fd.get("seriesId"), fd.get("side4Team"), fd.get("side4Name"), fd.get("side0Team")]).toEqual(["s2", "", "Walk-ins", "t-ts"]);
   });
@@ -568,7 +566,7 @@ describe("Edit series", () => {
     const reason = "Royal Panthers is not a team of this series. It already has matches in this series, so it cannot be taken out.";
     vi.mocked(updateSeriesF1Action).mockImplementation(async () => ({ fieldErrors: { sides: reason }, error: "Please fix the highlighted fields." }));
     edit(locked2);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save changes" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
     expect(document.body.textContent).toContain(reason);
     expect(document.body.textContent).toContain("Please fix the highlighted fields.");
     const rp = screen.getByText("Royal Panthers").closest(".sr-slot")!;
@@ -673,8 +671,9 @@ describe("Series page", () => {
     expect(hero().textContent).toContain("Royal Panthers won the series 3–1 (best of 5)");
     expect(hero().textContent).toContain("4 of 5 matches played");
     expect(hero().querySelectorAll(".sr-marks span.on")).toHaveLength(4);
-    expect(screen.getAllByRole("button", { name: "Reopen the series" }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Close the series" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Thunder v Panthers Rivalry" }));
+    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Reopen the series" })).toBeTruthy();
+    expect(within(screen.getByRole("menu")).queryByRole("menuitem", { name: "Close the series" })).toBeNull();
     expect(screen.queryByText(/clinched/)).toBeNull();
   });
   it("four-team tournament: badge stack, points table with rank, badges and bold points; two teams level on points share the rank; your team is ringed", () => {
@@ -683,7 +682,7 @@ describe("Series page", () => {
     expect(hero().textContent).toContain("4 teams · 4 matches");
     expect(within(hero()).getAllByRole("img")).toHaveLength(4);
     const table = screen.getAllByLabelText("Points table")[0]!;
-    const rows = within(table).getAllByRole("row").slice(1);
+    const rows = within(table).getAllByRole("row", { hidden: true }).slice(1);   // the table sits on its own tab
     expect(rows).toHaveLength(4);
     const cell = (r: HTMLElement, i: number) => r.querySelectorAll("td")[i]!.textContent;
     // win 2 points, tie 1 each: Royal Panthers 3 (1 win 1 tie... ), Thunder Strikers 3 — the two on equal points and wins share a rank
@@ -707,20 +706,22 @@ describe("Series page", () => {
     page(view({ sides: [TS, RP], ms: [sm(TS, RP, 1)], error: "That cannot be done in the series' current state." }));
     expect(screen.getByRole("alert").textContent).toContain("That cannot be done in the series' current state.");
   });
-  it("the side column (points table, leaderboard link, notes, close, delete, added by) exists once for the panel and once below the results", () => {
+  it("tabs hold the table, the leaderboard link, notes and who added it; the wide side column keeps close and delete", () => {
     page(view({ sides: [TS, RP], ms: [sm(TS, RP, 1), sm(RP, TS, 1)] }));
-    expect(screen.getAllByRole("link", { name: /Series leaderboard/ })[0]!.getAttribute("href")).toBe("/c/c1/leaderboard?series=s2");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Matches", "Table", "Awards"]);
+    expect(screen.getByRole("link", { name: /Series leaderboard/, hidden: true }).getAttribute("href")).toBe("/c/c1/leaderboard?series=s2");
     expect(document.body.textContent).toContain("Winner takes the trophy at the end of the month.");
     expect(document.body.textContent).toContain("Added by Ali Raza · Changed by Ali Raza (Sat, 22 Nov, 9:10 pm)");
-    expect(document.body.textContent).toContain("Finished with this series?");
-    expect(document.body.textContent).toContain("Closing keeps the record. You can reopen it any time and keep playing.");
     cleanup();
     render(wrap(<div className="sr-panel"><SeriesSide communityId="c1" d={view({ sides: [TS, RP], ms: [sm(TS, RP, 1)] })} /></div>));
     expect(screen.getByText("Delete series")).toBeTruthy();
+    expect(document.body.textContent).toContain("Finished with this series?");
+    expect(document.body.textContent).toContain("Closing keeps the record. You can reopen it any time and keep playing.");
   });
   it("Delete series asks for the whole name and says the matches are kept", async () => {
     page(view({ sides: [TS, RP], ms: [sm(TS, RP, 1), sm(RP, TS, 1)] }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete series…" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Thunder v Panthers Rivalry" }));
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Delete series…" }));
     const dlg = screen.getByRole("alertdialog");
     expect(dlg.textContent).toContain("Delete Thunder v Panthers Rivalry?");
     expect(dlg.textContent).toContain("Deletes the series only. Every match in it (2) is kept, with all its stats.");
@@ -738,12 +739,12 @@ describe("Fixtures and results rows", () => {
     render(wrap(<SeriesMatches communityId="c1" seriesId="s2" fixtures={fx} results={rs} />));
     expect(screen.getByRole("heading", { name: /Fixtures/ }).textContent).toContain("1");
     expect(screen.getByRole("heading", { name: /Results/ }).textContent).toContain("2");
-    const first = screen.getAllByRole("article")[1]!;
+    const first = screen.getAllByRole("article")[0]!;
     expect(within(first).getAllByRole("img")).toHaveLength(2);
     expect(first.textContent).toContain("Thunder Strikers won by 3 wickets");
     expect(first.textContent).toContain("Completed");
     expect(within(first).getByRole("link", { name: "Royal Panthers v Thunder Strikers" }).getAttribute("href")).toBe("/c/c1/matches/m2/report");
-    const sched = screen.getAllByRole("article")[0]!;
+    const sched = screen.getAllByRole("article")[2]!;
     expect(within(sched).getByRole("link").getAttribute("href")).toBe("/c/c1/matches/m3");
     expect(sched.textContent).toContain("Scheduled");
   });
@@ -839,16 +840,14 @@ describe("Add matches to a series", () => {
     fireEvent.click(within(bar).getByRole("button", { name: /Can be added/ }));
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
   });
-  it("the button is off until something is ticked, then counts: 'Add to the series (2)'; the summary shows In the series and Selected", async () => {
+  it("the button is off until something is ticked, then counts: 'Add 2 matches'; the line shows how many are selected and already in it", async () => {
     render(wrap(<AddMatches communityId="c1" series={series} items={avail} />));
-    expect((screen.getByRole("button", { name: "Add to the series" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add matches" }) as HTMLButtonElement).disabled).toBe(true);
     const boxes = screen.getAllByRole("checkbox");
     fireEvent.click(boxes[0]!); fireEvent.click(boxes[2]!);
-    const go = screen.getByRole("button", { name: "Add to the series (2)" }) as HTMLButtonElement;
+    const go = screen.getByRole("button", { name: "Add 2 matches" }) as HTMLButtonElement;
     expect(go.disabled).toBe(false);
-    const sum = screen.getByLabelText("This series");
-    expect(sum.textContent).toContain("3In the series");
-    expect(sum.textContent).toContain("2Selected");
+    expect(document.body.textContent).toContain("2 selected · 3 already in it.");
     await act(async () => { fireEvent.click(go); });
     const fd = vi.mocked(addMatchesF1Action).mock.calls[0]![1] as FormData;
     expect(fd.getAll("match")).toEqual(["a1", "a3"]);
@@ -858,7 +857,7 @@ describe("Add matches to a series", () => {
     vi.mocked(addMatchesF1Action).mockImplementation(async () => ({ error: "A match can be in only one series. One of these is already in another series." }));
     render(wrap(<AddMatches communityId="c1" series={series} items={avail} />));
     fireEvent.click(screen.getAllByRole("checkbox")[1]!);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the series (1)" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add 1 match" })); });
     expect(screen.getByRole("alert").textContent).toContain("A match can be in only one series. One of these is already in another series.");
     expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(true);
   });
@@ -866,14 +865,14 @@ describe("Add matches to a series", () => {
     render(wrap(<AddMatches communityId="c1" series={series} items={avail} />));
     fireEvent.click(screen.getAllByRole("checkbox")[0]!);
     fireEvent.click(screen.getByRole("button", { name: /Cannot be added/ }));
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add to the series (1)" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add 1 match" })); });
     expect((vi.mocked(addMatchesF1Action).mock.calls[0]![1] as FormData).getAll("match")).toEqual(["a1"]);
   });
   it("closed series: the real sentence, a Reopen button right here, and the add button stays off", async () => {
     render(wrap(<AddMatches communityId="c1" series={{ ...series, open: false, name: "Autumn Decider" }} items={avail} />));
     expect(document.body.textContent).toContain("This series is closed. Reopen it to add matches.");
     fireEvent.click(screen.getAllByRole("checkbox")[0]!);
-    expect((screen.getByRole("button", { name: "Add to the series (1)" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add 1 match" }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reopen" })); });
     const fd = vi.mocked(seriesStatusQuietAction).mock.calls[0]![0] as FormData;
     expect([fd.get("seriesId"), fd.get("to")]).toEqual(["s2", "open"]);
@@ -886,7 +885,7 @@ describe("Add matches to a series", () => {
     expect(document.body.textContent).toContain("Create a match first, or use “Play another match in this series” on the series page.");
     expect(screen.getByRole("link", { name: /New match/ }).getAttribute("href")).toBe("/c/c1/matches/new");
     expect(screen.getByRole("link", { name: "Back to series" }).getAttribute("href")).toBe("/c/c1/series/s2");
-    expect((screen.getByRole("button", { name: "Add to the series" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add matches" }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("an old-style address with ?e= shows its message above the list", () => {
     render(wrap(<AddMatches communityId="c1" series={series} items={avail} initialError="Choose at least one match." />));

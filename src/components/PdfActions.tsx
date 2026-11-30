@@ -5,6 +5,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import PdIcon from "@/components/PdIcons";
 import "./pd.css";
+import "./r6.css";
 
 const withParams = (base: string, params: Record<string, string>) => `${base}${base.includes("?") ? "&" : "?"}${new URLSearchParams(params).toString()}`;
 
@@ -101,22 +102,22 @@ export default function PdfActions({ pdfBase, shareUrl, title, fileName = "match
           <p className="pd-desc" id={descId}>{full ? "Everything, including every ball. Usually 4 pages or more." : "Scorecards, Player of the Match and stats. About 2 pages."}</p>
         </div>
       </div>
-      <div className="pd-two">
+      <div className="pd-two r6-pdbtns">
         {offline ? (
           <>
             <button type="button" className="pd-btn" aria-disabled="true" aria-label="View PDF" aria-describedby={noteId} onClick={(e) => e.preventDefault()}><PdIcon name="eye" />View</button>
-            <button type="button" className="pd-btn" aria-disabled="true" aria-label="Download PDF" aria-describedby={noteId} onClick={(e) => e.preventDefault()}><PdIcon name="download" />Download</button>
+            <button type="button" className="pd-btn gold" aria-disabled="true" aria-label="Download PDF" aria-describedby={noteId} onClick={(e) => e.preventDefault()}><PdIcon name="download" />Download</button>
           </>
         ) : (
           <>
             <a className="pd-btn" href={viewUrl} target="_blank" rel="noopener noreferrer" aria-label="View PDF"><PdIcon name="eye" />View</a>
-            <a className="pd-btn" href={downloadUrl} download={fileName} aria-label="Download PDF"><PdIcon name="download" />Download</a>
+            <a className="pd-btn gold" href={downloadUrl} download={fileName} aria-label="Download PDF"><PdIcon name="download" />Download</a>
           </>
         )}
+        <button type="button" className="pd-btn" onClick={share} disabled={busy} aria-busy={busy}>
+          {busy ? <><PdIcon name="spinner" /><span>Preparing…</span></> : <><PdIcon name="share" />Share</>}
+        </button>
       </div>
-      <button type="button" className="pd-btn gold" onClick={share} disabled={busy} aria-busy={busy}>
-        {busy ? <><PdIcon name="spinner" /><span>Preparing…</span></> : <><PdIcon name="share" />Share</>}
-      </button>
       {busy && slow && <p className="pd-slow" role="status">Still preparing. A slow signal can take a little longer.</p>}
       {offline && !note && <p className="pd-slow" id={noteId}>You are offline. View, Download and Share need a signal.</p>}
       {note && (

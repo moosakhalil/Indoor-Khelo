@@ -64,7 +64,7 @@ export default async function AlertsPage({ params }: { params: Promise<{ id: str
   );
 
   return (
-    <Frame communityId={id} title="Alerts" back={`/c/${id}`} panel={panel}>
+    <Frame communityId={id} title="Alerts" back={`/c/${id}`} panel={panel} task>
       <AlertsList communityId={id} alerts={views} />
     </Frame>
   );

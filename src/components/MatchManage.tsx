@@ -57,12 +57,14 @@ export default function MatchManage({ communityId, matchId, status, title, whenL
           const inner = (
             <>
               <span className="cr-mic">{ICON[i.key]}</span>
-              <span className="cr-mtx"><b>{variant === "panel" && (i.key === "postpone" || i.key === "cancel" || i.key === "delete") ? `${i.label}…` : i.label}</b>{variant === "card" && <small>{i.outcome}</small>}</span>
+              <span className="cr-mtx"><b>{variant === "panel" && i.key === "delete" ? "Delete" : i.label}</b>{variant === "card" && <small>{i.outcome}</small>}</span>
               {variant === "card" && <span className="cr-mgo"><IconChevron size={18} /></span>}
             </>
           );
           if (i.key === "rematch") return <Link key={i.key} href={`${base}/rematch`} className="cr-mrow">{inner}</Link>;
           if (i.key === "edit") return <Link key={i.key} href={`${base}/edit`} className="cr-mrow">{inner}</Link>;
+          // On the edit page the three actions are small buttons side by side, as drawn.
+          if (variant === "panel") return <button key={i.key} type="button" className={`btn small${i.danger ? " red" : ""}`} aria-label={i.label} onClick={open(i.key as Ask)}>{i.key === "delete" ? "Delete" : i.label}</button>;
           return <button key={i.key} type="button" className={`cr-mrow${danger}`} onClick={open(i.key as Ask)}>{inner}</button>;
         })}
       </div>
@@ -77,8 +79,8 @@ export default function MatchManage({ communityId, matchId, status, title, whenL
             <span className="cr-dlg-note">The match stays in Upcoming. Edit it later and choose a new date to schedule it again.</span>
           </>
         )}
-        confirmLabel="Postpone and tell everyone"
-        cancelLabel="Keep it"
+        confirmLabel="Postpone"
+        cancelLabel="Keep"
         onConfirm={() => send(postponeAction)}
         onClose={() => setAsk(null)}
       />
@@ -94,17 +96,17 @@ export default function MatchManage({ communityId, matchId, status, title, whenL
           </>
         )}
         confirmLabel="Cancel match"
-        cancelLabel="Keep match"
+        cancelLabel="Keep"
         danger
         onConfirm={() => send(cancelAction)}
         onClose={() => setAsk(null)}
       />
       <ConfirmDialog
         open={ask === "delete"}
-        title="Delete this match for good?"
-        body="Removes the match, its lineups and replies. Only matches that never started can be deleted. This cannot be undone."
-        confirmLabel="Delete forever"
-        cancelLabel="Keep match"
+        title="Delete match"
+        body="Removes the match, its lineups and replies for good. Only matches that never started can be deleted. This cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Keep"
         danger
         typeToConfirm={title}
         onConfirm={() => send(deleteMatchAction)}

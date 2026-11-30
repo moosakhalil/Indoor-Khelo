@@ -12,6 +12,7 @@ import {
 } from "@/lib/alertsUi";
 import { noticeFor } from "@/lib/notices";
 import "./b2.css";
+import "./r6.css";
 
 /** One alert, with every date already written out in the viewer's time zone by the server. */
 export type AlertView = {
@@ -32,11 +33,12 @@ export type AlertView = {
 
 export function AlertsEmpty({ communityId }: { communityId: string }) {
   return (
-    <div className="card center al-empty">
+    <div className="al-empty r6-al-empty">
       <span className="al-empty-ico" aria-hidden="true"><Icon name="inbox" size={30} /></span>
       <b>No alerts yet</b>
-      <p className="muted small">You will see new matches, reminders and changes here. {ALERTS_TRUTH}</p>
-      <Link href={`/c/${communityId}`} className="btn ghost small">Back to Home</Link>
+      <p className="muted">New matches and reminders show here.</p>
+      <Link href={`/c/${communityId}`} className="btn gold">Go to Home</Link>
+      <p className="muted small">{ALERTS_TRUTH}</p>
     </div>
   );
 }
@@ -121,16 +123,13 @@ export default function AlertsList({ communityId, alerts }: { communityId: strin
     .filter((g) => g.items.length > 0);
 
   return (
-    <div className="al-wrap">
+    <div className="al-wrap r6-al">
       <div className="al-filters" role="group" aria-label="Filter alerts">
-        {FILTERS.map((f) => {
-          const n = f.key === "all" || f.key === "unread" ? counts[f.key] : null;
-          return (
-            <button key={f.key} type="button" className={`al-chip${filter === f.key ? " on" : ""}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-              {f.label}{n !== null ? ` ${n}` : ""}
-            </button>
-          );
-        })}
+        {FILTERS.map((f) => (
+          <button key={f.key} type="button" className={`al-chip${filter === f.key ? " on" : ""}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+            {f.label} {counts[f.key]}
+          </button>
+        ))}
       </div>
 
       {counts.unread > 0 && (
@@ -150,7 +149,7 @@ export default function AlertsList({ communityId, alerts }: { communityId: strin
       {groups.map((g) => (
         <section key={g.day} className="al-group" aria-labelledby={`al-day-${g.day}`}>
           <h2 id={`al-day-${g.day}`} className="al-day">{DAY_LABEL[g.day]}</h2>
-          <div className="stack">
+          <div className="r6-al-list">
             {g.items.map((a) => (
               <AlertCard
                 key={a.id}
@@ -174,7 +173,7 @@ export default function AlertsList({ communityId, alerts }: { communityId: strin
 function AlertCard({
   communityId, a, answer, answering, onMarkRead, onAnswer,
 }: { communityId: string; a: AlertView; answer: "in" | "out" | null; answering: boolean; onMarkRead: () => void; onAnswer: (v: "in" | "out") => void }) {
-  const meta = kindMeta(a.kind);
+  const meta = kindMeta(a.kind);   // the kind in words; the drawing's rows carry no icon tile
   const href = a.bookingId ? `/c/${communityId}/payments/${a.bookingId}` : a.matchId ? `/c/${communityId}/matches/${a.matchId}` : null;
   const openLabel = a.bookingId ? "Open payment" : "Open match";
   const items: ActionItem[] = [];
@@ -192,32 +191,33 @@ function AlertCard({
 
   return (
     <article className={`al-card ${a.read ? "read" : "unread"}${href ? " link" : " plain"}`} data-kind={a.kind} aria-label={`${meta.label}${a.read ? "" : ", unread"}`}>
-      <span className={`al-ico ${meta.tone}`} aria-hidden="true"><Icon name={meta.icon} size={20} /></span>
       <div className="al-main">
         <div className="al-meta">
-          <span className={`al-badge ${meta.tone}`}>{meta.label}</span>
-          {!a.read && <span className="al-unread">Unread</span>}
-          <span className="al-time">{a.time}</span>
+          <span className="al-kind">{meta.label}</span>
+          {!a.read && <><span aria-hidden="true">·</span><span className="al-unread">Unread</span></>}
+          <span aria-hidden="true">·</span><span className="al-time">{a.time}</span>
         </div>
         {href ? (
-          <Link href={href} className="al-body" onClick={() => { if (!a.read) onMarkRead(); }}>{body}<span className="al-open" aria-hidden="true"><Icon name="chevron" size={16} /></span></Link>
+          <Link href={href} className="al-body" onClick={() => { if (!a.read) onMarkRead(); }}>{body}</Link>
         ) : (
           <div className="al-body">
             {body}
             <span className="al-gone">No longer available</span>
           </div>
         )}
-        {a.canAnswer && a.matchId && (
+        {a.canAnswer && a.matchId ? (
           <div className="al-reply" role="group" aria-label="Are you coming?">
-            <button type="button" className={`btn small green${answer === "in" ? " on" : ""}`} aria-pressed={answer === "in"} disabled={answering} onClick={() => onAnswer("in")}>
+            <button type="button" className={`btn small gold${answer === "in" ? " on" : ""}${answer === "out" ? " other" : ""}`} aria-pressed={answer === "in"} disabled={answering} onClick={() => onAnswer("in")}>
               {answer === "in" && <Icon name="check" size={16} />} I’m in
             </button>
-            <button type="button" className={`btn small ghost${answer === "out" ? " on" : ""}`} aria-pressed={answer === "out"} disabled={answering} onClick={() => onAnswer("out")}>
+            <button type="button" className={`btn small${answer === "out" ? " on" : ""}`} aria-pressed={answer === "out"} disabled={answering} onClick={() => onAnswer("out")}>
               {answer === "out" && <Icon name="check" size={16} />} Can’t make it
             </button>
             {answer && <span className="al-said muted small" role="status">You replied: {answer === "in" ? "I’m in" : "Can’t make it"}</span>}
           </div>
-        )}
+        ) : href ? (
+          <Link href={href} className="btn small al-openbtn" onClick={() => { if (!a.read) onMarkRead(); }}>{openLabel}</Link>
+        ) : null}
       </div>
       {items.length > 0 && <ActionMenu items={items} label={`Actions for this alert: ${a.message}`} />}
     </article>

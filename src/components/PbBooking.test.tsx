@@ -19,8 +19,8 @@ vi.mock("@/app/actions7", () => ({
   bookingStatusAction: A.status, deleteBookingAction: A.deleteBooking, sharingAction: A.sharing, linkMatchesAction: A.link,
 }));
 
-import { BookingBadge, MoneyHero, Notice, RecordSummary, StatusBadge } from "@/components/BookingBits";
-import { DeleteBooking, PaymentRecordRow, RecordSheet, RecordTrigger, RemindControl, StatusControl, type FormProps } from "@/components/BookingActions";
+import { BookingBadge, MoneyHero, Notice, RecordSummary, ShareHint, StatusBadge } from "@/components/BookingBits";
+import { BookingMenu, CancelBooking, DeleteBooking, PaymentRecordRow, PeopleTable, RecordSheet, RecordTrigger, RemindControl, StatusControl, type FormProps } from "@/components/BookingActions";
 import { EditPaymentForm, PaymentForm, QueuedPayments } from "@/components/Forms7";
 import LinkMatchesForm from "@/components/LinkMatchesForm";
 import MyPaymentsView from "@/components/MyPaymentsView";
@@ -29,7 +29,7 @@ import { SnackbarProvider } from "@/components/Snackbar";
 import { flushPayments, queuePayment } from "@/lib/outbox";
 import { moneyView } from "@/lib/bookings";
 import { summarize, type Contribution } from "@/lib/payments";
-import { checkGuestName, heroNumbers, needsCover, payerKey, personLine, refundHolders, remindPlan, reminderWait, splitPreview, splitTeams } from "@/lib/pbBooking";
+import { amountText, checkGuestName, heroNumbers, needsCover, payerKey, personLine, refundHolders, remindPlan, reminderWait, shortDay, shortUnique, splitPreview, splitTeams } from "@/lib/pbBooking";
 
 const COMMUNITY = randomUUID();
 const BOOKING = randomUUID();
@@ -138,41 +138,54 @@ describe("people lines, reminders, refunds, split", () => {
 /* ---------------- the money card, badges and notices ---------------- */
 describe("money card markup", () => {
   const s = summarize(12000, list(["a", "payment", 7000, true], ["b", "payment", 1500, false]));
-  it("shows the ring percent, big numbers, the legend and the hint with the round-up rule", () => {
-    const html = renderToStaticMarkup(<MoneyHero s={s} status="confirmed" share={858} people={7} surplusAmount={6} actions={<b>ACTIONS</b>} />);
-    expect(html).toContain("PKR 8,500");
-    expect(html).toContain("of PKR 12,000 total cost");
+  it("shows the percent, the money line, the four figures and the actions menu", () => {
+    const html = renderToStaticMarkup(<MoneyHero s={s} status="confirmed" share={858} people={7} menu={<b>MENU</b>} />);
+    expect(html).toContain("PKR 8,500 of 12,000 contributed");
+    expect(html).toContain("71%");
     expect(html).toContain("Checked");
-    expect(html).toContain("Waiting for check");
-    expect(html).toContain("Still open");
+    expect(html).toContain("7,000");
+    expect(html).toContain("Waiting check");
+    expect(html).toContain("1,500");
+    expect(html).toContain(">Open<");
+    expect(html).toContain("3,500");
+    expect(html).toContain(">Each<");
+    expect(html).toContain("858");
+    expect(html).toContain("MENU");
+    expect(html).toContain('aria-label="71 percent contributed"');
+  });
+  it("the words about the suggested share keep the round-up rule", () => {
+    const html = renderToStaticMarkup(<ShareHint share={858} people={7} surplusAmount={6} />);
     expect(html).toContain("Suggested share: PKR 858 each");
     expect(html).toContain("Rounded up, so PKR 6 extra is collected.");
     expect(html).toContain("Only a suggestion");
-    expect(html).toContain("ACTIONS");
-    expect(html).toContain('aria-label="71 percent contributed"');
   });
   it("cancelled wording: held, not still open; the rule in plain words", () => {
     const c = summarize(8000, list(["a", "payment", 8500, true], ["a", "refund", 2000, true]));
-    const html = renderToStaticMarkup(<MoneyHero s={c} status="cancelled" share={1000} people={8} surplusAmount={0} />);
+    const html = renderToStaticMarkup(<MoneyHero s={c} status="cancelled" share={1000} people={8} />);
     expect(html).toContain("Held after cancelling");
     expect(html).toContain("PKR 6,500");
-    expect(html).not.toContain("Still open");
+    expect(html).not.toContain(">Open<");
     expect(html).toContain("Refunded by hand");
   });
-  it("overpaid says over by PKR 500; nobody chosen says what to do", () => {
-    const o = renderToStaticMarkup(<MoneyHero s={summarize(9000, list(["a", "payment", 9500, true]))} status="completed" share={1000} people={9} surplusAmount={0} />);
-    expect(o).toContain("Over by");
-    expect(o).toContain("PKR 500");
-    expect(o).toContain("COMPLETED");
-    expect(renderToStaticMarkup(<MoneyHero s={summarize(7500, [])} status="pending" share={0} people={0} surplusAmount={0} />)).toContain("Choose who shares the cost to see a suggested share");
+  it("overpaid says over by 500; nobody chosen says what to do", () => {
+    const o = renderToStaticMarkup(<MoneyHero s={summarize(9000, list(["a", "payment", 9500, true]))} status="completed" share={1000} people={9} />);
+    expect(o).toContain(">Over<");
+    expect(o).toContain(">500<");
+    expect(o).toContain("Completed");
+    expect(renderToStaticMarkup(<ShareHint share={0} people={0} surplusAmount={0} />)).toContain("Choose who shares the cost to see a suggested share");
   });
-  it("statuses are an icon and a word", () => {
-    for (const [st, word] of [["paid", "PAID"], ["pending", "PENDING CHECK"], ["partial", "PARTLY PAID"], ["unpaid", "UNPAID"]] as const) {
-      const html = renderToStaticMarkup(<StatusBadge status={st} />);
-      expect(html).toContain(word);
-      expect(html).toContain("<svg");
+  it("statuses are a word in a tag, never colour alone", () => {
+    for (const [st, word] of [["paid", "Paid"], ["pending", "Pending check"], ["partial", "Partly paid"], ["unpaid", "Unpaid"]] as const) {
+      expect(renderToStaticMarkup(<StatusBadge status={st} />)).toContain(`>${word}<`);
     }
-    expect(renderToStaticMarkup(<BookingBadge status="cancelled" />)).toContain("CANCELLED");
+    expect(renderToStaticMarkup(<BookingBadge status="cancelled" />)).toContain("Cancelled");
+  });
+  it("short dates and short names (two the same keep the full name)", () => {
+    expect(shortDay("2026-11-29", new Date(2026, 11, 1))).toBe("29 Nov");
+    expect(shortDay("2025-01-02", new Date(2026, 11, 1))).toBe("2 Jan 2025");
+    expect(shortDay("soon")).toBe("soon");
+    expect(amountText(1500)).toBe("1,500");
+    expect(shortUnique(["Ali Raza", "Ali Rehman", "Zain Malik"], (n) => `${n.split(" ")[0]} ${n.split(" ")[1]![0]}.`)).toEqual(["Ali Raza", "Ali Rehman", "Zain M."]);
   });
   it("notices: refusals are alerts, friendly ones are status", () => {
     expect(renderToStaticMarkup(<Notice tone="red">Nope</Notice>)).toContain('role="alert"');
@@ -187,22 +200,26 @@ describe("money card markup", () => {
 });
 
 /* ---------------- recording a payment: the new parts ---------------- */
+const who = (name: string) => screen.getByRole("radio", { name });
+const picked = (name: string, box: HTMLElement = document.body) => within(box).getByRole("radio", { name }).getAttribute("aria-checked");
+const methods = () => within(screen.getByRole("radiogroup", { name: "Method" })).getAllByRole("radio");
 const people = [{ value: `u:${ALI}`, label: "Ali Raza", number: 7 }, { value: `u:${ZAIN}`, label: "Zain Malik", number: 3 }, { value: "g:Sami", label: "Sami (guest)", number: null }];
 const suggest = { [`u:${ALI}`]: { still: 0, paidIn: 2000 }, [`u:${ZAIN}`]: { still: 500, paidIn: 500 }, "g:Sami": { still: 1000, paidIn: 0 } };
 
 describe("the record form", () => {
   it("choosing a person fills in their remaining share; the amount can still be changed", () => {
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={1000} suggest={suggest} remaining={3500} />);
-    fireEvent.change(screen.getByLabelText("Who paid?"), { target: { value: `u:${ZAIN}` } });
+    fireEvent.click(who("Zain Malik"));
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("500");
+    expect(screen.getByText("Zain Malik", { selector: "summary b" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "700" } });
-    fireEvent.change(screen.getByLabelText("Who paid?"), { target: { value: "g:Sami" } });
+    fireEvent.click(who("Sami (guest)"));
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("700");   // typed amounts are never overwritten
   });
   it("quick chips: suggested share, still to suggested, rest of the booking", () => {
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={1000} suggest={suggest} remaining={3500} />);
-    fireEvent.change(screen.getByLabelText("Who paid?"), { target: { value: `u:${ZAIN}` } });
-    fireEvent.click(screen.getByRole("button", { name: /Rest of the booking/ }));
+    fireEvent.click(who("Zain Malik"));
+    fireEvent.click(screen.getByRole("button", { name: /Rest of booking/ }));
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("3500");
     fireEvent.click(screen.getByRole("button", { name: /Suggested share/ }));
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("1000");
@@ -211,7 +228,7 @@ describe("the record form", () => {
   });
   it("method chips replace the dropdown; the reference label follows the method", () => {
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={600} />);
-    expect(screen.getAllByRole("radio")).toHaveLength(6);
+    expect(methods()).toHaveLength(6);
     expect(screen.getByRole("radio", { name: "Cash" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByLabelText("Note (optional)")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Bank transfer" }));
@@ -220,33 +237,33 @@ describe("the record form", () => {
   });
   it("refund is a mode of the same form: Refunded to, quick 'All they paid in', Record refund", () => {
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={1000} suggest={suggest} initial={{ kind: "refund", payer: `u:${ALI}`, amount: "2000" }} />);
-    expect(screen.getByLabelText("Refunded to")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Refunded to" })).toBeTruthy();
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("2000");
-    expect(screen.getByRole("button", { name: "Record refund" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save refund" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /All they paid in/ })).toBeTruthy();
   });
   it("empty form: every exact message, nothing is sent", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={600} />);
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     expect(screen.getByText("Choose who paid.")).toBeTruthy();
     expect(screen.getByText(/Amount must be a whole number of rupees from 1 to 10,000,000/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2999-01-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     expect(screen.getByText("The date cannot be in the future.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Who paid?"), { target: { value: "__other" } });
-    fireEvent.change(screen.getByLabelText("Name of the person"), { target: { value: "x".repeat(61) } });
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.change(screen.getByLabelText("Name, if someone else"), { target: { value: "x".repeat(61) } });
+    expect(picked("Someone else")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   it("recorded online: the note names the payment and the host is told (for the Undo snackbar)", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, redirected: false, headers: { get: () => "application/json" }, json: async () => ({ ok: true }) })));
     const onRecorded = vi.fn();
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={600} onRecorded={onRecorded} />);
-    fireEvent.change(screen.getByLabelText("Who paid?"), { target: { value: `u:${ALI}` } });
+    fireEvent.click(who("Ali Raza"));
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "600" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     await screen.findByText("Recorded.");
     expect(screen.getByText(/PKR 600 from Ali Raza/)).toBeTruthy();
     expect(onRecorded).toHaveBeenCalledWith({ id: expect.any(String), text: "Payment recorded: PKR 600 from Ali Raza." });
@@ -255,7 +272,7 @@ describe("the record form", () => {
   it("a refusal from the server is a red alert above the button and nothing stays queued", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 422, redirected: false, headers: { get: () => "application/json" }, json: async () => ({ ok: false, message: "A refund cannot be more than that person has paid in." }) })));
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={600} initial={{ kind: "refund", payer: `u:${ALI}`, amount: "900" }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Record refund" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save refund" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("A refund cannot be more than that person has paid in.");
   });
@@ -265,9 +282,9 @@ describe("the record form", () => {
     const orig = indexedDB.open.bind(indexedDB);
     vi.spyOn(indexedDB, "open").mockImplementation(() => { throw new Error("blocked"); });
     render(<PaymentForm communityId={COMMUNITY} bookingId={BOOKING} people={people} share={600} />);
-    fireEvent.change(screen.getByLabelText("Who paid?"), { target: { value: `u:${ALI}` } });
+    fireEvent.click(who("Ali Raza"));
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "600" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     await screen.findByText(/this phone could not save it. Keep this screen open/);
     vi.restoreAllMocks();
     void orig;
@@ -282,7 +299,7 @@ describe("the sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByText("Plus"));
     const dlg = await screen.findByRole("dialog");
-    expect((within(dlg).getByLabelText("Who paid?") as HTMLSelectElement).value).toBe(`u:${ZAIN}`);
+    expect(picked("Zain Malik", dlg)).toBe("true");
     expect((within(dlg).getByLabelText(/Amount/) as HTMLInputElement).value).toBe("500");
     fireEvent.keyDown(dlg, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -291,15 +308,15 @@ describe("the sheet", () => {
     wrap(<><RecordTrigger detail={{ kind: "refund", payer: `u:${ALI}`, amount: 2000 }}>Refund</RecordTrigger><RecordSheet mode="sheet" form={form} /></>);
     fireEvent.click(screen.getByText("Refund"));
     const dlg = await screen.findByRole("dialog");
-    expect(within(dlg).getByLabelText("Refunded to")).toBeTruthy();
-    expect(within(dlg).getByRole("button", { name: "Record refund" })).toBeTruthy();
+    expect(within(dlg).getByRole("radiogroup", { name: "Refunded to" })).toBeTruthy();
+    expect(within(dlg).getByRole("button", { name: "Save refund" })).toBeTruthy();
   });
   it("saved online: the sheet closes and a snackbar offers Undo; Undo removes the record just made", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, redirected: false, headers: { get: () => "application/json" }, json: async () => ({ ok: true }) })));
     wrap(<><RecordTrigger detail={{ payer: `u:${ZAIN}`, amount: 500 }}>Plus</RecordTrigger><RecordSheet mode="sheet" form={form} /></>);
     fireEvent.click(screen.getByText("Plus"));
     const dlg = await screen.findByRole("dialog");
-    fireEvent.click(within(dlg).getByRole("button", { name: "Record payment" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Save payment" }));
     await screen.findByText("Payment recorded: PKR 500 from Zain Malik.");
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -312,7 +329,7 @@ describe("the sheet", () => {
   it("the panel on a wide screen is always there, with the same form", () => {
     wrap(<RecordSheet mode="panel" form={form} />);
     expect(screen.getByText("Record a payment or refund")).toBeTruthy();
-    expect(screen.getByLabelText("Who paid?")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Who paid?" })).toBeTruthy();
   });
 });
 
@@ -322,8 +339,8 @@ describe("not synced yet", () => {
     await queuePayment({ id: randomUUID(), communityId: COMMUNITY, bookingId: BOOKING, createdAt: 1, status: "waiting", reason: null, payment: { kind: "payment", amount: "700", paidOn: "2026-11-23", method: "cash", reference: "", payer: `u:${ZAIN}` } });
     await queuePayment({ id: randomUUID(), communityId: COMMUNITY, bookingId: BOOKING, createdAt: 2, status: "refused", reason: "A refund cannot be more than that person has paid in.", payment: { kind: "refund", amount: "900", paidOn: "2026-11-23", method: "cash", reference: "", payer: `u:${ALI}` } });
     render(<QueuedPayments bookingId={BOOKING} people={people} />);
-    await screen.findByText(/2 on this phone/);
-    expect(screen.getByText("NOT SYNCED")).toBeTruthy();
+    await screen.findByText(/Not synced: 2 payments/);
+    expect(screen.getByText("Saved on this phone")).toBeTruthy();
     expect(screen.getByText("Payment PKR 700 · Zain Malik")).toBeTruthy();
     expect(screen.getByText("Refund PKR 900 · Ali Raza")).toBeTruthy();
     expect(screen.getByText(/waiting to sync/)).toBeTruthy();
@@ -390,10 +407,10 @@ const rec = { id: randomUUID(), payerName: "Zain Malik", payerHref: "/c/x/player
 
 describe("a payment record row", () => {
   const open = (name: RegExp) => { fireEvent.click(screen.getByRole("button", { name: /Actions for the PKR 500 record/ })); fireEvent.click(screen.getByRole("menuitem", { name })); };
-  it("shows the signed amount, a labelled check state and a 44px 'Mark checked'", () => {
+  it("shows the amount, a labelled check state and a 'Mark checked' button", () => {
     wrap(<PaymentRecordRow communityId={COMMUNITY} bookingId={BOOKING} base="/c/x/payments/b" r={rec} />);
-    expect(screen.getByText("+PKR 500")).toBeTruthy();
-    expect(screen.getByText("Not checked yet")).toBeTruthy();
+    expect(screen.getByText("PKR 500")).toBeTruthy();
+    expect(screen.getByText("To check")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mark checked" })).toBeTruthy();
     expect(screen.getByText(/Recorded by Ali Raza/)).toBeTruthy();
   });
@@ -405,18 +422,18 @@ describe("a payment record row", () => {
     expect(A.verifyPayment).toHaveBeenCalledTimes(1);
     expect((A.verifyPayment.mock.calls[0]![0] as FormData).get("on")).toBe("0");
   });
-  it("a refund is red with a minus sign; the menu has Edit / Mark checked / Remove", () => {
+  it("a refund is red with a minus sign; the menu has Mark checked / Edit / Remove", () => {
     wrap(<PaymentRecordRow communityId={COMMUNITY} bookingId={BOOKING} base="/c/x/payments/b" r={{ ...rec, kind: "refund" }} />);
     expect(screen.getByText("−PKR 500")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Actions for the PKR 500 record/ }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Edit record", "Mark checked", "Remove record"]);
-    expect(screen.getByRole("menuitem", { name: "Edit record" }).getAttribute("href")).toBe(`/c/x/payments/b/pay/${rec.id}`);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Mark checked", "Edit", "Remove"]);
+    expect(screen.getByRole("menuitem", { name: "Edit" }).getAttribute("href")).toBe(`/c/x/payments/b/pay/${rec.id}`);
   });
   it("removing an unchecked record is instant with Undo; the real delete waits 8 seconds", () => {
     vi.useFakeTimers();
     wrap(<PaymentRecordRow communityId={COMMUNITY} bookingId={BOOKING} base="/c/x/payments/b" r={rec} />);
-    open(/Remove record/);
-    expect(screen.queryByText("+PKR 500")).toBeNull();
+    open(/Remove/);
+    expect(screen.queryByText("PKR 500")).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByText("Payment of PKR 500 removed.")).toBeTruthy();
     act(() => { vi.advanceTimersByTime(7000); });
@@ -428,15 +445,15 @@ describe("a payment record row", () => {
   it("Undo brings the row back and deletes nothing", () => {
     vi.useFakeTimers();
     wrap(<PaymentRecordRow communityId={COMMUNITY} bookingId={BOOKING} base="/c/x/payments/b" r={rec} />);
-    open(/Remove record/);
+    open(/Remove/);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("+PKR 500")).toBeTruthy();
+    expect(screen.getByText("PKR 500")).toBeTruthy();
     act(() => { vi.advanceTimersByTime(20000); });
     expect(A.deletePayment).not.toHaveBeenCalled();
   });
   it("removing a checked record asks first, names the effect, and the button repeats the verb", () => {
     wrap(<PaymentRecordRow communityId={COMMUNITY} bookingId={BOOKING} base="/c/x/payments/b" r={{ ...rec, checkedBy: "Hamza Khan" }} />);
-    open(/Remove record/);
+    open(/Remove/);
     const dlg = screen.getByRole("alertdialog");
     expect(dlg.textContent).toContain("Hamza Khan checked this PKR 500 payment.");
     expect(dlg.textContent).toContain("takes it off Zain Malik’s paid amount and changes the checked total");
@@ -448,16 +465,23 @@ describe("a payment record row", () => {
 
 /* ---------------- status and delete ---------------- */
 describe("booking status and delete", () => {
-  it("one segmented control: Pending, Confirmed, Completed, Cancelled; a plain change goes straight through", () => {
+  it("status chips: Pending, Confirmed, Completed; a plain change goes straight through", () => {
     render(<StatusControl communityId={COMMUNITY} bookingId={BOOKING} status="confirmed" />);
-    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Pending", "Confirmed", "Completed", "Cancelled"]);
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Pending", "Confirmed", "Completed"]);
     expect(screen.getByRole("radio", { name: "Confirmed" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Completed" }));
     expect((A.status.mock.calls[0]![0] as FormData).get("status")).toBe("completed");
   });
+  it("with unsaved changes around it, a status change asks first", () => {
+    render(<StatusControl communityId={COMMUNITY} bookingId={BOOKING} status="confirmed" unsaved />);
+    fireEvent.click(screen.getByRole("radio", { name: "Pending" }));
+    expect(A.status).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Change the status" }));
+    expect((A.status.mock.calls[0]![0] as FormData).get("status")).toBe("pending");
+  });
   it("cancelling explains what happens next and only then changes it", () => {
-    render(<StatusControl communityId={COMMUNITY} bookingId={BOOKING} status="confirmed" />);
-    fireEvent.click(screen.getByRole("radio", { name: "Cancelled" }));
+    render(<CancelBooking communityId={COMMUNITY} bookingId={BOOKING} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel booking" }));
     const dlg = screen.getByRole("alertdialog");
     expect(dlg.textContent).toContain("Reminders stop");
     expect(dlg.textContent).toContain("Every payment record is kept");
@@ -476,8 +500,40 @@ describe("booking status and delete", () => {
     const dlg = screen.getByRole("alertdialog");
     expect(dlg.textContent).toContain("Clifton Indoor Arena on Fri 28 Nov, 8:00 pm");
     expect(dlg.textContent).toContain("no payment records");
-    fireEvent.click(within(dlg).getByRole("button", { name: "Delete booking" }));
+    const go = within(dlg).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);   // the venue name has to be typed first
+    fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "Clifton Indoor Arena" } });
+    fireEvent.click(go);
     expect(A.deleteBooking).toHaveBeenCalledTimes(1);
+  });
+  it("the card menu: Edit, Who shares, Link matches, Delete booking; delete is locked with the reason once money is recorded", () => {
+    const menu = { communityId: COMMUNITY, bookingId: BOOKING, venue: "Clifton Indoor Arena", when: "Fri 28 Nov", base: "/c/x/payments/b", canDelete: true, addedBy: "Ali Raza" };
+    render(<BookingMenu {...menu} payments={2} />);
+    fireEvent.click(screen.getByRole("button", { name: "Booking actions" }));
+    expect(screen.getByRole("menuitem", { name: "Edit" }).getAttribute("href")).toBe("/c/x/payments/b/edit");
+    expect(screen.getByRole("menuitem", { name: "Who shares" }).getAttribute("href")).toBe("/c/x/payments/b/share");
+    expect(screen.getByRole("menuitem", { name: "Link matches" }).getAttribute("href")).toBe("/c/x/payments/b/link");
+    const del = screen.getByRole("menuitem", { name: /Delete booking/ });
+    expect(del.getAttribute("aria-disabled")).toBe("true");
+    expect(del.textContent).toContain("It has payment records. Cancel it instead.");
+    cleanup();
+    render(<BookingMenu {...menu} payments={0} />);
+    fireEvent.click(screen.getByRole("button", { name: "Booking actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete booking" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("This cannot be undone.");
+  });
+  it("the people table: name link, paid, status word, and the status records a payment for that person", () => {
+    const row = { id: "1", userId: ALI, name: "Ali Raza", number: 7, guest: false, net: 500, status: "pending" as const, stillSuggested: 500 };
+    const guest = { id: "2", userId: null, name: "Sami", number: null, guest: true, net: 0, status: "unpaid" as const, stillSuggested: 1000 };
+    wrap(<><PeopleTable communityId="c1" meId={ALI} closed={false} people={[row, guest]} /><RecordSheet mode="sheet" form={{ communityId: COMMUNITY, bookingId: BOOKING, people, share: 1000, suggest, remaining: 0 }} /></>);
+    expect(screen.getByRole("link", { name: "Ali Raza (you)" }).getAttribute("href")).toBe(`/c/c1/players/${ALI}`);
+    expect(screen.getByText("To check")).toBeTruthy();
+    expect(screen.getByText("Sami (guest)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Record a payment for Sami (Unpaid)" }));
+    expect(within(screen.getByRole("dialog")).getByRole("radio", { name: "Sami (guest)" }).getAttribute("aria-checked")).toBe("true");
+    cleanup();
+    render(<PeopleTable communityId="c1" meId="x" closed people={[row]} />);
+    expect(screen.queryByRole("button", { name: /Record a payment for/ })).toBeNull();
   });
 });
 
@@ -496,19 +552,19 @@ describe("edit a payment record", () => {
   });
   it("same fields as the sheet: tabs, person, big amount, method chips, date, note; the method follows into the reference label", () => {
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
-    expect((screen.getByLabelText("Who paid?") as HTMLSelectElement).value).toBe(`u:${ZAIN}`);
+    expect(picked("Zain Malik")).toBe("true");
     expect((screen.getByLabelText(/Amount/) as HTMLInputElement).value).toBe("500");
-    expect(screen.getAllByRole("radio")).toHaveLength(6);
+    expect(methods()).toHaveLength(6);
     fireEvent.click(screen.getByRole("radio", { name: "JazzCash" }));
     expect(screen.getByLabelText("Transaction ID (optional)")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Refund given back" }));
-    expect(screen.getByLabelText("Refunded to")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Refunded to" })).toBeTruthy();
   });
   it("validation: exact messages, nothing is sent to the server", () => {
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2999-01-01" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     expect(screen.getByText(/Amount must be a whole number of rupees from 1 to 10,000,000/)).toBeTruthy();
     expect(screen.getByText("The date cannot be in the future.")).toBeTruthy();
     expect(A.updatePayment).not.toHaveBeenCalled();
@@ -518,7 +574,7 @@ describe("edit a payment record", () => {
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
     fireEvent.click(screen.getByRole("radio", { name: "Bank transfer" }));
     fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "650" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     await waitFor(() => expect(A.updatePayment).toHaveBeenCalled());
     const fd = A.updatePayment.mock.calls[0]![1] as FormData;
     expect(Object.fromEntries(Array.from(fd.entries()).map(([k, v]) => [k, String(v)]))).toMatchObject({
@@ -528,7 +584,7 @@ describe("edit a payment record", () => {
   it("a server refusal sits at its field (limit under the amount, person under the person)", async () => {
     A.updatePayment.mockResolvedValue({ error: "Please fix the highlighted fields.", fieldErrors: { amount: "A refund cannot be more than that person has paid in.", payer: "That person is not a member of this community." } });
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     await screen.findByText("A refund cannot be more than that person has paid in.");
     expect(screen.getByText("That person is not a member of this community.")).toBeTruthy();
     expect(screen.getByText("Please fix the highlighted fields.")).toBeTruthy();
@@ -537,7 +593,7 @@ describe("edit a payment record", () => {
     let release: (v: unknown) => void = () => {};
     A.updatePayment.mockImplementation(() => new Promise((r) => { release = r; }));
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payment" }));
     const b = (await screen.findByRole("button", { name: "Saving…" })) as HTMLButtonElement;
     expect(b.disabled).toBe(true);
     release({});
@@ -547,7 +603,7 @@ describe("edit a payment record", () => {
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove record" }));
     expect(screen.getByText(/This record is being removed/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();     // saving while a delete waits could not be allowed
+    expect(screen.queryByRole("button", { name: "Save payment" })).toBeNull();     // saving while a delete waits could not be allowed
     act(() => { vi.advanceTimersByTime(7000); });
     expect(A.deletePayment).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1500); });
@@ -557,7 +613,7 @@ describe("edit a payment record", () => {
     wrap(<EditPaymentForm {...props} checkedBy={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove record" }));
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save payment" })).toBeTruthy();
     expect(A.deletePayment).not.toHaveBeenCalled();
   });
   it("remove a checked record: a specific confirm first", () => {
@@ -582,15 +638,16 @@ describe("who shares the cost", () => {
     fireEvent.click(screen.getByRole("button", { name: /Clear/ }));
     expect(screen.getAllByText("Choose at least one person to see a suggested share.").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Select all/ }));
-    expect(screen.getAllByText("6 people · PKR 1,000 each").length).toBeGreaterThan(0);
+    expect(screen.getByText("PKR 6,000 ÷ 6 = 1,000 each")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save · PKR 1,000 each" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Clear/ }));
     ["Ali Raza", "Hamza Khan", "Bilal Ahmed", "Usman Tariq", "Zain Malik"].forEach((n) => fireEvent.click(screen.getByLabelText(new RegExp(n))));
     fireEvent.change(screen.getByLabelText("Guest name"), { target: { value: "Sami" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     fireEvent.change(screen.getByLabelText("Guest name"), { target: { value: "Hamza G" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(screen.getAllByText("7 people · PKR 858 each").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/rounded up, so PKR 6 extra is collected/).length).toBeGreaterThan(0);
+    expect(screen.getByText("PKR 6,000 ÷ 7 = 858 each")).toBeTruthy();
+    expect(screen.getByText(/Rounded up to a whole rupee, so PKR 6 extra is collected/)).toBeTruthy();
   });
   it("what is posted is what the old form posted: member ids and guests one per line", () => {
     const { container } = render(<ShareForm {...base} />);
@@ -609,16 +666,16 @@ describe("who shares the cost", () => {
     expect(screen.getByLabelText(/Faizan Ali/)).toBeTruthy();
     expect(screen.queryByLabelText(/Hamza Khan/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Select all \(3\)/ }));
-    expect(screen.getByText(/\(3 of 6 chosen\)/)).toBeTruthy();
+    expect(screen.getByText(/^3 of 6 chosen/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search members"), { target: { value: "nobody here" } });
     expect(screen.getByText(/Nobody matches/)).toBeTruthy();
   });
   it("Same as last booking copies the last booking's people (only those still members)", () => {
     render(<ShareForm {...base} selected={[]} guests={[]} last={{ label: "Fri 21 Nov", members: ["m2", "m3", "gone"], guests: ["Sami"] }} />);
     fireEvent.click(screen.getByRole("button", { name: /Same as last booking/ }));
-    expect(screen.getByText(/\(2 of 6 chosen\)/)).toBeTruthy();
+    expect(screen.getByText(/^2 of 6 chosen, plus 1 guest/)).toBeTruthy();
     expect(screen.getByText("Sami")).toBeTruthy();
-    expect(screen.getAllByText("3 people · PKR 4,000 each").length).toBeGreaterThan(0);
+    expect(screen.getByText("PKR 12,000 ÷ 3 = 4,000 each")).toBeTruthy();
   });
   it("guests are named chips; the 1 to 60 rule is checked as you add; duplicates and commas refused; a chip can be removed", () => {
     render(<ShareForm {...base} guests={[]} selected={[]} />);
@@ -664,16 +721,16 @@ const matches = [
 ];
 describe("link matches", () => {
   const props = { communityId: COMMUNITY, bookingId: BOOKING, createHref: "/c/x/matches/new" };
-  it("team badges, status badges, tabs with counts, and a running count with the reassurance", () => {
+  it("each row says when and the status; chips with counts, and a running count with the reassurance", () => {
     const { container } = render(<LinkMatchesForm {...props} matches={matches} linked={["a", "b"]} />);
-    expect(container.querySelectorAll(".team-badge").length).toBe(8);
+    expect(screen.getByRole("checkbox", { name: /Desert Falcons v Blue Hawks Fri 28 Nov, 8:00 pm · Scheduled/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /All 4/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Scheduled 2/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Completed 1/ })).toBeTruthy();
-    expect(screen.getByText("2 matches linked")).toBeTruthy();
+    expect(screen.getByText("2 linked")).toBeTruthy();
     expect(screen.getByText(/Linking never changes a score or statistic\./)).toBeTruthy();
-    expect(screen.getAllByText("SCHEDULED").length).toBe(2);
-    expect(screen.getByText("COMPLETED")).toBeTruthy();
+    expect(screen.getAllByText(/· Scheduled$/).length).toBe(2);
+    expect(screen.getAllByText(/· Completed$/).length).toBe(1);
     expect(hidden(container, "match")).toEqual(["a", "b"]);
   });
   it("the filter hides rows but keeps what is ticked", () => {
@@ -681,15 +738,15 @@ describe("link matches", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
     expect(screen.queryByText("Desert Falcons v Blue Hawks")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: /Royal Panthers v Blue Hawks/ }));
-    expect(screen.getByText("2 matches linked")).toBeTruthy();
+    expect(screen.getByText("2 linked")).toBeTruthy();
     expect(hidden(container, "match").sort()).toEqual(["a", "c"]);
   });
   it("nothing linked yet: the bar says 0 and that saving clears the links", () => {
     render(<LinkMatchesForm {...props} matches={matches} linked={[]} />);
-    expect(screen.getByText("0 matches linked")).toBeTruthy();
+    expect(screen.getByText("0 linked")).toBeTruthy();
     expect(screen.getByText(/Saving with nothing ticked clears the links/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /Desert Falcons v Blue Hawks/ }));
-    expect(screen.getByText("1 match linked")).toBeTruthy();
+    expect(screen.getByText("1 linked")).toBeTruthy();
   });
   it("no matches at all: an empty state with a Create a match button", () => {
     render(<LinkMatchesForm {...props} matches={[]} linked={[]} />);
@@ -708,9 +765,9 @@ const mine = [
   { bookingId: "6", venue: "Clifton Indoor Arena", when: "Wed 12 Nov", status: "cancelled" as const, owner: "member" as const, share: 1000, paid: 2000, checked: 2000 },
 ];
 describe("my payments", () => {
-  it("badges with icon and word for every state, including paid for others, completed and cancelled", () => {
+  it("a tag with a word for every state, including paid for others, completed and cancelled", () => {
     render(<MyPaymentsView communityId={COMMUNITY} rows={mine} />);
-    for (const w of ["PAID", "UNPAID", "PENDING CHECK", "PARTLY PAID", "PAID FOR OTHERS", "COMPLETED", "CANCELLED"]) expect(screen.getAllByText(w).length).toBeGreaterThan(0);
+    for (const w of ["Paid", "Unpaid", "Pending check", "Partly paid", "Paid for others", "Completed", "Cancelled"]) expect(screen.getAllByText(w).length).toBeGreaterThan(0);
   });
   it("tabs: All / To cover / Paid with counts (a cancelled booking never needs covering)", () => {
     render(<MyPaymentsView communityId={COMMUNITY} rows={mine} />);

@@ -6,34 +6,31 @@ import { useState } from "react";
 import { approveManyB3, decideRequestB3, reopenRequestB3 } from "@/app/actionsB3";
 import Ic from "@/components/B3Icons";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Fold, Kv } from "@/components/Dk";
 import { useSnackbar } from "@/components/Snackbar";
-import { COMMUNITY_MEMBER_CAP, initials } from "@/lib/validation";
+import { COMMUNITY_MEMBER_CAP } from "@/lib/validation";
 import "./b3.css";
+import "./cm6.css";
 
 export type RequestItem = { userId: string; name: string; asked: string };
 
-/** "What happens next" and the places left. Shown beside the list on a wide screen and below it on a phone. */
+/** The places left and "What happens next". Shown beside the list on a wide screen and below it on a phone. */
 export function WhatHappensNext({ members, className }: { members: number; className?: string }) {
   const left = Math.max(0, COMMUNITY_MEMBER_CAP - members);
   return (
-    <section className={`card rq-next ${className ?? ""}`} aria-label="What happens next">
-      <b>What happens next</b>
-      <ol>
-        <li>Approve: they choose their own player number (1 to {COMMUNITY_MEMBER_CAP}) before they get in.</li>
-        <li>Reject: they can ask again later.</li>
-      </ol>
-      <dl>
-        <dt>Members now</dt><dd>{members} of {COMMUNITY_MEMBER_CAP}</dd>
-        <dt>Places left</dt><dd>{left}</dd>
-      </dl>
-    </section>
+    <div className={`stack rq-next ${className ?? ""}`}>
+      <Kv label="Places" rows={[["Members now", `${members} of ${COMMUNITY_MEMBER_CAP}`], ["Places left", left]]} />
+      <Fold title="What happens next">
+        <p className="cm6-hint">Approved people choose their number (1 to {COMMUNITY_MEMBER_CAP}) before they get in. Rejected people can ask again.</p>
+      </Fold>
+    </div>
   );
 }
 
 /**
  * The people waiting, oldest first. Approve is the main button, Reject the quiet one. Every decision says what happened in
- * a message at the bottom, and a rejection can be taken back from it. With two or more waiting the Admin can tick people
- * (or take everybody) and approve them together.
+ * a message at the bottom, and a rejection can be taken back from it. The Admin can also tick people (or take everybody)
+ * and approve them together.
  */
 export default function RequestsList({ communityId, requests, members }: { communityId: string; requests: RequestItem[]; members: number }) {
   const router = useRouter();
@@ -110,18 +107,13 @@ export default function RequestsList({ communityId, requests, members }: { commu
 
   return (
     <div className="stack">
-      <p className="muted small rq-note">People you approve choose their own player number before they get in.</p>
-      <div className="rq-bar">
-        <span className="rq-count" role="status" aria-live="polite">{selecting ? `${batch.length} selected` : `${list.length} waiting`}</span>
-        {many && (
-          <>
-            <button type="button" className="btn ghost small" aria-pressed={selecting} onClick={() => { setSelecting((s) => !s); setPicked([]); }}>{selecting ? "Cancel" : "Select"}</button>
-            <button type="button" className="btn small rq-solid" disabled={batch.length === 0 || tooMany || full} onClick={() => setConfirm(true)}>
-              <Ic name="check" />{selecting ? `Approve ${batch.length}` : `Approve all ${list.length}`}
-            </button>
-          </>
-        )}
+      <div className="cm6-two">
+        <button type="button" className="btn small" aria-pressed={selecting} onClick={() => { setSelecting((s) => !s); setPicked([]); }}>{selecting ? "Cancel" : "Select"}</button>
+        <button type="button" className="btn gold small" disabled={batch.length === 0 || tooMany || full} onClick={() => setConfirm(true)}>
+          {selecting ? `Approve ${batch.length}` : "Approve all"}
+        </button>
       </div>
+      <p className={selecting ? "cm6-hint" : "cm6-sr"} role="status" aria-live="polite">{selecting ? `${batch.length} selected` : `${list.length} waiting`}</p>
       {many && tooMany && !full && <div className="mb-banner gold" role="status"><Ic name="info" /><div className="mb-bt"><b>Not enough places</b><span>Only {left} {left === 1 ? "place is" : "places are"} left. {selecting ? "Tick fewer people." : "Approve people one at a time."}</span></div></div>}
       {full && <div className="mb-banner red" role="alert"><Ic name="warn" /><div className="mb-bt"><b>The community is full</b><span>{COMMUNITY_MEMBER_CAP} members is the limit. Remove someone before approving more people.</span></div></div>}
 
@@ -129,19 +121,18 @@ export default function RequestsList({ communityId, requests, members }: { commu
         const on = picked.includes(r.userId);
         const work = busy === r.userId;
         return (
-          <section key={r.userId} className={`card rq-card${on ? " picked" : ""}`}>
+          <section key={r.userId} className={`card cm6-req${on ? " picked" : ""}`}>
             <div className="rq-who">
               {selecting && (
                 <label className="rq-tick">
                   <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== r.userId) : [...p, r.userId]))} aria-label={`Select ${r.name}`} />
                 </label>
               )}
-              <span className="b3-avatar" aria-hidden="true">{initials(r.name)}</span>
               <span className="t"><b>{r.name}</b><small>Asked {r.asked}</small></span>
             </div>
-            <div className="rq-acts">
-              <button type="button" className="rq-approve" disabled={work || full} aria-label={`Approve ${r.name}`} onClick={() => void decide(r, "approve")}><Ic name="check" />Approve</button>
-              <button type="button" className="rq-reject" disabled={work} aria-label={`Reject ${r.name}`} onClick={() => void decide(r, "reject")}><Ic name="close" />Reject</button>
+            <div className="cm6-two">
+              <button type="button" className="btn gold" disabled={work || full} aria-label={`Approve ${r.name}`} onClick={() => void decide(r, "approve")}>Approve</button>
+              <button type="button" className="btn" disabled={work} aria-label={`Reject ${r.name}`} onClick={() => void decide(r, "reject")}>Reject</button>
             </div>
           </section>
         );
@@ -151,7 +142,7 @@ export default function RequestsList({ communityId, requests, members }: { commu
 
       <ConfirmDialog
         open={confirm}
-        title={selecting ? `Approve ${batch.length} ${batch.length === 1 ? "person" : "people"}?` : `Approve all ${list.length} people?`}
+        title={selecting ? `Approve ${batch.length} ${batch.length === 1 ? "person" : "people"}?` : `Approve all ${list.length} ${list.length === 1 ? "person" : "people"}?`}
         body={<>They each choose their own player number before they get in. {Math.max(0, left - batch.length)} {left - batch.length === 1 ? "place" : "places"} will be left.</>}
         confirmLabel={`Approve ${batch.length}`}
         onConfirm={approveBatch}

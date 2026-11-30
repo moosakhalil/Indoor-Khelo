@@ -17,7 +17,7 @@ export default async function QuickMatchPage({ params }: { params: Promise<{ id:
   await requireMember(id, user.id);
   const roster = await rosterFor(id, user.id);
   return (
-    <QuickShell communityId={id} title="Offline match" back={`/c/${id}/matches`} ready={roster.members.length > 0}>
+    <QuickShell communityId={id} title="Offline match" back={`/c/${id}/matches`}>
       <QuickMatchForm communityId={id} fallback={roster} />
     </QuickShell>
   );

@@ -1,11 +1,13 @@
 "use client";
 // A new match with no signal: two match-only team names, players picked from the roster kept on this phone, overs, and go.
 // Everything is saved on the phone first. The match is created on the server when the signal returns.
-// UI redesign (Phase C4): same fields, same rules and the same saving as before. Only the layout and the live hints are new.
+// Laid out as drawn: step 1 the two teams and the format, step 2 the players, then on to the toss. Same fields, same rules
+// and the same saving as before.
 import "./qm.css";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { IconCheck, IconInfo, IconSearch, IconSignalOff, IconUser, IconUsers, IconWarn } from "@/components/B4Icons";
+import { IconCheck, IconInfo, IconSearch, IconSignalOff, IconWarn } from "@/components/B4Icons";
+import { Fold, Foot, Sec } from "@/components/Dk";
 import Shirt from "@/components/Shirt";
 import { useSnackbar } from "@/components/Snackbar";
 import TeamBadge from "@/components/TeamBadge";
@@ -13,7 +15,7 @@ import { GUEST_NAME_MAX, OVERS_PRESETS, PLAYERS_DEFAULT, PLAYERS_MAX, PLAYERS_MI
 import { readRoster, saveNewMatch, saveRoster, sendNewMatch, type NewMatchItem } from "@/lib/outbox";
 import { meterPercent, meterState, rosterAgeDays, isStaleRoster } from "@/lib/quickMatchUi";
 import { validateQuickMatch, type QuickPlayer, type Roster } from "@/lib/quickMatchRules";
-import { PLAYING_ROLES, labelOf } from "@/lib/validation";
+import { PLAYING_ROLES, initials, labelOf } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidOk = (s: string) => UUID.test(s);
@@ -45,6 +47,10 @@ function Meter({ name, n, max, compact }: { name: string; n: number; max: number
   );
 }
 
+const STEP_ONE = ["sideA", "sideB", "overs", "playersPerSide"];
+const MAIN_OVERS = [2, 4, 6, 8];
+const MORE_OVERS = OVERS_PRESETS.filter((o) => !MAIN_OVERS.includes(o));
+
 export default function QuickMatchForm({ communityId, fallback }: { communityId: string; fallback: Omit<Roster, "savedAt"> | null }) {
   const router = useRouter();
   const snack = useOptionalSnackbar();
@@ -59,12 +65,14 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
   const [guestName, setGuestName] = useState("");
   const [guestErr, setGuestErr] = useState<string | null>(null);
   const [chooser, setChooser] = useState<string | null>(null);     // a squad waiting for "which side?"
+  const [squadsOpen, setSquadsOpen] = useState(false);             // "Fill from squad" shows the squads
   const [squadMsg, setSquadMsg] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const [onlyPicked, setOnlyPicked] = useState(false);
   const [submitted, setSubmitted] = useState(false);               // after the first press of Start scoring, problems are shown live
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
   const [now, setNow] = useState<number | null>(null);            // set after the first paint, so server and phone draw the same first screen
 
   useEffect(() => { setNow(Date.now()); }, []);
@@ -168,7 +176,7 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
     // The same checks the server makes. Nothing is saved until they pass.
     const v = validateQuickMatch(w, uuidOk);
     setSubmitted(true);
-    if (!v.ok) { setSaveError(null); return; }
+    if (!v.ok) { setSaveError(null); if (STEP_ONE.some((k) => k in v.errors)) setStep(1); return; }
     setSaveError(null); setBusy(true);
     const nameOf: NewMatchItem["names"] = {};
     for (const p of players) {
@@ -188,39 +196,49 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
     router.push(`/c/${communityId}/matches/quick/score?m=${w.id}`);
   }
 
+  /** Step 1 must be right before the players are picked. */
+  const toPlayers = () => {
+    if (STEP_ONE.some((k) => k in live)) { setSubmitted(true); return; }
+    setSubmitted(false);
+    setStep(2);
+    try { window.scrollTo({ top: 0 }); } catch { /* tests */ }
+  };
+  const off = (s: 1 | 2) => (step === s ? "" : " qm-off");
+
   const q = find.trim().toLowerCase();
   const shown = members.filter((m) => (!onlyPicked || (assign[m.id] ?? 0) !== 0) && (!q || m.name.toLowerCase().includes(q) || (m.number !== null && `#${m.number}`.includes(q.replace(/^#?/, "#")))));
   const stale = roster && now !== null && isStaleRoster(roster.savedAt, now);
   const guestLen = guestName.trim().length;
   const guestOver = guestLen > GUEST_NAME_MAX;
-  const nameBox = (key: "sideA" | "sideB", id: string, label: string, value: string, set: (v: string) => void, fallbackName: string) => {
+  const nameBox = (key: "sideA" | "sideB", id: string, label: string, value: string, set: (v: string) => void) => {
     const err = sideErr(key, value);
     const len = value.trim().length;
     return (
-      <>
-        <label className="lb" htmlFor={id}>{label}</label>
+      <div className="dk-field">
+        <label htmlFor={id}>{label}</label>
         <div className={`qm-namebox${err ? " bad" : ""}`}>
-          <span className="qm-ico" aria-hidden="true"><TeamBadge name={value.trim() || fallbackName} size="sm" /></span>
           <input id={id} className="qm-bare" value={value} onChange={(e) => set(e.target.value)} autoComplete="off" aria-invalid={!!err} />
           <span className={`qm-count${len > SIDE_NAME_MAX ? " bad" : ""}`} aria-hidden="true">{len}/{SIDE_NAME_MAX}</span>
         </div>
         <Err text={err} />
-      </>
+      </div>
     );
   };
+  const overButton = (o: number) => (
+    <button key={o} type="button" className="dk-chip" aria-pressed={preset === String(o)} aria-label={`${o} overs`} onClick={() => setPreset(String(o))}>{o}</button>
+  );
 
   const startNote = !roster ? "Start scoring stays off until the players are saved on this phone." : "Saved on this phone first. It is created on the server when you are back online.";
 
   return (
-    <div className="qm-layout">
+    <div className="qm-layout dk-form">
       <div className="qm-main">
-        <div className="qm-note" role="note">
-          <span className="qm-note-ico"><IconSignalOff size={20} /></span>
-          <div>
-            <b>Works with no signal</b>
-            <p>The match is saved on this phone and created on the server when you are back online.{now !== null && roster ? ` Players last updated ${new Date(roster.savedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.` : ""}</p>
+        {roster && (
+          <div className="qm-ready" role="status">
+            <b>Offline-ready</b>
+            {now !== null && <small>Players last updated {new Date(roster.savedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small>}
           </div>
-        </div>
+        )}
         {!roster && (
           <div className="qm-alert" role="alert">
             <span className="qm-note-ico"><IconWarn size={20} /></span>
@@ -234,50 +252,69 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
           </div>
         )}
 
-        <section className="qm-sec" aria-labelledby="qm-h1">
-          <h2 id="qm-h1"><i>1</i>Teams for this match only</h2>
-          {nameBox("sideA", "q-a", "Team 1", nameA, setNameA, "Team 1")}
-          {nameBox("sideB", "q-b", "Team 2", nameB, setNameB, "Team 2")}
+        <ol className="dk-steps qm-steps" aria-label="Progress">
+          {["Teams", "Players", "Toss"].map((t, k) => (
+            <li key={t} className={step === k + 1 ? "on" : step > k + 1 ? "done" : undefined} aria-current={step === k + 1 ? "step" : undefined}>
+              {step > k + 1 ? <button type="button" onClick={() => setStep(1)} aria-label={`Go back to ${t}`}>{t}</button> : t}
+            </li>
+          ))}
+        </ol>
+
+        <section className={`qm-sec${off(1)}`} aria-label="Teams for this match only">
+          {nameBox("sideA", "q-a", "Team 1", nameA, setNameA)}
+          {nameBox("sideB", "q-b", "Team 2", nameB, setNameB)}
         </section>
 
-        <section className="qm-sec" aria-labelledby="qm-h2">
-          <h2 id="qm-h2"><i>2</i>Format</h2>
-          <span className="lb" id="q-overs-l">Overs per innings</span>
-          <div className="qm-overs" role="group" aria-labelledby="q-overs-l">
-            {OVERS_PRESETS.map((o) => (
-              <button key={o} type="button" className="qm-round" aria-pressed={preset === String(o)} aria-label={`${o} overs`} onClick={() => setPreset(String(o))}>{o}</button>
-            ))}
-            <button type="button" className="qm-round wide" aria-pressed={preset === "custom"} onClick={() => setPreset("custom")}>Custom</button>
+        <section className={`qm-sec${off(1)}`} aria-label="Format">
+          <Sec title="Overs" />
+          <div className="dk-chips" role="group" aria-label="Overs per innings">
+            {MAIN_OVERS.map(overButton)}
+            <button type="button" className="dk-chip" aria-pressed={preset === "custom"} onClick={() => setPreset("custom")}>Custom</button>
           </div>
           {preset === "custom" && (
             <input className={`field qm-custom${oversErr ? " bad" : ""}`} inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Number of overs" aria-label="Custom overs" maxLength={2} aria-invalid={!!oversErr} />
           )}
           <Err text={oversErr} />
-          <label className="lb" htmlFor="q-pps">Players per side ({PLAYERS_MIN} to {PLAYERS_MAX})</label>
-          <div className="qm-step">
-            <button type="button" className="qm-stepbtn" aria-label="Fewer players per side" onClick={() => stepPps(-1)} disabled={ppsOk && ppsN <= PLAYERS_MIN}>−</button>
-            <input id="q-pps" className={`field qm-stepin${ppsErr ? " bad" : ""}`} inputMode="numeric" value={pps} onChange={(e) => setPps(e.target.value)} maxLength={2} aria-invalid={!!ppsErr} />
-            <button type="button" className="qm-stepbtn" aria-label="More players per side" onClick={() => stepPps(1)} disabled={ppsOk && ppsN >= PLAYERS_MAX}>+</button>
-            <span className="muted small">players</span>
+          <Fold title="More overs">
+            <div className="dk-chips" role="group" aria-label="More overs">{MORE_OVERS.map(overButton)}</div>
+          </Fold>
+          <div className="dk-field">
+            <label htmlFor="q-pps">Players per side ({PLAYERS_MIN} to {PLAYERS_MAX})</label>
+            <div className={`qm-step${ppsErr ? " bad" : ""}`}>
+              <button type="button" className="qm-stepbtn" aria-label="Fewer players per side" onClick={() => stepPps(-1)} disabled={ppsOk && ppsN <= PLAYERS_MIN}>−</button>
+              <input id="q-pps" className="qm-stepin" inputMode="numeric" value={pps} onChange={(e) => setPps(e.target.value)} maxLength={2} aria-invalid={!!ppsErr} />
+              <button type="button" className="qm-stepbtn" aria-label="More players per side" onClick={() => stepPps(1)} disabled={ppsOk && ppsN >= PLAYERS_MAX}>+</button>
+            </div>
+            <Err text={ppsErr} />
           </div>
-          <Err text={ppsErr} />
-          <p className="muted small qm-hint">The traditional rules are used. You can change overs and players during the match.</p>
+          <p className="muted small qm-hint">Traditional rules. You can change overs and players during the match.</p>
+          <div className="qm-note" role="note">
+            <span className="qm-note-ico"><IconSignalOff size={20} /></span>
+            <div>
+              <b>Works with no signal</b>
+              <p>The match is saved on this phone and created on the server when you are back online.</p>
+            </div>
+          </div>
         </section>
 
-        <section className="qm-sec" aria-labelledby="qm-h3">
-          <h2 id="qm-h3"><i>3</i>Pick the players</h2>
+        <section className={`qm-sec${off(2)}`} aria-label="Pick the players">
           <div className="qm-meters">
             <Meter name={names[0]} n={count(1)} max={max} />
             <Meter name={names[1]} n={count(2)} max={max} />
           </div>
           <Err text={lineErr(1)} />
           <Err text={lineErr(2)} />
-          {(roster?.teams.length ?? 0) > 0 && (
+          {((roster?.teams.length ?? 0) > 0 || members.length > 0) && (
+            <div className="qm-tools">
+              {(roster?.teams.length ?? 0) > 0 && <button type="button" className="btn small" aria-expanded={squadsOpen} onClick={() => { setSquadsOpen((v) => !v); setChooser(null); }}>Fill from squad</button>}
+              {members.length > 0 && <button type="button" className={`btn small${onlyPicked ? " gold" : ""}`} aria-pressed={onlyPicked} onClick={() => setOnlyPicked((v) => !v)}>Picked only</button>}
+            </div>
+          )}
+          {squadsOpen && (roster?.teams.length ?? 0) > 0 && (
             <div className="qm-squads">
-              <span className="qm-squads-h"><IconUsers size={16} />Fill from a squad:</span>
-              <div className="qm-chips">
+              <div className="dk-chips" role="group" aria-label="Squads">
                 {roster!.teams.map((t) => (
-                  <button key={t.id} type="button" className="qm-chip" aria-pressed={chooser === t.id} onClick={() => tapSquad(t.id, t.name)}>{t.name}</button>
+                  <button key={t.id} type="button" className="dk-chip" aria-pressed={chooser === t.id} onClick={() => tapSquad(t.id, t.name)}>{t.name}</button>
                 ))}
               </div>
               {chooser && (() => {
@@ -294,13 +331,10 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
               {squadMsg && <p className="muted small qm-squadmsg" role="status">{squadMsg}</p>}
             </div>
           )}
-          {members.length > 6 && (
-            <div className="qm-find">
-              <div className="qm-search">
-                <IconSearch size={18} />
-                <input type="search" className="field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a player" aria-label="Find a player" autoComplete="off" />
-              </div>
-              <button type="button" className="qm-chip" aria-pressed={onlyPicked} onClick={() => setOnlyPicked((v) => !v)}>Picked only</button>
+          {members.length > 0 && (
+            <div className="qm-search">
+              <IconSearch size={18} />
+              <input type="search" className="field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a player" aria-label="Find a player" autoComplete="off" />
             </div>
           )}
           {members.length === 0 ? (
@@ -310,56 +344,54 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
               <p>Open Home once while you have signal. You can still add guests below.</p>
             </div>
           ) : (
-            <ul className="qm-players">
+            <ul className="dk-list qm-players">
               {shown.map((m) => {
                 const side = (assign[m.id] ?? 0) as Side;
                 return (
-                  <li key={m.id} className={`qm-player${side ? " on" : ""}`}>
-                    <div className="qm-player-top">
-                      <Shirt number={m.number} size="normal" />
-                      <span className="t"><b>{m.name}</b><small className="muted">{labelOf(PLAYING_ROLES, m.role) || "Player"}</small></span>
-                    </div>
-                    <div className="qm-seg" role="group" aria-label={`${m.name}: which side`}>
-                      <button type="button" className="qm-out" aria-pressed={side === 0} aria-label={`${m.name}: not playing`} onClick={() => setSide(m.id, 0)}>Out</button>
+                  <li key={m.id} className="dk-row qm-player">
+                    <Shirt number={m.number} size="small" />
+                    <span className="dk-grow"><b>{m.name}</b><small>{labelOf(PLAYING_ROLES, m.role) || "Player"}</small></span>
+                    <span className="qm-seg" role="group" aria-label={`${m.name}: which side`}>
+                      <button type="button" className="dk-chip" aria-pressed={side === 0} aria-label={`${m.name}: not playing`} onClick={() => setSide(m.id, 0)}>Out</button>
                       {([1, 2] as const).map((s) => (
-                        <button key={s} type="button" className="qm-side" aria-pressed={side === s} aria-label={`${m.name}: ${names[s - 1]}`} title={names[s - 1]} onClick={() => setSide(m.id, s)}>
-                          {side === s && <IconCheck size={16} />}<TeamBadge name={names[s - 1]} size="sm" />
+                        <button key={s} type="button" className="dk-chip" aria-pressed={side === s} aria-label={`${m.name}: ${names[s - 1]}`} title={names[s - 1]} onClick={() => setSide(m.id, s)}>
+                          {initials(names[s - 1]!)}
                         </button>
                       ))}
-                    </div>
+                    </span>
                   </li>
                 );
               })}
               {shown.length === 0 && (
                 <li className="qm-none">
                   <p className="muted small">{onlyPicked && !q ? "Nobody is picked yet." : "No player matches that."}</p>
-                  <button type="button" className="qm-chip" onClick={() => { setFind(""); setOnlyPicked(false); }}>Show everyone</button>
+                  <button type="button" className="dk-chip" onClick={() => { setFind(""); setOnlyPicked(false); }}>Show everyone</button>
                 </li>
               )}
             </ul>
           )}
         </section>
 
-        <section className="qm-sec" aria-labelledby="qm-h4">
-          <h2 id="qm-h4"><i>4</i>Guests</h2>
-          <label className="lb" htmlFor="q-guest">Add a guest (a name is enough)</label>
-          <div className={`qm-namebox${guestErr || guestOver ? " bad" : ""}`}>
-            <span className="qm-ico muted" aria-hidden="true"><IconUser size={18} /></span>
-            <input id="q-guest" className="qm-bare" value={guestName} onChange={(e) => { setGuestName(e.target.value); setGuestErr(null); }} autoComplete="off" placeholder="Guest's name" aria-invalid={!!(guestErr || guestOver)} />
-            {guestLen > 0 && <span className={`qm-count${guestOver ? " bad" : ""}`} aria-hidden="true">{guestLen}/{GUEST_NAME_MAX}</span>}
+        <section className={`qm-sec card${off(2)}`} aria-label="Guests">
+          <div className="dk-field">
+            <label htmlFor="q-guest">Add guest</label>
+            <div className={`qm-namebox${guestErr || guestOver ? " bad" : ""}`}>
+              <input id="q-guest" className="qm-bare" value={guestName} onChange={(e) => { setGuestName(e.target.value); setGuestErr(null); }} autoComplete="off" placeholder="Guest's name" aria-invalid={!!(guestErr || guestOver)} />
+              {guestLen > 0 && <span className={`qm-count${guestOver ? " bad" : ""}`} aria-hidden="true">{guestLen}/{GUEST_NAME_MAX}</span>}
+            </div>
           </div>
           <Err text={guestErr ?? (guestOver ? `A guest name can be at most ${GUEST_NAME_MAX} characters.` : undefined)} />
-          <div className="two qm-guestbtns">
-            <button type="button" className="btn ghost small" style={{ width: "100%" }} onClick={() => addGuest(1)}>Add to {names[0]}</button>
-            <button type="button" className="btn ghost small" style={{ width: "100%" }} onClick={() => addGuest(2)}>Add to {names[1]}</button>
+          <div className="dk-two qm-guestbtns">
+            <button type="button" className="btn small" onClick={() => addGuest(1)}>Add to {names[0]}</button>
+            <button type="button" className="btn small" onClick={() => addGuest(2)}>Add to {names[1]}</button>
           </div>
           {guests.length > 0 && (
-            <ul className="qm-guests">
+            <ul className="dk-list qm-guests">
               {guests.map((g, i) => (
-                <li key={g.id} className="qm-guest">
+                <li key={g.id} className="dk-row">
                   <Shirt number={null} size="small" />
-                  <span className="t grow"><b>{g.name}</b><small className="muted">guest · {names[g.side - 1]}</small></span>
-                  <button type="button" className="chip" aria-label={`Remove ${g.name}`} onClick={() => removeGuest(g, i)}>Remove</button>
+                  <span className="dk-grow"><b>{g.name}</b><small>guest · {names[g.side - 1]}</small></span>
+                  <button type="button" className="btn small" aria-label={`Remove ${g.name}`} onClick={() => removeGuest(g, i)}>Remove</button>
                 </li>
               ))}
             </ul>
@@ -383,9 +415,14 @@ export default function QuickMatchForm({ communityId, fallback }: { communityId:
           </div>
         )}
         {problems > 0 && !saveError && <p className="qm-err" role="status"><IconWarn size={16} /><span>Fix the items marked above, then start.</span></p>}
-        <button className="btn gold" disabled={busy || !roster} onClick={() => void start()}>{busy ? "Saving…" : "Start scoring"}</button>
+        {step === 2 && <button type="button" className="btn small qm-back" onClick={() => setStep(1)}>Back to teams</button>}
         <p className="muted small qm-startnote">{startNote}</p>
       </aside>
+
+      <Foot>
+        {step === 1 && <button type="button" className="btn gold" onClick={toPlayers}>Next: players</button>}
+        <button type="button" className={`btn gold${off(2)}`} disabled={busy || !roster} onClick={() => void start()}>{busy ? "Saving…" : "Next: toss"}</button>
+      </Foot>
     </div>
   );
 }

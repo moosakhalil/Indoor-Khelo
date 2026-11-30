@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AutoRefresh from "@/components/AutoRefresh";
 import Frame from "@/components/Frame";
-import LiveView, { AutoChip, ScorecardView } from "@/components/LiveView";
+import LiveView, { AutoChip, LiveTabs } from "@/components/LiveView";
 import { IconBack } from "@/components/LvIcons";
 import ScoreGate from "@/components/ScoreGate";
 import ScoringPad from "@/components/ScoringPad";
@@ -54,6 +54,15 @@ export default async function ScorePage({ params }: { params: Promise<{ id: stri
   const live = !!state && started;
   const needLineups = !!reason && sizes.some((n) => n < 2);
   const back = `/c/${id}/matches/${matchId}`;
+  const gate = (
+    <ScoreGate
+      communityId={id} matchId={matchId} me={user.id} isAdmin={membership.role === "admin"} scorerId={lock?.scorer_id ?? null} scorerName={lock?.scorer_name ?? null}
+      takeoverBy={lock?.takeover_by ?? null} takeoverName={lock?.takeover_name ?? null} canScore={!reason} reason={reason} started={started}
+      scorerNumber={scorerNumber} lineupsHref={needLineups ? `/c/${id}/matches/${matchId}/lineup` : null}
+    />
+  );
+  // While someone else is scoring, the score and the record come first and "ask to score" sits at the end.
+  const watching = live && !!lock?.scorer_id && lock.scorer_id !== user.id;
   return (
     <Frame communityId={id} title="Live score" subtitle={<small className="muted lv-sub">{match.side1_name} v {match.side2_name}</small>} back={back} right={<AutoChip paused={paused} />}>
       <AutoRefresh seconds={5} />
@@ -63,17 +72,9 @@ export default async function ScorePage({ params }: { params: Promise<{ id: stri
           {!live && <p className="muted small center" style={{ margin: 0 }}>{match.overs} overs</p>}
         </div>
         <div className="lv-col lv-side">
-          <ScoreGate
-            communityId={id} matchId={matchId} me={user.id} isAdmin={membership.role === "admin"} scorerId={lock?.scorer_id ?? null} scorerName={lock?.scorer_name ?? null}
-            takeoverBy={lock?.takeover_by ?? null} takeoverName={lock?.takeover_name ?? null} canScore={!reason} reason={reason} started={started}
-            scorerNumber={scorerNumber} lineupsHref={needLineups ? `/c/${id}/matches/${matchId}/lineup` : null}
-          />
-          {state && started && (
-            <>
-              <h2 className="lv-h">Scorecard</h2>
-              <ScorecardView m={state} />
-            </>
-          )}
+          {!watching && gate}
+          {state && started && <LiveTabs m={state} communityId={id} />}
+          {watching && gate}
           <Link href={back} className="btn ghost lv-btn"><IconBack size={18} />Back to the match</Link>
         </div>
       </div>

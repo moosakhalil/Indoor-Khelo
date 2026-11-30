@@ -1,5 +1,6 @@
 // Phase 6: saving and reading statistics. Figures are never typed in: they are worked out from the ball-by-ball log
 // when a match finishes and worked out again after every correction.
+import { nameNow, retitle } from "@/lib/teamNames";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { query, tx } from "@/lib/db";
@@ -65,18 +66,18 @@ export async function correctBall(userId: string, communityId: string, matchId: 
 }
 
 /* ---------- reading ---------- */
-export type StatFilters = { teamId?: string | null; from?: string | null; to?: string | null; allCommunities?: boolean; seriesId?: string | null };
+export type StatFilters = { teamId?: string | null; from?: string | null; to?: string | null; allCommunities?: boolean; seriesId?: string | null; /** Only the community's latest N finished matches. */ lastMatches?: number | null };
 
 type Row = {
   match_id: string; entry_id: string; side: 1 | 2; name: string; number_used: number | null; result: PlayerMatch["result"]; points: number; pom: boolean;
   data: { bat: PlayerMatch["bat"]; bowl: PlayerMatch["bowl"]; field: PlayerMatch["field"]; partnerships: PlayerMatch["partnerships"] };
-  when: Date | null; bpo: number; team_name: string; opp_name: string; user_id: string | null; result_json: { text?: string } | null; community_id: string;
+  when: Date | null; bpo: number; team_name: string; opp_name: string; team_saved?: string; opp_saved?: string; user_id: string | null; result_json: { text?: string } | null; community_id: string;
 };
 
 const SELECT = `
   select s.match_id, s.entry_id, s.side, s.name, s.number_used, s.result, s.points, s.pom, s.data,
          coalesce(m.started_at, m.scheduled_at) as "when", (m.rules->>'ballsPerOver')::int as bpo,
-         ms.name as team_name, os.name as opp_name, p.user_id, m.result as result_json, m.community_id
+         ${nameNow("ms")} as team_name, ${nameNow("os")} as opp_name, ms.name as team_saved, os.name as opp_saved, p.user_id, m.result as result_json, m.community_id
     from match_stat s
     join cricket_match m on m.id = s.match_id and m.status = 'completed'
     join match_side ms on ms.match_id = m.id and ms.position = s.side
@@ -86,7 +87,7 @@ const SELECT = `
 const toLine = (r: Row): MatchLine => ({
   entryId: r.entry_id, side: r.side, name: r.name, result: r.result, bat: r.data.bat, bowl: r.data.bowl, field: r.data.field, partnerships: r.data.partnerships,
   points: r.points, pom: r.pom, matchId: r.match_id, when: r.when ? r.when.toISOString() : null, ballsPerOver: r.bpo ?? 6, teamName: r.team_name, opponent: r.opp_name,
-  resultText: r.result_json?.text ?? "", numberUsed: r.number_used,
+  resultText: retitle(r.result_json?.text ?? "", [[r.team_saved ?? "", r.team_name], [r.opp_saved ?? "", r.opp_name]]), numberUsed: r.number_used,
 });
 
 /** One player's lines. Only completed matches; only matches where they were in the lineup. */
@@ -110,6 +111,7 @@ export async function communityCareers(communityId: string, f: StatFilters = {})
   if (f.seriesId && isUuid(f.seriesId)) { params.push(f.seriesId); where += ` and exists (select 1 from series_match sx where sx.match_id = m.id and sx.series_id = $${params.length})`; }
   if (f.from) { params.push(f.from); where += ` and coalesce(m.started_at, m.scheduled_at) >= $${params.length}::date`; }
   if (f.to) { params.push(f.to); where += ` and coalesce(m.started_at, m.scheduled_at) < ($${params.length}::date + 1)`; }
+  if (f.lastMatches) { params.push(f.lastMatches); where += ` and m.id in (select x.id from cricket_match x where x.community_id = $1 and x.status = 'completed' order by coalesce(x.started_at, x.scheduled_at) desc nulls last limit $${params.length})`; }
   const rows = await query<Row>(`${SELECT} where ${where}`, params);
   const by = new Map<string, MatchLine[]>();
   for (const r of rows) {
@@ -134,11 +136,11 @@ export type HeadToHead = {
   highestFor: number | null; lowestFor: number | null; highestAgainst: number | null; lowestAgainst: number | null;
 };
 
-type MatchRowForTeam = { id: string; when: Date | null; n1: string; t1: string | null; n2: string; t2: string | null; result: { kind: string; winner: Side | null; text: string } | null; scores: Scores | null };
+type MatchRowForTeam = { id: string; when: Date | null; n1: string; t1: string | null; n2: string; t2: string | null; saved1?: string; saved2?: string; result: { kind: string; winner: Side | null; text: string } | null; scores: Scores | null };
 
 async function finishedMatches(communityId: string): Promise<MatchRowForTeam[]> {
   return query<MatchRowForTeam>(
-    `select m.id, coalesce(m.started_at, m.scheduled_at) as "when", s1.name as n1, s1.team_id as t1, s2.name as n2, s2.team_id as t2, m.result, m.scores
+    `select m.id, coalesce(m.started_at, m.scheduled_at) as "when", ${nameNow("s1")} as n1, s1.team_id as t1, ${nameNow("s2")} as n2, s2.team_id as t2, s1.name as saved1, s2.name as saved2, m.result, m.scores
        from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
       where m.community_id = $1 and m.status = 'completed' order by coalesce(m.started_at, m.scheduled_at) desc`, [communityId]);
 }
@@ -169,7 +171,7 @@ function recordFor(rows: MatchRowForTeam[], mine: (r: MatchRowForTeam) => Side |
     }
     rec.history.push({ matchId: r.id, when: r.when, opponent, result, runsFor: regular.length ? forRuns : null, runsAgainst: regular.length ? againstRuns : null });
     h2h.set(opponent.toLowerCase(), h);
-    if (rec.recent.length < 5) rec.recent.push({ matchId: r.id, when: r.when, opponent, text: res?.text ?? "", result, runsFor: regular.length ? forRuns : null, runsAgainst: regular.length ? againstRuns : null });
+    if (rec.recent.length < 5) rec.recent.push({ matchId: r.id, when: r.when, opponent, text: retitle(res?.text ?? "", [[r.saved1 ?? "", r.n1], [r.saved2 ?? "", r.n2]]), result, runsFor: regular.length ? forRuns : null, runsAgainst: regular.length ? againstRuns : null });
   }
   const decided = rec.won + rec.lost + rec.tied;
   rec.winPercent = decided ? (rec.won * 100) / decided : null;
@@ -234,7 +236,7 @@ export async function shareTokenOf(communityId: string, matchId: string): Promis
 export async function matchByShareToken(token: string): Promise<{ id: string; community_id: string; side1: string; side2: string; overs: number; when: Date | null; venue: string; created_by: string | null } | null> {
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
   const r = await query<{ id: string; community_id: string; side1: string; side2: string; overs: number; when: Date | null; venue: string; created_by: string | null }>(
-    `select m.id, m.community_id, s1.name as side1, s2.name as side2, m.overs, coalesce(m.started_at, m.scheduled_at) as "when", m.venue, u.name as created_by
+    `select m.id, m.community_id, ${nameNow("s1")} as side1, ${nameNow("s2")} as side2, m.overs, coalesce(m.started_at, m.scheduled_at) as "when", m.venue, u.name as created_by
        from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
        left join app_user u on u.id = m.created_by
       where m.share_token = $1 and m.status in ('completed', 'abandoned')`, [token]);
@@ -242,11 +244,21 @@ export async function matchByShareToken(token: string): Promise<{ id: string; co
 }
 
 /** The latest finished matches, for Home. */
-export async function recentResults(communityId: string, limit = 3): Promise<{ id: string; n1: string; n2: string; text: string; when: Date | null }[]> {
-  return query<{ id: string; n1: string; n2: string; text: string; when: Date | null }>(
-    `select m.id, s1.name as n1, s2.name as n2, coalesce(m.result->>'text', '') as text, coalesce(m.started_at, m.scheduled_at) as "when"
+export async function recentResults(communityId: string, limit = 3, teamId: string | null = null): Promise<{ id: string; n1: string; n2: string; text: string; when: Date | null; pom: string | null; overs: number; winner: number | null; matchNo: number }[]> {
+  const rows = await query<{ id: string; n1: string; n2: string; saved1: string; saved2: string; text: string; when: Date | null; pom: string | null; overs: number; winner: number | null; matchNo: number }>(
+    `select m.id, ${nameNow("s1")} as n1, ${nameNow("s2")} as n2, s1.name as saved1, s2.name as saved2, (select string_agg(p.name, ', ' order by p.name) from match_stat p where p.match_id = m.id and p.pom) as pom, coalesce(m.result->>'text', '') as text, coalesce(m.started_at, m.scheduled_at) as "when",
+            m.overs, (m.result->>'winner')::int as winner,
+            (select count(*)::int from cricket_match x where x.community_id = m.community_id and x.status = 'completed' and coalesce(x.started_at, x.scheduled_at) <= coalesce(m.started_at, m.scheduled_at)) as "matchNo"
        from cricket_match m join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
-      where m.community_id = $1 and m.status = 'completed' order by m.finished_at desc nulls last limit $2`, [communityId, limit]);
+      where m.community_id = $1 and m.status = 'completed' and ($3::uuid is null or s1.team_id = $3 or s2.team_id = $3) order by m.finished_at desc nulls last limit $2`, [communityId, limit, teamId]);
+  return rows.map(({ saved1, saved2, ...r }) => ({ ...r, text: retitle(r.text, [[saved1, r.n1], [saved2, r.n2]]) }));
+}
+
+/** The Player of the Match name (or names) of each of these matches. */
+export async function matchPoms(matchIds: string[]): Promise<Map<string, string>> {
+  if (!matchIds.length) return new Map();
+  const rows = await query<{ match_id: string; pom: string }>("select match_id, string_agg(name, ', ' order by name) as pom from match_stat where match_id = any($1::uuid[]) and pom group by match_id", [matchIds]);
+  return new Map(rows.map((r) => [r.match_id, r.pom]));
 }
 
 /** Matches this person has been in (for the Matches tab and "recent matches"). */

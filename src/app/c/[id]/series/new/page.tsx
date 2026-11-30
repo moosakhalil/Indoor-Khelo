@@ -13,9 +13,9 @@ import "@/components/sr.css";
 export const metadata: Metadata = { title: "New series" };
 export const dynamic = "force-dynamic";
 
-export default async function NewSeriesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string; why?: string; tab?: string }> }) {
+export default async function NewSeriesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string; why?: string; tab?: string; match?: string }> }) {
   const { id } = await params;
-  const { e, why, tab } = await searchParams;
+  const { e, why, tab, match } = await searchParams;
   const user = await requireAcceptedUser();
   await requireMember(id, user.id);
   const [teams, matches, series, tz] = await Promise.all([teamNames(id), listMatches(id, user.id), listSeries(id), getZone()]);
@@ -27,13 +27,14 @@ export default async function NewSeriesPage({ params, searchParams }: { params: 
   // an old-style address with ?e= (from before this design) still shows its message, above the list
   const groupError = e ? why || GROUP_ERRORS[e] || GROUP_FALLBACK : undefined;
   return (
-    <Frame communityId={id} title="New series" back={`/c/${id}/series`}>
+    <Frame communityId={id} title="New series" back={`/c/${id}/series`} task>
       <NewSeries
         communityId={id}
         teams={Array.from(teams.entries()).map(([tid, name]) => ({ id: tid, name }))}
         matches={free}
         initialTab={tab === "group" || e ? "group" : "start"}
         groupError={groupError}
+        preselect={free.some((m) => m.id === match) ? match : undefined}
       />
     </Frame>
   );

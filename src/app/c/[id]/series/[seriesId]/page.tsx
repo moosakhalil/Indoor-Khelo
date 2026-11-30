@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import Frame from "@/components/Frame";
-import { SeriesMenu } from "@/components/SeriesActions";
 import SeriesToast from "@/components/SeriesToast";
 import SeriesView, { SeriesSide, type SeriesViewData } from "@/components/SeriesView";
-import { IconPencil } from "@/components/SrIcons";
 import { requireMember } from "@/lib/community";
 import { formatWhen } from "@/lib/matchRules";
 import { mayManage } from "@/lib/ownerRule";
@@ -13,7 +10,9 @@ import { playerOfSeries } from "@/lib/seriesAward";
 import { seriesAwardLines } from "@/lib/seriesAwardDb";
 import { getSeries } from "@/lib/seriesDb";
 import { myTeamIds } from "@/lib/seriesMine";
-import { PAGE_ERRORS, seriesState, teamsText } from "@/lib/seriesView";
+import { loadScoreLines, scoreText } from "@/lib/scoreLine";
+import { matchPoms } from "@/lib/reports";
+import { PAGE_ERRORS, seriesState } from "@/lib/seriesView";
 import { requireAcceptedUser } from "@/lib/session";
 import { getZone } from "@/lib/zone";
 import "@/components/sr.css";
@@ -41,15 +40,19 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
   // Player of the Series: leading while the series is open, final once it is closed
   const won = playerOfSeries(awardLines);
   const award = won ? { ...won, final: !open } : null;
-  const base = `/c/${id}/series/${seriesId}`;
   const dates = s.starts_on || s.ends_on ? `${s.starts_on ?? "…"} to ${s.ends_on ?? "…"}` : null;
-  const ref = { id: s.id, name: s.name, open, matchCount: s.match_count, canDelete, addedBy: s.created_by_name };
+  // scores come from the scoring engine (read only); the Player of the Match from the saved match lines
+  const done = results.filter((m) => m.status === "completed").map((m) => m.id);
+  const [lines, poms] = await Promise.all([loadScoreLines(done), matchPoms(done)]);
+  const side = (id_: string, i: 0 | 1) => { const x = lines.get(id_)?.sides[i]; return { score: x ? scoreText(x) : "", overs: x?.batted ? x.overs : "" }; };
 
   const isMine = (teamId: string | null) => !!(teamId && mine.has(teamId));
   const sides = s.tally.rows.map((r) => { const side = s.sides.find((x) => x.name === r.name); return { name: r.name, teamId: side?.teamId ?? null, mine: isMine(side?.teamId ?? null) }; });
   const toRow = (m: (typeof s.matches)[number]) => ({
     id: m.id, href: `/c/${id}/matches/${m.id}`, n1: m.n1, n2: m.n2, mine1: isMine(m.t1), mine2: isMine(m.t2), when: formatWhen(m.scheduled_at, tz), overs: m.overs, venue: m.venue, status: m.status,
     resultText: m.status === "completed" && m.result?.text ? m.result.text : null, reportHref: m.status === "completed" ? `/c/${id}/matches/${m.id}/report` : null,
+    scores: lines.has(m.id) ? ([side(m.id, 0), side(m.id, 1)] as [{ score: string; overs: string }, { score: string; overs: string }]) : null,
+    winner: m.result?.winner ?? null, pom: poms.get(m.id) ?? null,
   });
   const d: SeriesViewData = {
     id: s.id, name: s.name, open, matchCount: s.match_count,
@@ -72,9 +75,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
     <Frame
       communityId={id}
       title={s.name}
-      subtitle={<small className="muted">{teamsText(s.sides.length)} · {open ? "Open" : "Closed"}</small>}
       back={`/c/${id}/series`}
-      right={<span className="sr-topright"><Link href={`${base}/edit`} className="btn ghost small sr-topedit"><IconPencil />Edit</Link><SeriesMenu communityId={id} series={ref} /></span>}
       panel={<div className="sr-panel"><SeriesSide communityId={id} d={d} /></div>}
     >
       <SeriesToast saved={q.saved} added={q.added} removed={q.removed} status={q.status} open={open} clean />

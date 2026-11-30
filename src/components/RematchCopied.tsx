@@ -1,10 +1,12 @@
-// Rematch, the left column: both teams, which match this is a rematch of, and a checklist of exactly what is copied.
+// Rematch: the fold "See who is copied": both teams, which match this is a rematch of, a checklist of exactly what is copied
+// and the players of both sides.
 // Server-rendered (no state). Teams use the initials badge (own team with a gold ring), players use the gold shirt.
 import "./sv.css";
 import Shirt from "@/components/Shirt";
 import TeamBadge from "@/components/TeamBadge";
 import { SvCheck, SvInfo } from "@/components/C2Icons";
 import { LINEUP_EMPTY_HINT, LINEUP_HINT, SEPARATE_NOTE, lineupTitle, rulesHint, teamsHint } from "@/lib/c2";
+import "./dk.css";
 import type { Rules } from "@/lib/matchRules";
 
 export type CopiedPlayer = { name: string; number: number | null; side: 1 | 2; guest: boolean };
@@ -24,7 +26,9 @@ export default function RematchCopied({ side1, side2, ofText, venue, overs, rule
 }) {
   const sides: [1 | 2, string][] = [[1, side1.name], [2, side2.name]];
   return (
-    <section className="sv-copied" aria-label="What is copied">
+    <details className="dk-more sv-copied" aria-label="What is copied">
+      <summary>{lineup.length > 0 ? `See who is copied (${lineup.length})` : "What is copied"}</summary>
+      <div>
       <div className="sv-vs">
         <span className={side1.mine ? "sv-mine" : undefined}><TeamBadge name={side1.name} size="lg" /></span>
         <span className="sv-v" aria-hidden="true">v</span>
@@ -40,8 +44,7 @@ export default function RematchCopied({ side1, side2, ofText, venue, overs, rule
         <Item title={lineupTitle(lineup.length)} hint={lineup.length ? LINEUP_HINT : LINEUP_EMPTY_HINT} />
       </ul>
       {lineup.length > 0 && (
-        <details className="sv-who">
-          <summary>See who is copied</summary>
+        <div className="sv-who">
           <p className="sv-help">People who have left the community are skipped.</p>
           <div className="sv-whocols">
             {sides.map(([pos, nm]) => (
@@ -58,9 +61,10 @@ export default function RematchCopied({ side1, side2, ofText, venue, overs, rule
               </div>
             ))}
           </div>
-        </details>
+        </div>
       )}
       <p className="sv-note"><SvInfo size={16} /><span>{SEPARATE_NOTE}</span></p>
-    </section>
+      </div>
+    </details>
   );
 }

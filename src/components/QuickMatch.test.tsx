@@ -96,7 +96,7 @@ async function setUpForm() {
 }
 async function fillAndStart() {
   side("Ali", "Team 1"); side("Bob", "Team 1"); side("Cara", "Team 2"); side("Dan", "Team 2");
-  fireEvent.click(btn("Start scoring"));
+  fireEvent.click(btn("Next: toss"));
   await waitFor(() => expect(push).toHaveBeenCalled());
   const url = push.mock.calls[0]![0] as string;
   expect(url).toMatch(new RegExp(`^/c/${COMMUNITY}/matches/quick/score\\?m=[0-9a-f-]{36}$`));
@@ -109,7 +109,7 @@ describe("a new match with no signal", () => {
     await setUpForm();
     expect(screen.getByText(/works with no signal/i)).toBeTruthy();
     // a guest typed by name, and a squad filled in one tap
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "Sami Guest" } });
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "Sami Guest" } });
     fireEvent.click(btn("Add to Team 2"));
     expect(screen.getByText("Sami Guest")).toBeTruthy();
     const id = await fillAndStart();
@@ -125,7 +125,7 @@ describe("a new match with no signal", () => {
     await setUpForm();
     fireEvent.change(screen.getByLabelText("Team 2"), { target: { value: "team 1" } });
     side("Ali", "Team 1"); side("Bob", "Team 1");
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(screen.getAllByText(/different/).length).toBeGreaterThan(0);
     expect(screen.getByText(/needs at least 2 players/)).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
@@ -133,11 +133,11 @@ describe("a new match with no signal", () => {
     fireEvent.change(screen.getByLabelText("Team 2"), { target: { value: "Bravo" } });
     side("Cara", "Bravo"); side("Dan", "Bravo");
     fireEvent.change(screen.getByLabelText(/Players per side/), { target: { value: "1" } });
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(screen.getByText(/Players per side must be/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Players per side/), { target: { value: "2" } });
     side("Eve", "Team 1");
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(screen.getByText(/can have at most 2 players/)).toBeTruthy();
     expect(await readNewMatches()).toEqual([]);
   });

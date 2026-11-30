@@ -153,3 +153,14 @@ export function oversText(balls: number, bpo = 6): string {
 
 /** The strike rate above which a batter v bowler row is shown in gold (named in the table header). */
 export const STRIKE_RATE_HIGHLIGHT = 140;
+
+/** The quick periods of the Stats filter. */
+export const WHEN = [["", "All time"], ["month", "This month"], ["last5", "Last 5 matches"]] as const;
+export type When = "month" | "last5";
+export const whenOf = (v: string | undefined): When | null => (v === "month" || v === "last5" ? v : null);
+/** The first day of the current month where the viewer is, as YYYY-MM-01. */
+export function monthStart(now: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit" }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return `${get("year")}-${get("month")}-01`;
+}

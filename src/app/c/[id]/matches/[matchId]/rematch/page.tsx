@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Kv } from "@/components/Dk";
 import Frame from "@/components/Frame";
-import { SvClose } from "@/components/C2Icons";
 import RematchCopied, { type CopiedPlayer } from "@/components/RematchCopied";
 import RematchPlan from "@/components/RematchPlan";
 import { fmtInstant } from "@/lib/c2";
@@ -16,7 +15,7 @@ import { getZone } from "@/lib/zone";
 export const metadata: Metadata = { title: "Rematch" };
 
 // One tap rematch: same teams, venue, overs, rules and lineups. Only the date and time are fresh.
-// Phase C (UI redesign): a checklist of what is copied on the left, the one decision (when) on the right.
+// As drawn: choose when, check what is copied, then Create rematch (pinned to the foot; no bottom bar on a phone).
 export default async function RematchPage({ params }: { params: Promise<{ id: string; matchId: string }> }) {
   const { id, matchId } = await params;
   const user = await requireAcceptedUser();
@@ -34,24 +33,20 @@ export default async function RematchPage({ params }: { params: Promise<{ id: st
     : "Rematch of a match that had no date yet";
   const copied: CopiedPlayer[] = lineup.map((p) => ({ name: p.name, number: p.player_number, side: p.position, guest: p.kind === "guest" }));
   return (
-    <Frame
-      communityId={id}
-      title="Rematch"
-      subtitle={<span className="muted small">{m.side1_name} v {m.side2_name}</span>}
-      back={`/c/${id}/matches/${matchId}`}
-      right={<Link href={`/c/${id}/matches/${matchId}`} className="sv-xlink" aria-label="Close and go back to the match"><SvClose /></Link>}
-    >
-      <div className="sv-rm">
-        <RematchCopied
-          side1={{ name: m.side1_name, mine: !!m.side1_team && mine.has(m.side1_team), permanent: !!m.side1_team }}
-          side2={{ name: m.side2_name, mine: !!m.side2_team && mine.has(m.side2_team), permanent: !!m.side2_team }}
-          ofText={ofText} venue={m.venue} overs={m.overs} rules={m.rules} playersPerSide={m.players_per_side} lineup={copied}
-        />
-        <RematchPlan
-          communityId={id} matchId={matchId} sourceIso={m.scheduled_at ? m.scheduled_at.toISOString() : null}
-          openSeriesName={series?.status === "open" ? series.name : null} seriesClosed={!!series && series.status !== "open"} canMakeSeries={!series}
-        />
-      </div>
+    <Frame communityId={id} title="Rematch" back={`/c/${id}/matches/${matchId}`} task>
+      <p className="muted small" style={{ margin: 0 }}>{ofText} · {m.side1_name} v {m.side2_name}</p>
+      <RematchPlan
+        communityId={id} matchId={matchId} sourceIso={m.scheduled_at ? m.scheduled_at.toISOString() : null}
+        openSeriesName={series?.status === "open" ? series.name : null} seriesClosed={!!series && series.status !== "open"} canMakeSeries={!series}
+        facts={<Kv rows={[["Teams", "Same two"], ["Format", `${m.overs} overs, ${m.players_per_side} a side, same rules`], ["Venue", m.venue ? "Copied" : "Not set"]]} />}
+        who={(
+          <RematchCopied
+            side1={{ name: m.side1_name, mine: !!m.side1_team && mine.has(m.side1_team), permanent: !!m.side1_team }}
+            side2={{ name: m.side2_name, mine: !!m.side2_team && mine.has(m.side2_team), permanent: !!m.side2_team }}
+            ofText={ofText} venue={m.venue} overs={m.overs} rules={m.rules} playersPerSide={m.players_per_side} lineup={copied}
+          />
+        )}
+      />
     </Frame>
   );
 }

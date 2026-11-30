@@ -70,12 +70,14 @@ const show = (found: Found[]) => found.map((f) => `${f.file}:${f.line} <${f.tag}
  * An entry that no longer matches a file fails the last test, so this list cannot rot silently.
  */
 const ALLOW: Record<string, string> = {
-  "clickdiv|components/CommunitySwitcher.tsx|div|\"stack\"":
+  "clickdiv|components/CommunitySwitcher.tsx|div|\"hm-sw-list\"":
     "Event delegation only: the click handler closes the sheet when a real <a> inside it was activated; the links themselves are keyboard reachable.",
   "clickdiv|components/CommunitySwitcher.tsx|div|\"two\"":
     "Event delegation only (same as above): it closes the sheet after the Create/Join <Link> is activated.",
   "clickdiv|components/CommunitySwitcher.tsx|div|\"hm-sw-grid\"":
     "Event delegation only (same as above): it closes the sheet after a real <a> in the grid is activated.",
+  "clickdiv|components/MatchRowMenu.tsx|div|\"m6-menu\"":
+    "Tap on the dimmed area behind the phone menu sheet closes it; the keyboard route is Escape and the three-dot button, so this is only a pointer shortcut.",
   "clickdiv|components/ReportClient.tsx|div|\"rp-sheet-back\"":
     "Sheet backdrop (hidden while closed); the sheet has its own Close button and handles Escape, so the backdrop is only a pointer shortcut.",
   "field|components/MatchSetup.tsx|input|{id}":

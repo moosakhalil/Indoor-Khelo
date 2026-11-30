@@ -2,6 +2,7 @@
 // The three-dots menu of a match in the list. It does only what the match page can already do, in the same states:
 // open, pick lineups, edit, rematch, postpone, cancel and delete. Postpone and cancel ask first; delete asks for the match name.
 // Cancel and delete are only listed for the person who added the match or an Admin (the server checks it again); the rest is open to every member.
+import "./m6.css";
 import { useState } from "react";
 import { cancelAction, deleteMatchAction, postponeAction } from "@/app/actions4";
 import ActionMenu, { type ActionItem } from "@/components/ActionMenu";
@@ -28,12 +29,15 @@ export default function MatchRowMenu({ communityId, matchId, status, side1, side
   };
   return (
     <>
-      <ActionMenu items={items} label={`Actions for ${title}`} />
+      {/* On a phone the menu is drawn as a sheet from the bottom ("Match menu"); a tap on the dimmed area closes it. */}
+      <div className="m6-menu" onClick={(e) => { const t = e.target as HTMLElement; if (t.classList.contains("menu")) t.querySelector<HTMLButtonElement>(".menu-btn")?.click(); }}>
+        <ActionMenu items={items} label={`Actions for ${title}`} />
+      </div>
       <ConfirmDialog
         open={ask === "delete"}
-        title="Delete this match?"
+        title="Delete match"
         body={`Removes ${title}, its lineups and replies for good. Only matches that never started can be deleted.`}
-        confirmLabel="Delete match"
+        confirmLabel="Delete"
         danger
         typeToConfirm={title}
         onConfirm={() => send(deleteMatchAction)}
@@ -42,9 +46,9 @@ export default function MatchRowMenu({ communityId, matchId, status, side1, side
       <ConfirmDialog
         open={ask === "cancel"}
         title="Cancel this match?"
-        body={`Everyone is told. A cancelled match stays in the list. ${title}`}
+        body={`Players are alerted. A cancelled match stays in the list. ${title}`}
         confirmLabel="Cancel match"
-        cancelLabel="Keep it"
+        cancelLabel="Keep"
         danger
         onConfirm={() => send(cancelAction)}
         onClose={() => setAsk(null)}
@@ -52,9 +56,9 @@ export default function MatchRowMenu({ communityId, matchId, status, side1, side
       <ConfirmDialog
         open={ask === "postpone"}
         title="Postpone this match?"
-        body={`Everyone is told. You can schedule it again later by editing it. ${title}`}
-        confirmLabel="Postpone match"
-        cancelLabel="Keep it"
+        body={`Players are alerted. You can schedule it again later by editing it. ${title}`}
+        confirmLabel="Postpone"
+        cancelLabel="Keep"
         onConfirm={() => send(postponeAction)}
         onClose={() => setAsk(null)}
       />

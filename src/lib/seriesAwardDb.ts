@@ -1,5 +1,6 @@
 // Player of the Series: reads the saved per-match figures of the finished matches in one series.
 // The same `match_stat` rows the leaderboards use, so the points are exactly the Player of the Match points.
+import { nameNow } from "@/lib/teamNames";
 import { query } from "@/lib/db";
 import { isUuid } from "@/lib/community";
 import type { AwardLine } from "@/lib/seriesAward";
@@ -16,7 +17,7 @@ const sum = <T,>(xs: T[] | undefined, f: (x: T) => number) => (xs ?? []).reduce(
 export async function seriesAwardLines(communityId: string, seriesId: string): Promise<AwardLine[]> {
   if (!isUuid(communityId) || !isUuid(seriesId)) return [];
   const rows = await query<Row>(
-    `select s.match_id, s.name, s.number_used, s.points, s.data, os.name as opp_name, p.user_id
+    `select s.match_id, s.name, s.number_used, s.points, s.data, ${nameNow("os")} as opp_name, p.user_id
        from series_match sm
        join cricket_match m on m.id = sm.match_id and m.status = 'completed' and m.community_id = $1
        join match_stat s on s.match_id = m.id

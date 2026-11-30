@@ -281,8 +281,8 @@ describe("navigation: bar, rail and sidebar", () => {
     expect(main).toEqual([
       ["Home", "/c/c1"],
       ["Matches", "/c/c1/matches"],
-      ["Teams", "/c/c1/teams"],
-      ["Payments", "/c/c1/payments"],
+      ["Stats", "/c/c1/leaderboard"],
+      ["Community", "/c/c1/community"],
       ["Profile", "/c/c1/profile"],
     ]);
     expect(nav.querySelector('a[aria-current="page"]')?.textContent).toBe("Matches");
@@ -291,10 +291,9 @@ describe("navigation: bar, rail and sidebar", () => {
     render(<BottomNav communityId="c1" />);
     const more = Array.from(document.querySelectorAll(".nav-more a")).map((a) => [a.textContent, a.getAttribute("href")]);
     expect(more).toEqual([
-      ["Community", "/c/c1/community"],
+      ["Teams", "/c/c1/teams"],
+      ["Payments", "/c/c1/payments"],
       ["Series", "/c/c1/series"],
-      ["Leaderboard", "/c/c1/leaderboard"],
-      ["Insights", "/c/c1/insights"],
       ["Members", "/c/c1/members"],
       ["Alerts", "/c/c1/alerts"],
       ["Switch community", "/switch"],

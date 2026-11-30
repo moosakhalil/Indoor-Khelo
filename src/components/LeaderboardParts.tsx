@@ -1,13 +1,12 @@
 // Leaderboard screen parts that need no interaction, so the server draws them: group tabs, stat chips, order chip, the
-// active filter chips, "your rank" card, podium, and the rule note.
+// active filter chips, your own rank, and the rule note.
 import "./ld.css";
 import Link from "next/link";
 import { IconClose, IconInfo, IconSwap } from "@/components/LdIcons";
-import Shirt from "@/components/Shirt";
-import { GROUPS, STATS, ordinal, type BoardRow, type StatDef } from "@/lib/career";
-import { orderLabel, type RankCard } from "@/lib/ldView";
+import { GROUPS, STATS, type StatDef } from "@/lib/career";
+import { WHEN, orderLabel, type RankCard, type When } from "@/lib/ldView";
 
-export type LbFilters = { team: string | null; series: string | null; from: string | null; to: string | null };
+export type LbFilters = { team: string | null; series: string | null; from: string | null; to: string | null; when?: When | null };
 
 /** One place that builds every leaderboard link, so a group, stat, order or filter change keeps the others. */
 export function lbHref(communityId: string, p: { group?: string; stat?: string; flip?: boolean } & Partial<LbFilters>): string {
@@ -19,6 +18,7 @@ export function lbHref(communityId: string, p: { group?: string; stat?: string; 
   if (p.series) q.set("series", p.series);
   if (p.from) q.set("from", p.from);
   if (p.to) q.set("to", p.to);
+  if (p.when) q.set("when", p.when);
   const s = q.toString();
   return `/c/${communityId}/leaderboard${s ? `?${s}` : ""}`;
 }
@@ -56,10 +56,11 @@ export function ActiveFilters({ communityId, def, flip, filters, seriesName, tea
   communityId: string; def: StatDef; flip: boolean; filters: LbFilters; seriesName: string | null; teamName: string | null; rangeText: string | null;
 }) {
   const chips: { key: string; text: string; href: string }[] = [];
-  const without = (k: "series" | "team" | "range"): LbFilters => ({ ...filters, series: k === "series" ? null : filters.series, team: k === "team" ? null : filters.team, from: k === "range" ? null : filters.from, to: k === "range" ? null : filters.to });
+  const without = (k: "series" | "team" | "range" | "when"): LbFilters => ({ ...filters, when: k === "when" ? null : filters.when, series: k === "series" ? null : filters.series, team: k === "team" ? null : filters.team, from: k === "range" ? null : filters.from, to: k === "range" ? null : filters.to });
   if (filters.series && seriesName) chips.push({ key: "series", text: `Series: ${seriesName}`, href: lbHref(communityId, { stat: def.key, flip, ...without("series") }) });
   if (filters.team && teamName) chips.push({ key: "team", text: `Team: ${teamName}`, href: lbHref(communityId, { stat: def.key, flip, ...without("team") }) });
   if (rangeText) chips.push({ key: "range", text: rangeText, href: lbHref(communityId, { stat: def.key, flip, ...without("range") }) });
+  if (filters.when) chips.push({ key: "when", text: WHEN.find(([k]) => k === filters.when)![1], href: lbHref(communityId, { stat: def.key, flip, ...without("when") }) });
   if (!chips.length) return null;
   return (
     <ul className="ld-active" aria-label="Filters that are on">
@@ -72,51 +73,22 @@ export function ActiveFilters({ communityId, def, flip, filters, seriesName, tea
   );
 }
 
-export function RankCardView({ card, def, number, name }: { card: RankCard; def: StatDef; number: number | null; name: string }) {
+/** Your own place in one line; the reason is spelled out while you are not ranked yet. */
+export function RankCardView({ card, def }: { card: RankCard; def: StatDef }) {
   if (!card) return null;
   if (card.kind === "unranked") {
     return (
-      <section className="ld-rank-card" aria-label="Your rank">
-        <Shirt number={number} size="normal" label={name} />
-        <div className="ld-rank-main">
-          <span className="ld-eyebrow">YOUR RANK · {def.label.toUpperCase()}</span>
-          <b className="ld-rank-big small">Not ranked yet</b>
-          <p className="muted small ld-rank-note">You are not ranked yet. {card.reason}{card.progress && <> {card.progress}</>}</p>
-        </div>
+      <section className="ld-note" aria-label="Your rank">
+        <span><b>Not ranked yet.</b> You are not ranked yet. {card.reason}{card.progress && <> {card.progress}</>}</span>
       </section>
     );
   }
   return (
-    <section className="ld-rank-card gold" aria-label="Your rank">
-      <Shirt number={number} size="normal" label={name} />
-      <div className="ld-rank-main">
-        <span className="ld-eyebrow">YOUR RANK · {def.label.toUpperCase()}</span>
-        <span className="ld-rank-line"><b className="ld-rank-big">{card.rankText}</b> <span className="muted">of {card.of}{card.tied ? ", tied" : ""}</span></span>
-      </div>
-      <div className="ld-rank-fig"><b>{card.valueText}</b><small className="muted">{def.label}</small></div>
-      <p className="ld-sr">{card.sentence}</p>
+    <section className="st-mine" aria-label="Your rank">
+      <span aria-hidden="true">Your rank <b>{card.rankText.replace(/\D+$/, "")}</b> of {card.of}{card.tied ? ", tied" : ""}</span>
+      <span aria-hidden="true"><b>{card.valueText}</b> {def.label}</span>
+      <span className="ld-sr">{card.sentence} {def.label}: {card.valueText}.</span>
     </section>
-  );
-}
-
-export function Podium({ rows, def, valueOf, communityId }: { rows: BoardRow[]; def: StatDef; valueOf: (r: BoardRow) => string; communityId: string }) {
-  if (!rows.length) return null;
-  // Visual order is 2nd, 1st, 3rd; the reading order (and the list under it) stays 1st, 2nd, 3rd.
-  const order = [rows[1], rows[0], rows[2]].filter((r): r is BoardRow => !!r);
-  return (
-    <ol className="ld-podium" aria-label={`Top ${rows.length} for ${def.label}`}>
-      {order.map((r) => {
-        const first = r === rows[0];
-        return (
-          <li key={r.userId} className={`ld-pod${first ? " first" : ""}`} value={r.rank ?? undefined}>
-            <span className="ld-eyebrow">{ordinal(r.rank!).toUpperCase()}{r.tied ? " · TIED" : ""}</span>
-            <Shirt number={r.number} size="normal" />
-            <Link href={`/c/${communityId}/players/${r.userId}`} className="ld-pod-name"><b>{r.name}</b></Link>
-            <b className="ld-pod-val">{valueOf(r)}</b>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

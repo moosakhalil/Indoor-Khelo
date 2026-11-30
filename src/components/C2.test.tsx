@@ -30,25 +30,32 @@ const teams: PickTeam[] = [
 beforeEach(() => { several.mockReset(); several.mockImplementation(async () => ({})); rematch.mockReset(); rematch.mockImplementation(async () => ({})); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-const radio = (group: string, name: RegExp) => within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { name });
+const chip = (name: string) => within(screen.getByRole("group", { name: "Teams" })).getByRole("button", { name });
+const overs = (n: number, name: string) => within(screen.getByRole("radiogroup", { name: `Overs for match ${n}` })).getByRole("radio", { name });
+const moreOvers = (n: number) => fireEvent.click(screen.getByRole("button", { name: `Other overs for match ${n}` }));
+const rematchAt = (value: string) => {
+  const [d, t] = value.split("T");
+  fireEvent.change(screen.getByLabelText("Date of the rematch"), { target: { value: d } });
+  fireEvent.change(screen.getByLabelText("Time of the rematch"), { target: { value: t } });
+};
 const input = (c: HTMLElement, name: string) => c.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
 const form = (c: HTMLElement) => c.querySelector("form")!;
 const submit = async (c: HTMLElement) => { await act(async () => { fireEvent.submit(form(c)); }); };
 
 function pickBoth() {
-  fireEvent.click(radio("Team 1", /Thunder Strikers/));
-  fireEvent.click(radio("Team 2", /Royal Panthers/));
+  fireEvent.click(chip("Thunder Strikers"));
+  fireEvent.click(chip("Royal Panthers"));
 }
 
 /* ====================================================================== Plan several matches ====================================================================== */
 describe("Plan several: first look (scenario 1)", () => {
-  it("starts with three empty matches, a counter, Team 2 waiting for Team 1, and a create button that says how many", () => {
+  it("starts with three empty matches, a counter, no team picked, and a create button that says how many", () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
     expect(container.querySelectorAll("article.sv-row")).toHaveLength(3);
     expect(screen.getByText("3 of 10")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Create 3 matches" }).length).toBeGreaterThan(0);
-    expect(screen.getByText("Pick Team 1 first")).toBeTruthy();
-    expect(screen.getByText("Match-only team")).toBeTruthy();
+    expect(screen.getByText("Tap two teams: the first is Team 1.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Match-only team" })).toBeTruthy();
     // the date label now says a date is required
     expect(screen.getAllByText("required").length).toBe(3);
     // the summary says "No date yet" for every match and that one alert goes out per match
@@ -59,9 +66,9 @@ describe("Plan several: first look (scenario 1)", () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
     expect(container.querySelectorAll(".team-badge").length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector("svg.shirt")).toBeNull();
-    expect(radio("Team 1", /Thunder Strikers/).className).toContain("mine");
-    expect(radio("Team 1", /Desert Falcons/).textContent).toContain("1 player · No captain yet");
-    expect(radio("Team 1", /Royal Panthers/).textContent).toContain("7 players · Captain Hamza Khan");
+    expect(chip("Thunder Strikers").className).toContain("mine");
+    expect(screen.getByText("1 player · No captain yet")).toBeTruthy();      // under "Team details"
+    expect(screen.getByText("7 players · Captain Hamza Khan")).toBeTruthy();
   });
 });
 
@@ -73,7 +80,8 @@ describe("Plan several: building the plan (scenario 2)", () => {
     fireEvent.change(input(container, "when_1"), { target: { value: "2026-11-29T18:00" } });
     fireEvent.change(input(container, "when_2"), { target: { value: "2026-11-30T17:00" } });
     fireEvent.change(input(container, "venue_0"), { target: { value: "Clifton Indoor Arena" } });
-    fireEvent.change(input(container, "oversPreset_1"), { target: { value: "custom" } });
+    moreOvers(2);
+    fireEvent.click(overs(2, "Custom"));
     fireEvent.change(input(container, "oversCustom_1"), { target: { value: "7" } });
     await submit(container);
     expect(several).toHaveBeenCalledTimes(1);
@@ -103,9 +111,9 @@ describe("Plan several: building the plan (scenario 2)", () => {
   });
   it("a match-only team sends its typed name and no team id", async () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
-    fireEvent.click(radio("Team 1", /Match-only team/));
+    fireEvent.click(screen.getByRole("button", { name: "Match-only team" }));
     fireEvent.change(screen.getByLabelText("Team 1: match-only team name"), { target: { value: "Friends XI" } });
-    fireEvent.click(radio("Team 2", /Royal Panthers/));
+    fireEvent.click(chip("Royal Panthers"));
     await submit(container);
     const fd = several.mock.calls[0]![1];
     expect(fd.get("sideATeam")).toBe("");
@@ -120,13 +128,15 @@ describe("Plan several: building the plan (scenario 2)", () => {
     const fd = several.mock.calls[0]![1];
     expect([fd.get("sideATeam"), fd.get("sideBTeam")]).toEqual(["t2", "t1"]);
   });
-  it("Change opens the list again", () => {
+  it("a second tap takes a team out, and the next tap fills its place", () => {
     render(<SeveralPlan communityId="c1" teams={teams} />);
     pickBoth();
-    expect(screen.queryByRole("radiogroup", { name: "Team 1" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Change Team 1" }));
-    fireEvent.click(radio("Team 1", /Desert Falcons/));
-    expect(screen.getByText("Desert Falcons", { selector: "b" })).toBeTruthy();
+    expect(screen.getByText("Team 1: Thunder Strikers")).toBeTruthy();
+    fireEvent.click(chip("Thunder Strikers"));
+    expect(chip("Thunder Strikers").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(chip("Desert Falcons"));
+    expect(screen.getByText("Team 1: Desert Falcons")).toBeTruthy();
+    expect(screen.getByText("Team 2: Royal Panthers")).toBeTruthy();
   });
   it("players per side: stepper, typed value and the field name", async () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
@@ -144,7 +154,7 @@ describe("Plan several: building the plan (scenario 2)", () => {
 describe("Plan several: the rows (scenarios 1, 4 and 5)", () => {
   it("Add another and Repeat last stop at 10, the counter turns orange and the hint appears", () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
-    const add = screen.getByRole("button", { name: /Add another match/ });
+    const add = screen.getByRole("button", { name: /Add match/ });
     for (let i = 0; i < 7; i++) fireEvent.click(add);
     expect(container.querySelectorAll("article.sv-row")).toHaveLength(10);
     expect(screen.getByText("10 of 10").className).toContain("max");
@@ -156,7 +166,7 @@ describe("Plan several: the rows (scenarios 1, 4 and 5)", () => {
   });
   it("sends count 10 with ten numbered rows", async () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
-    const add = screen.getByRole("button", { name: /Add another match/ });
+    const add = screen.getByRole("button", { name: /Add match/ });
     for (let i = 0; i < 7; i++) fireEvent.click(add);
     await submit(container);
     const fd = several.mock.calls[0]![1];
@@ -197,12 +207,13 @@ describe("Plan several: the rows (scenarios 1, 4 and 5)", () => {
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
     fireEvent.change(input(container, "when_2"), { target: { value: "2026-11-30T17:00" } });
     fireEvent.change(input(container, "venue_2"), { target: { value: "Hall C" } });
-    fireEvent.change(input(container, "oversPreset_2"), { target: { value: "10" } });
+    moreOvers(3);
+    fireEvent.click(overs(3, "10"));
     fireEvent.click(screen.getByRole("button", { name: /Repeat last/ }));
     expect(container.querySelectorAll("article.sv-row")).toHaveLength(4);
     expect(input(container, "when_3").value).toBe("2026-12-07T17:00");
     expect(input(container, "venue_3").value).toBe("Hall C");
-    expect(input(container, "oversPreset_3").value).toBe("10");
+    expect(container.querySelector<HTMLInputElement>('[name="oversPreset_3"]:checked')!.value).toBe("10");
   });
 });
 
@@ -216,8 +227,7 @@ describe("Plan several: errors (scenario 3) and failures (scenario 7)", () => {
       },
     }));
     const { container } = render(<SeveralPlan communityId="c1" teams={teams} />);
-    fireEvent.click(radio("Team 1", /Thunder Strikers/));
-    fireEvent.click(radio("Team 2", /Thunder Strikers/));
+    pickBoth();
     fireEvent.change(input(container, "playersPerSide"), { target: { value: "14" } });
     await submit(container);
     const rowsEl = container.querySelectorAll("article.sv-row");
@@ -262,7 +272,7 @@ describe("Plan several: errors (scenario 3) and failures (scenario 7)", () => {
     cleanup();
     several.mockImplementation(async () => ({ error: "Please fix the highlighted fields.", fieldErrors: { sideA: "Choose teams from this community." } }));
     const r3 = render(<SeveralPlan communityId="c1" teams={teams} />);
-    fireEvent.click(radio("Team 1", /Desert Falcons/));
+    fireEvent.click(chip("Desert Falcons"));
     await submit(r3.container);
     expect(screen.getByText("Choose teams from this community.")).toBeTruthy();
   });
@@ -331,7 +341,7 @@ describe("Rematch: the form (scenarios 1 to 4, 7 to 9)", () => {
   it("plain rematch: field names, no series banner, and the 'Create rematch' button", async () => {
     const { container } = render(<RematchPlan {...baseProps} canMakeSeries />);
     expect(screen.getByRole("button", { name: "Create rematch" })).toBeTruthy();
-    fireEvent.change(input(container, "when"), { target: { value: "2026-11-29T20:00" } });
+    rematchAt("2026-11-29T20:00");
     await submit(container);
     const fd = rematch.mock.calls[0]![1];
     expect(fd.get("communityId")).toBe("c1");
@@ -364,11 +374,11 @@ describe("Rematch: the form (scenarios 1 to 4, 7 to 9)", () => {
     fireEvent.click(tick);
     expect(screen.getByRole("button", { name: "Create rematch" })).toBeTruthy();
   });
-  it("an open series: gold banner, 'Play another match in this series', and no Make-a-series option", () => {
+  it("an open series: the gold series chip and its explanation, and no Make-a-series option", () => {
     render(<RematchPlan {...baseProps} openSeriesName="Winter Cup 2026" canMakeSeries={false} />);
-    expect(screen.getByText("Part of the series Winter Cup 2026")).toBeTruthy();
-    expect(screen.getByText("The new match joins it. Series table and fixtures update.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Play another match in this series" })).toBeTruthy();
+    expect(screen.getByText("Add to the same series")).toBeTruthy();
+    expect(screen.getByText("Part of the series Winter Cup 2026. The new match joins it. Series table and fixtures update.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create rematch" })).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
   it("a finished series is explained, and no option is offered", () => {
@@ -387,7 +397,7 @@ describe("Rematch: the form (scenarios 1 to 4, 7 to 9)", () => {
       const err = screen.getByText(t);
       expect(err.closest("p")!.className).toContain("sv-err");
       expect(err.closest("p")!.querySelector("svg")).toBeTruthy();
-      expect(input(container, "when").getAttribute("aria-invalid")).toBe("true");
+      expect(screen.getByLabelText("Date of the rematch").getAttribute("aria-invalid")).toBe("true");
       // the generic line is not shown as a banner when a field has its own message
       expect(screen.queryByText("Please fix the highlighted fields.")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: /^Tomorrow/ }));
@@ -421,7 +431,7 @@ describe("Rematch: the form (scenarios 1 to 4, 7 to 9)", () => {
     rematch.mockClear();
     rematch.mockImplementation(async () => ({ error: "The rematch could not be created." }));
     r = render(<RematchPlan {...baseProps} canMakeSeries />);
-    fireEvent.change(input(r.container, "when"), { target: { value: "2026-11-29T20:00" } });
+    rematchAt("2026-11-29T20:00");
     await submit(r.container);
     expect(screen.getByText("The rematch could not be created.")).toBeTruthy();
     expect(screen.getByText("Try again in a moment.")).toBeTruthy();
@@ -436,8 +446,10 @@ describe("Rematch: the form (scenarios 1 to 4, 7 to 9)", () => {
     expect(screen.getByText("We could not read your phone's time zone.")).toBeTruthy();
     expect(screen.getByText("Please reload the page and try again.")).toBeTruthy();
   });
-  it("Cancel goes back to the match", () => {
+  it("the two buttons: Change teams or rules, and Create rematch (the back arrow leaves, so there is no Cancel)", () => {
     render(<RematchPlan {...baseProps} canMakeSeries />);
-    expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/c/c1/matches/m1");
+    expect(screen.getByRole("link", { name: "Change teams or rules" }).getAttribute("href")).toBe("/c/c1/matches/new");
+    expect(screen.getByRole("button", { name: "Create rematch" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Cancel" })).toBeNull();
   });
 });

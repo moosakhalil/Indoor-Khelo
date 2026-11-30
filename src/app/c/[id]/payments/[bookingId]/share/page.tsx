@@ -5,7 +5,6 @@ import ShareForm from "@/components/ShareForm";
 import { getBooking, listBookings, listSharing } from "@/lib/bookings";
 import { listApprovedMembers, requireMember } from "@/lib/community";
 import { formatWhen } from "@/lib/matchRules";
-import { money } from "@/lib/payments";
 import { requireAcceptedUser } from "@/lib/session";
 import { getZone } from "@/lib/zone";
 
@@ -13,9 +12,9 @@ export const metadata: Metadata = { title: "Who shares the cost" };
 export const dynamic = "force-dynamic";
 
 // Choose who the cost is suggested to be shared between. Paying is a convenience: this only decides the suggested share.
-export default async function SharePage({ params, searchParams }: { params: Promise<{ id: string; bookingId: string }>; searchParams: Promise<{ e?: string }> }) {
+export default async function SharePage({ params, searchParams }: { params: Promise<{ id: string; bookingId: string }>; searchParams: Promise<{ e?: string; created?: string }> }) {
   const { id, bookingId } = await params;
-  const { e } = await searchParams;
+  const { e, created } = await searchParams;
   const user = await requireAcceptedUser();
   await requireMember(id, user.id);
   const b = await getBooking(id, bookingId);
@@ -32,10 +31,9 @@ export default async function SharePage({ params, searchParams }: { params: Prom
   } : null;
   const known = new Set(["guest", "bad_person", "forbidden", "not_found"]);
   return (
-    <Frame communityId={id} title="Who shares the cost" subtitle={<small className="muted pb-sub1">{b.venue_name} · {money(b.total_cost)}</small>} back={`/c/${id}/payments/${bookingId}`}
-      panel={<div id="pb-share-panel" />}>
+    <Frame communityId={id} title="Who shares" back={`/c/${id}/payments/${bookingId}`} task>
       <ShareForm
-        communityId={id} bookingId={bookingId} total={b.total_cost}
+        communityId={id} bookingId={bookingId} total={b.total_cost} created={!!created}
         members={members.map((m) => ({ user_id: m.user_id, name: m.name, number: m.player_number }))}
         selected={sharing.filter((s) => s.user_id).map((s) => s.user_id!)} guests={sharing.filter((s) => s.guest).map((s) => s.name)}
         last={last && (last.members.length || last.guests.length) ? last : null} error={e && known.has(e) ? e : null} />

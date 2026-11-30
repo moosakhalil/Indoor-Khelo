@@ -1,14 +1,15 @@
 "use client";
-// Plan several matches, the proposed design: team picker cards, a stepper for players per side, compact match rows
-// (a card on a phone, a table row from 1024 px), Duplicate and Remove on any row, "Repeat last, +7 days", and a live summary.
-// It posts to the SAME server action with the SAME field names as the old SeveralForm (createSeveralAction).
+// Plan several matches, as drawn: the teams once (tap two chips), players per side, then one short fold per match with its date,
+// venue and overs, Duplicate and Remove, "Add match" and "Repeat last, +7 days", and "Create N matches" at the foot.
+// It posts to the SAME server action with the SAME field names as before (createSeveralAction).
 import "./sv.css";
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createSeveralAction } from "@/app/actions4";
 import type { FormState } from "@/app/actions";
 import TeamBadge from "@/components/TeamBadge";
-import { SvBell, SvChevron, SvCopy, SvInfo, SvPlus, SvRepeat, SvSwap, SvTrash, SvWarn, SvCheck, SvMinus } from "@/components/C2Icons";
+import { Fold, Foot, Sec } from "@/components/Dk";
+import { SvBell, SvInfo, SvPlus, SvRepeat, SvSwap, SvWarn, SvMinus } from "@/components/C2Icons";
 import { SvBanner, SvErr, TzField } from "@/components/SvBits";
 import { OVERS_PRESETS, PLAYERS_DEFAULT, PLAYERS_MAX, PLAYERS_MIN, SEVERAL_MAX, VENUE_MAX } from "@/lib/matchRules";
 import {
@@ -38,97 +39,104 @@ function useMedia(query: string) {
   return on;
 }
 
-/* ---------- one side: radio list of teams, then a collapsed card with Change ---------- */
-function SidePicker({ label, side, onChange, teams, error, blocked, disabled }: {
-  label: string; side: Side; onChange: (s: Side) => void; teams: PickTeam[]; error?: string; blocked?: boolean; disabled?: boolean;
+/* ---------- the teams: tap two chips; the first is Team 1, the second Team 2 ---------- */
+function Teams({ a, b, setA, setB, teams, errors, disabled }: {
+  a: Side; b: Side; setA: (s: Side) => void; setB: (s: Side) => void; teams: PickTeam[]; errors: { sideA?: string; sideB?: string }; disabled: boolean;
 }) {
-  const chosen = !!side.teamId || side.own;
-  const [changing, setChanging] = useState(false);
-  const team = teams.find((t) => t.id === side.teamId) ?? null;
-  const errId = useId();
-  const pick = (s: Side) => { onChange(s); setChanging(false); };
-
-  if (!chosen && blocked) {
+  const uid = useId();
+  const taken = (s: Side) => !!s.teamId || s.own;
+  const tap = (id: string) => {
+    if (a.teamId === id) setA(EMPTY);
+    else if (b.teamId === id) setB(EMPTY);
+    else if (!taken(a)) setA({ teamId: id, own: false, name: "" });
+    else setB({ teamId: id, own: false, name: "" });
+  };
+  const addOwn = () => { const s = { teamId: "", own: true, name: "" }; if (!taken(a)) setA(s); else setB(s); };
+  const swap = () => { setA(b); setB(a); };
+  const slot = (n: 1 | 2, side: Side, set: (s: Side) => void, error?: string) => {
+    const team = teams.find((t) => t.id === side.teamId);
     return (
-      <div className="sv-side">
-        <h3 className="sv-sidelabel">{label}</h3>
-        <div className="sv-team sv-blocked" aria-disabled="true">
-          <span className="sv-qbadge" aria-hidden="true">?</span>
-          <span className="sv-tt"><b>Choose {label}</b><small>Pick Team 1 first</small></span>
-          <SvChevron size={18} />
-        </div>
-      </div>
-    );
-  }
-  if (chosen && !changing) {
-    return (
-      <div className="sv-side">
-        <div className="sv-sidehead">
-          <h3 className="sv-sidelabel">{label}</h3>
-          <button type="button" className="sv-link" disabled={disabled} onClick={() => setChanging(true)} aria-label={`Change ${label}`}><SvSwap size={14} /> Change</button>
-        </div>
-        {team ? (
-          <div className={`sv-team on${team.mine ? " mine" : ""}`}>
-            <TeamBadge name={team.name} size="md" />
-            <span className="sv-tt"><b>{team.name}</b><small>{teamLine(team)}</small></span>
-            <span className="sv-dot on" aria-label="Chosen" role="img"><SvCheck size={14} /></span>
-          </div>
-        ) : (
-          <div className="sv-team on sv-own">
-            <TeamBadge name={side.name.trim() || "?"} size="md" />
-            <span className="sv-tt">
-              <input className={`field sv-ownname${error ? " bad" : ""}`} value={side.name} onChange={(e) => onChange({ ...side, name: e.target.value })} maxLength={40} autoComplete="off"
-                placeholder="Match-only team name" aria-label={`${label}: match-only team name`} aria-invalid={!!error} aria-describedby={error ? errId : undefined} disabled={disabled} />
-              <small>Match-only team. Not saved as a team.</small>
-            </span>
+      <>
+        {side.own && (
+          <div className="dk-field">
+            <label htmlFor={`${uid}-own${n}`}>Team {n}: match-only team name</label>
+            <div className="sv-ownrow">
+              <input id={`${uid}-own${n}`} className={`field${error ? " bad" : ""}`} value={side.name} onChange={(e) => set({ ...side, name: e.target.value })} maxLength={40} autoComplete="off"
+                placeholder="Match-only team name" aria-invalid={!!error} aria-describedby={error ? `${uid}-e${n}` : undefined} disabled={disabled} />
+              <button type="button" className="btn small" onClick={() => set(EMPTY)} aria-label={`Remove the match-only team ${n}`}>Remove</button>
+            </div>
+            <small>Match-only team. Not saved as a team.</small>
           </div>
         )}
-        <SvErr text={error} id={errId} />
-      </div>
+        {team && (
+          <p className="sv-chosen">
+            <span className={team.mine ? "sv-mine" : undefined}><TeamBadge name={team.name} size="sm" /></span>
+            <span><b>Team {n}: {team.name}</b><small>{teamLine(team)}</small></span>
+          </p>
+        )}
+        <SvErr text={error} id={`${uid}-e${n}`} />
+      </>
     );
-  }
+  };
   return (
-    <div className="sv-side">
-      <div className="sv-sidehead">
-        <h3 className="sv-sidelabel" id={`${errId}-l`}>{label}</h3>
-        {changing && <button type="button" className="sv-link" onClick={() => setChanging(false)}>Cancel</button>}
+    <>
+      <Sec title="Teams" />
+      <div className="dk-chips" role="group" aria-label="Teams">
+        {teams.map((t) => {
+          const on = a.teamId === t.id || b.teamId === t.id;
+          return <button key={t.id} type="button" className={`dk-chip sv-teamchip${on ? " on" : ""}${t.mine ? " mine" : ""}`} aria-pressed={on} disabled={disabled} onClick={() => tap(t.id)}>{t.name}</button>;
+        })}
       </div>
-      <div role="radiogroup" aria-labelledby={`${errId}-l`} className="sv-teams">
-        {teams.map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={side.teamId === t.id} disabled={disabled} className={`sv-team${t.mine ? " mine" : ""}`} onClick={() => pick({ teamId: t.id, own: false, name: "" })}>
-            <TeamBadge name={t.name} size="md" />
-            <span className="sv-tt"><b>{t.name}</b><small>{teamLine(t)}</small></span>
-            <span className="sv-dot" aria-hidden="true" />
-          </button>
-        ))}
-        <button type="button" role="radio" aria-checked={side.own} disabled={disabled} className="sv-team" onClick={() => pick({ teamId: "", own: true, name: side.name })}>
-          <span className="sv-qbadge plus" aria-hidden="true">+</span>
-          <span className="sv-tt"><b>Match-only team</b><small>Type a name. Not saved as a team.</small></span>
-          <span className="sv-dot" aria-hidden="true" />
-        </button>
+      {!taken(a) && !taken(b) && <p className="sv-help">Tap two teams: the first is Team 1.</p>}
+      {slot(1, a, setA, errors.sideA)}
+      {slot(2, b, setB, errors.sideB)}
+      <div className="dk-two">
+        <button type="button" className="btn small sv-swap" onClick={swap} disabled={disabled || (!taken(a) && !taken(b))}><SvSwap size={14} /> Swap<span className="sv-sr"> teams</span></button>
+        <button type="button" className="btn small" onClick={addOwn} disabled={disabled}>Match-only team</button>
       </div>
-      <SvErr text={error} id={errId} />
-    </div>
+      {teams.length > 0 && (
+        <Fold title="Team details">
+          {teams.map((t) => (
+            <p key={t.id} className={`sv-chosen sv-detail${t.mine ? " mine" : ""}`}>
+              <span className={t.mine ? "sv-mine" : undefined}><TeamBadge name={t.name} size="sm" label={t.mine ? `Team ${t.name}, your team` : undefined} /></span>
+              <span><b>{t.name}</b><small>{teamLine(t)}</small></span>
+            </p>
+          ))}
+        </Fold>
+      )}
+    </>
   );
 }
 
-/* ---------- one match: a card on a phone, a table row on a desktop ---------- */
+/* ---------- one match: a fold on a phone, a table row on a desktop ---------- */
+const MAIN_OVERS = [2, 4, 6, 8];
+const MORE_OVERS = OVERS_PRESETS.filter((o) => !MAIN_OVERS.includes(o));
+
 function MatchRow({ row, index, total, errors, onChange, onDuplicate, onRemove, canAdd, disabled }: {
   row: SevRow; index: number; total: number; errors: { when?: string; venue?: string; overs?: string };
   onChange: (patch: Partial<SevRow>, clear: "when" | "venue" | "overs") => void; onDuplicate: () => void; onRemove: () => void; canAdd: boolean; disabled: boolean;
 }) {
   const n = index + 1;
   const i = index;
+  // the first match and any added one start open; a match with a mistake is always open
+  const [open, setOpen] = useState(index === 0 || !/^r[0-2]$/.test(row.id));
+  const bad = !!(errors.when || errors.venue || errors.overs);
+  const shown = open || bad;
+  const [wantMore, setWantMore] = useState(false);
+  const other = wantMore || !MAIN_OVERS.map(String).includes(row.preset);
+  const chip = (value: string, text: string, checked: boolean, pick: () => void) => (
+    <label key={value} className={`dk-chip sv-overchip${checked ? " on" : ""}`}>
+      <input type="radio" className="sv-sr" name={`oversPreset_${i}`} value={value} checked={row.preset === value} onChange={pick} />
+      {text}
+    </label>
+  );
   return (
-    <article className="sv-row" aria-label={`Match ${n}`}>
-      <div className="sv-rowhead">
-        <span className="sv-num" aria-hidden="true">{n}</span>
-        <h3>Match {n}</h3>
-        <span className="sv-rowact">
-          <button type="button" className="sv-icbtn" onClick={onDuplicate} disabled={!canAdd || disabled} aria-label={`Duplicate match ${n}`}><SvCopy size={18} /></button>
-          <button type="button" className="sv-icbtn" onClick={onRemove} disabled={total <= 1 || disabled} aria-label={`Remove match ${n}`}><SvTrash size={18} /></button>
-        </span>
-      </div>
+    <article className={`sv-row${shown ? "" : " folded"}`} aria-label={`Match ${n}`}>
+      <h3 className="sv-sr">Match {n}</h3>
+      <span className="sv-num" aria-hidden="true">{n}</span>
+      <button type="button" className="sv-fold" aria-expanded={shown} onClick={() => setOpen(!shown)}>
+        <span>Match {n} · {fmtLocal(row.when) || "Set date and time"} · {row.preset === "custom" ? row.custom || "?" : row.preset} overs</span><span aria-hidden="true">{shown ? "▴" : "▾"}</span>
+      </button>
       <div className="sv-cell sv-c-when">
         <label className="sv-fl" htmlFor={`when_${i}`}>Date and time <span className="sv-req">required</span></label>
         <input id={`when_${i}`} type="datetime-local" name={`when_${i}`} className={`field${errors.when ? " bad" : ""}`} value={row.when} aria-invalid={!!errors.when}
@@ -142,27 +150,29 @@ function MatchRow({ row, index, total, errors, onChange, onDuplicate, onRemove, 
         <SvErr text={errors.venue} />
       </div>
       <div className="sv-cell sv-c-overs">
-        <label className="sv-fl" htmlFor={`overs_${i}`}>Overs per innings</label>
-        <div className="sv-oversrow">
-          <select id={`overs_${i}`} name={`oversPreset_${i}`} className={`field${errors.overs ? " bad" : ""}`} value={row.preset} aria-invalid={!!errors.overs}
-            onChange={(e) => onChange({ preset: e.target.value }, "overs")}>
-            {OVERS_PRESETS.map((o) => <option key={o} value={o}>{o} overs</option>)}
-            <option value="custom">Custom</option>
-          </select>
-          {row.preset === "custom" && (
-            <input name={`oversCustom_${i}`} inputMode="numeric" maxLength={2} className={`field${errors.overs ? " bad" : ""}`} value={row.custom} placeholder="Overs"
-              aria-label={`Custom overs for match ${n}`} onChange={(e) => onChange({ custom: e.target.value }, "overs")} />
-          )}
+        <div className="dk-chips" role="radiogroup" aria-label={`Overs for match ${n}`}>
+          {MAIN_OVERS.map((o) => chip(String(o), String(o), row.preset === String(o), () => { setWantMore(false); onChange({ preset: String(o) }, "overs"); }))}
+          {other
+            ? <>{MORE_OVERS.map((o) => chip(String(o), String(o), row.preset === String(o), () => onChange({ preset: String(o) }, "overs")))}{chip("custom", "Custom", row.preset === "custom", () => onChange({ preset: "custom" }, "overs"))}</>
+            : <button type="button" className="dk-chip" aria-label={`Other overs for match ${n}`} onClick={() => setWantMore(true)}>Other</button>}
         </div>
+        {row.preset === "custom" && (
+          <input name={`oversCustom_${i}`} inputMode="numeric" maxLength={2} className={`field${errors.overs ? " bad" : ""}`} value={row.custom} placeholder="Overs"
+            aria-label={`Custom overs for match ${n}`} onChange={(e) => onChange({ custom: e.target.value }, "overs")} />
+        )}
         <SvErr text={errors.overs} />
+      </div>
+      <div className="sv-rowact">
+        <button type="button" className="btn small" onClick={onDuplicate} disabled={!canAdd || disabled} aria-label={`Duplicate match ${n}`}>Duplicate</button>
+        <button type="button" className="btn small red" onClick={onRemove} disabled={total <= 1 || disabled} aria-label={`Remove match ${n}`}>Remove</button>
       </div>
     </article>
   );
 }
 
 /* ---------- the recap ---------- */
-function Summary({ a, b, teams, rows, pp, pending, errCount, formId, serverFlag }: {
-  a: Side; b: Side; teams: PickTeam[]; rows: SevRow[]; pp: string; pending: boolean; errCount: number; formId: string; serverFlag: boolean;
+function Summary({ a, b, teams, rows, pp, pending, formId, button }: {
+  a: Side; b: Side; teams: PickTeam[]; rows: SevRow[]; pp: string; pending: boolean; formId: string; button?: boolean;
 }) {
   const nameOf = (s: Side, fallback: string) => (s.teamId ? teams.find((t) => t.id === s.teamId)?.name : s.own ? s.name.trim() : "") || fallback;
   const mineOf = (s: Side) => !!s.teamId && !!teams.find((t) => t.id === s.teamId)?.mine;
@@ -184,10 +194,7 @@ function Summary({ a, b, teams, rows, pp, pending, errCount, formId, serverFlag 
         ))}
       </ul>
       <p className="sv-note green"><SvBell size={16} /><span>{ALERT_NOTE}</span></p>
-      {serverFlag && errCount > 0 && (
-        <div className="sv-banner red" role="alert"><SvWarn size={18} /><div><b>Please fix the highlighted fields.</b><span>{attentionText(errCount)}</span></div></div>
-      )}
-      <button type="submit" form={formId} className="btn gold sv-go" disabled={pending}>{pending ? "Creating…" : createLabel(rows.length)}</button>
+      {button && <button type="submit" form={formId} className="btn gold sv-go" disabled={pending}>{pending ? "Creating…" : createLabel(rows.length)}</button>}
     </section>
   );
 }
@@ -246,8 +253,6 @@ export default function SeveralPlan({ communityId, teams, panelId = "sv-panel" }
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
     clear(`${id}.${field}`);
   };
-  const swap = () => { setA(b); setB(a); };
-
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (pending) return;
@@ -256,12 +261,12 @@ export default function SeveralPlan({ communityId, teams, panelId = "sv-panel" }
     startTransition(() => action(fd));
   };
 
-  const sum = <Summary a={a} b={b} teams={teams} rows={rows} pp={pp} pending={pending} errCount={errCount} formId={formId} serverFlag={serverFlag} />;
+  const sum = (button: boolean) => <Summary a={a} b={b} teams={teams} rows={rows} pp={pp} pending={pending} formId={formId} button={button} />;
   const atMax = rows.length >= SEVERAL_MAX;
 
   return (
     <div className="sv" ref={root}>
-      <form id={formId} onSubmit={submit} noValidate>
+      <form id={formId} className="dk-form" onSubmit={submit} noValidate>
         <input type="hidden" name="communityId" value={communityId} />
         <input type="hidden" name="count" value={rows.length} />
         <input type="hidden" name="sideATeam" value={a.teamId} />
@@ -272,56 +277,48 @@ export default function SeveralPlan({ communityId, teams, panelId = "sv-panel" }
         <fieldset className="sv-fs" disabled={pending}>
           {banner && <SvBanner banner={banner} />}
 
-          <section className="sv-card" aria-labelledby={`${formId}-tp`}>
-            <h2 id={`${formId}-tp`} className="sv-h">Teams and players</h2>
-            <SidePicker label="Team 1" side={a} onChange={(s) => { setA(s); clear("sideA"); }} teams={teams} error={vis.sideA} disabled={pending} />
-            {(a.teamId || a.own || b.teamId || b.own) && (
-              <div className="sv-swaprow"><button type="button" className="btn ghost small sv-swap" onClick={swap}><SvSwap /> Swap teams</button></div>
-            )}
-            <SidePicker label="Team 2" side={b} onChange={(s) => { setB(s); clear("sideB"); }} teams={teams} error={vis.sideB} blocked={!(a.teamId || a.own)} disabled={pending} />
+          <Teams a={a} b={b} setA={(s) => { setA(s); clear("sideA"); }} setB={(s) => { setB(s); clear("sideB"); }} teams={teams} errors={{ sideA: vis.sideA, sideB: vis.sideB }} disabled={pending} />
 
-            <div className="sv-pps">
-              <label className="sv-fl" htmlFor={`${formId}-pp`}>Players per side</label>
-              <div className="sv-step">
-                <button type="button" className="sv-stepbtn" onClick={() => { setPp((v) => stepPlayers(v, -1)); clear("pp"); }} aria-label="Fewer players per side"><SvMinus /></button>
-                <input id={`${formId}-pp`} name="playersPerSide" inputMode="numeric" maxLength={2} value={pp} className={`sv-ppin${vis.pp ? " bad" : ""}`} aria-invalid={!!vis.pp}
-                  aria-describedby={`${formId}-pph`} onChange={(e) => { setPp(e.target.value); clear("pp"); }} />
-                <button type="button" className="sv-stepbtn" onClick={() => { setPp((v) => stepPlayers(v, 1)); clear("pp"); }} aria-label="More players per side"><SvPlus /></button>
-                <span className="sv-unit">players</span>
-              </div>
-              <p id={`${formId}-pph`} className="sv-help">From {PLAYERS_MIN} to {PLAYERS_MAX}. Applies to every match below. Lineups are picked per match.</p>
-              <SvErr text={vis.pp} />
+          <div className="dk-field">
+            <label htmlFor={`${formId}-pp`}>Players per side ({PLAYERS_MIN} to {PLAYERS_MAX})</label>
+            <div className={`sv-step${vis.pp ? " bad" : ""}`}>
+              <button type="button" className="sv-stepbtn" onClick={() => { setPp((v) => stepPlayers(v, -1)); clear("pp"); }} aria-label="Fewer players per side"><SvMinus /></button>
+              <input id={`${formId}-pp`} name="playersPerSide" inputMode="numeric" maxLength={2} value={pp} className="sv-ppin" aria-invalid={!!vis.pp}
+                aria-describedby={`${formId}-pph`} onChange={(e) => { setPp(e.target.value); clear("pp"); }} />
+              <button type="button" className="sv-stepbtn" onClick={() => { setPp((v) => stepPlayers(v, 1)); clear("pp"); }} aria-label="More players per side"><SvPlus /></button>
             </div>
-          </section>
-
-          <section className="sv-card" aria-labelledby={`${formId}-ml`}>
-            <h2 id={`${formId}-ml`} className="sv-h">Matches <span className={`sv-count${atMax ? " max" : ""}`}>{rows.length} of {SEVERAL_MAX}</span></h2>
-            <p className="sv-help">Each match is separate, with its own date, time, venue and overs. Rules start as traditional and can be changed per match afterwards.</p>
-            <div className="sv-thead" aria-hidden="true"><span /><span>Date and time</span><span>Venue</span><span>Overs</span><span /></div>
-            <div className="sv-rows">
-              {rows.map((r, i) => (
-                <MatchRow key={r.id} row={r} index={i} total={rows.length} errors={rowErrors[i]!} canAdd={canAdd} disabled={pending}
-                  onChange={(patch, field) => patchRow(r.id, patch, field)}
-                  onDuplicate={() => setRows((rs) => duplicateAt(rs, i, nextId()))}
-                  onRemove={() => setRows((rs) => removeAt(rs, i))} />
-              ))}
-            </div>
-            <div className="sv-adds">
-              <button type="button" className="btn ghost small sv-add" disabled={atMax} onClick={() => setRows((rs) => (rs.length >= SEVERAL_MAX ? rs : [...rs, newRow(nextId())]))}><SvPlus /> Add another match</button>
-              <button type="button" className="btn ghost small" disabled={atMax} onClick={() => setRows((rs) => repeatLast(rs, nextId()))}><SvRepeat /> Repeat last, +7 days</button>
-            </div>
-            {atMax && <p className="sv-limit"><SvInfo size={16} /><span>{LIMIT_HINT}</span></p>}
-          </section>
-
-          {!(wide && slot) && <div className="sv-inline">{sum}</div>}
-
-          <div className="sv-sticky">
-            {errCount > 0 && serverFlag && <p className="sv-stickyerr"><SvWarn size={14} /> {attentionText(errCount)}</p>}
-            <button type="submit" className="btn gold" disabled={pending}>{pending ? "Creating…" : createLabel(rows.length)}</button>
+            <small id={`${formId}-pph`}>Applies to every match below. Lineups are picked per match.</small>
+            <SvErr text={vis.pp} />
           </div>
+
+          <div className="dk-sec"><h2>Matches · <span className={`sv-count${atMax ? " max" : ""}`}>{rows.length} of {SEVERAL_MAX}</span></h2></div>
+          <div className="sv-thead" aria-hidden="true"><span /><span>Date and time</span><span>Venue</span><span>Overs</span><span /></div>
+          <div className="sv-rows">
+            {rows.map((r, i) => (
+              <MatchRow key={r.id} row={r} index={i} total={rows.length} errors={rowErrors[i]!} canAdd={canAdd} disabled={pending}
+                onChange={(patch, field) => patchRow(r.id, patch, field)}
+                onDuplicate={() => setRows((rs) => duplicateAt(rs, i, nextId()))}
+                onRemove={() => setRows((rs) => removeAt(rs, i))} />
+            ))}
+          </div>
+          <div className="dk-two">
+            <button type="button" className="btn small" disabled={atMax} onClick={() => setRows((rs) => (rs.length >= SEVERAL_MAX ? rs : [...rs, newRow(nextId())]))}><SvPlus size={16} /> Add match</button>
+            <button type="button" className="btn small" disabled={atMax} onClick={() => setRows((rs) => repeatLast(rs, nextId()))}><SvRepeat size={16} /> Repeat last, +7 days</button>
+          </div>
+          {atMax && <p className="sv-limit"><SvInfo size={16} /><span>{LIMIT_HINT}</span></p>}
+          <p className="sv-help">Each match is separate, with its own date, time, venue and overs. Rules start as traditional and can be changed per match afterwards.</p>
+
+          {!(wide && slot) && <Fold title="Check before creating">{sum(false)}</Fold>}
+
+          {errCount > 0 && serverFlag && (
+            <div className="sv-banner red" role="alert"><SvWarn size={18} /><div><b>Please fix the highlighted fields.</b><span>{attentionText(errCount)}</span></div></div>
+          )}
         </fieldset>
+        <Foot>
+          <button type="submit" className="btn gold" disabled={pending}>{pending ? "Creating…" : createLabel(rows.length)}</button>
+        </Foot>
       </form>
-      {wide && slot && createPortal(<div className="sv-panelbox">{sum}</div>, slot)}
+      {wide && slot && createPortal(<div className="sv-panelbox">{sum(true)}</div>, slot)}
       <span className="sv-sr" aria-live="polite">{matchesWord(rows.length)} in the plan.</span>
     </div>
   );

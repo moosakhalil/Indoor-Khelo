@@ -86,15 +86,17 @@ async function redirectOf(el: Promise<unknown>) { try { await el; } catch (e) { 
 
 /* ================= Welcome and sign in ================= */
 describe("Welcome and sign in /", () => {
-  it("1. signed out, default: brand, three promises, Get started, Google button, privacy line", async () => {
+  it("1. signed out, default: brand, three facts, privacy line, install row, three promises in the fold, Google button", async () => {
     const html = await pageHtml(WelcomePage({ searchParams: Promise.resolve({}) }));
-    expect(html).toContain("Indoor <span>Khelo</span>");
+    expect(html).toContain("<h1>Indoor Khelo</h1>");
+    expect(html).toContain("Score matches, see your stats, split the cost.");
     expect(html).toContain("Play. <b>Score.</b> Split.");
-    for (const t of ["Live scoring", "Stats", "Split costs", "Score every ball", "Teams, stats and leaderboards", "Share the venue cost"]) expect(html).toContain(t);
+    for (const t of ["Live scoring", "Every ball", "Stats", "Worked out for you", "Split costs", "No chasing", "Score every ball", "Teams, stats and leaderboards", "Share the venue cost"]) expect(html).toContain(t);
     expect(html).toContain("Get started");
     expect(html).toContain("One tap creates your account or signs you in. No password to remember.");
     expect(html).toContain("Continue with Google");
-    expect(html).toContain("Only your name is used. No photo, no password. Your email stays private.");
+    expect(html).toContain("No password to remember. Only your name is used. No photo. Your email stays private.");
+    expect(html).toContain('href="/install"');
     expect(html).toContain("/icons/icon-512.png");
   });
   it("a signed-in visitor is sent to /home and nothing is drawn", async () => {
@@ -130,9 +132,10 @@ describe("Welcome and sign in /", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect((await screen.findByRole("alert")).textContent).toContain("could not start");
   });
-  it("4. install hint: only when the browser says it can be installed; Install calls prompt; 14-day dismiss respected", async () => {
+  it("4. install row: a link to /install; the Install button only when the browser says it can be installed; Install calls prompt; 14-day dismiss respected", async () => {
     const { unmount } = render(<EnInstallHint />);
-    expect(screen.queryByText("Install the app")).toBeNull();
+    expect(screen.getByRole("link", { name: /Install the app/ }).getAttribute("href")).toBe("/install");
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
     const prompt = vi.fn(async () => {});
     const ev = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt, userChoice: Promise.resolve({ outcome: "accepted" }) });
     await act(async () => { window.dispatchEvent(ev); });
@@ -140,24 +143,26 @@ describe("Welcome and sign in /", () => {
     expect(ev.defaultPrevented).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Install" }));
     await waitFor(() => expect(prompt).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByText("Install the app")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Install" })).toBeNull());
     unmount();
     localStorage.setItem("ik-install-dismissed-at", String(Date.now()));
     render(<EnInstallHint />);
     await act(async () => { window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt, userChoice: Promise.resolve({ outcome: "dismissed" }) })); });
-    expect(screen.queryByText("Install the app")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Install" })).toBeNull();
   });
 });
 
 /* ================= Terms ================= */
 describe("Terms and privacy /terms", () => {
-  it("1. first sign-in: icon facts (same wording), checkbox row, account menu with Log out only", async () => {
+  it("1. first sign-in: short rows, the full wording in a fold, checkbox row, account menu with Log out only", async () => {
     session.user = { id: "u1", name: "Sara Noor", termsAccepted: false };
     const html = await pageHtml(TermsPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("Welcome to Indoor Khelo, Sara");
     expect(html).toContain("Please read this once. It takes 30 seconds.");
     for (const t of ["What it is", "Your name", "Open communities", "Your records", "We take only your name from Google. No photos are used. Your email stays private and is used only to sign you in.", "Career stats come only from matches scored in the app. Nobody can edit them by hand."]) expect(html).toContain(t);
-    expect(html).toContain("I accept the Terms and the Privacy notice");
+    expect(html).toContain("<h1>Before you start</h1>");
+    for (const t of ["Organise, score and split", "Taken from Google", "Never used", "Kept private", "Members can create and score", "Stay on scorecards", "Read the full text"]) expect(html).toContain(t);
+    expect(html).toContain("I accept the terms and privacy");
     expect(html).toContain('aria-label="Account menu"');
     expect(html).toContain('value="/choose"');
   });
@@ -168,7 +173,7 @@ describe("Terms and privacy /terms", () => {
   });
   it("1b. the whole row is the checkbox: ticking turns it gold", () => {
     render(<EnTermsForm next="/choose" />);
-    const box = screen.getByRole("checkbox", { name: "I accept the Terms and the Privacy notice" }) as HTMLInputElement;
+    const box = screen.getByRole("checkbox", { name: "I accept the terms and privacy" }) as HTMLInputElement;
     const row = box.closest("label")!;
     expect(row.className).not.toContain(" on");
     fireEvent.click(row.querySelector(".en-tick-t")!);
@@ -204,19 +209,19 @@ describe("Terms and privacy /terms", () => {
 
 /* ================= Choose ================= */
 describe("Create or join /choose", () => {
-  it("1. first time: two doors (Create primary), friendly empty note, account menu", async () => {
+  it("1. first time: Join and Create rows (Join first), friendly empty note, account menu", async () => {
     session.user = SARA;
     const html = await pageHtml(ChoosePage());
     expect(html).toContain("Welcome, Sara");
     expect(html).toContain("You are not in a community yet.");
     expect(html).toContain('href="/create"');
     expect(html).toContain('href="/join"');
-    expect(html).toContain("en-door primary");
+    expect(html.indexOf("Join with a code")).toBeLessThan(html.indexOf("Create a community"));
     expect(html).toContain("No communities yet");
     expect(html).toContain('aria-label="Account menu"');
     expect(html).not.toContain("Your communities");
   });
-  it("2. two communities and one pending request: list first with Admin and Pending badges, links to waiting / community", async () => {
+  it("2. two communities and one pending request: doors first, then the list with Admin and Pending in words, links to waiting / community", async () => {
     session.user = SARA;
     db.mine = [
       { id: KARACHI.id, name: KARACHI.name, role: "admin", status: "approved", player_number: 7 },
@@ -228,12 +233,11 @@ describe("Create or join /choose", () => {
     expect(html).toContain("Pick a community to open, or start a new one.");
     expect(html).toContain("Admin · number 7");
     expect(html).toContain("Member · number 12");
-    expect(html).toContain(">Admin</span>");
     expect(html).toContain(">Pending</span>");
     expect(html).toContain(`href="/c/${KARACHI.id}"`);
     expect(html).toContain(`href="/c/${GULSHAN}/waiting"`);
-    expect(html.indexOf("Your communities")).toBeLessThan(html.indexOf("Create a community"));
-    expect(html).not.toContain("en-door primary");
+    expect(html.indexOf("Create a community")).toBeLessThan(html.indexOf("Your communities"));
+    expect(html).not.toContain("No communities yet");
   });
   it("3. only a pending request: Pending badge and the line 'Request sent, waiting for the Admin'", async () => {
     session.user = SARA;
@@ -251,25 +255,24 @@ describe("Create or join /choose", () => {
 
 /* ================= Create ================= */
 describe("Create a community /create", () => {
-  it("page: back to /choose, 3-step progress, heading", async () => {
+  it("page: back to /choose, 3-step progress, title", async () => {
     session.user = SARA;
     const html = await pageHtml(CreatePage());
     expect(html).toContain('href="/choose"');
-    expect(html).toContain("1 Community");
-    expect(html).toContain("2 Player number");
-    expect(html).toContain("3 Invite friends");
-    expect(html).toContain("Create a community");
+    expect(html).toContain('aria-label="Step 1 of 3"');
+    for (const t of [">Name</li>", ">Number</li>", ">Invite</li>"]) expect(html).toContain(t);
+    expect(html).toContain("<h1>Create community</h1>");
   });
-  it("1. empty form: counters 0 / 60, 0 / 300, 0 / 80, switch text for ON, preview shows ? and placeholders", () => {
+  it("1. empty form: counters 0/60, 0/300, 0/80, switch text for ON, preview shows the placeholder", () => {
     render(<EnCreateForm />);
-    expect(screen.getByText("0 / 60")).toBeTruthy();
-    expect(screen.getByText("0 / 300")).toBeTruthy();
-    expect(screen.getByText("0 / 80")).toBeTruthy();
+    expect(screen.getByText("· 0/60")).toBeTruthy();
+    expect(screen.getByText("· 0/300")).toBeTruthy();
+    expect(screen.getByText("· 0/80")).toBeTruthy();
     expect(screen.getByText("People who use your link wait until you approve them")).toBeTruthy();
     const prev = screen.getByLabelText("Preview of your community");
-    expect(prev.textContent).toContain("?");
-    expect(prev.textContent).toContain("Your community name");
-    expect(prev.textContent).toContain("Your description appears here.");
+    expect(prev.textContent).toContain("Preview");
+    expect(prev.textContent).toContain("Your community");
+    expect(screen.getByText("You become the Admin.")).toBeTruthy();
   });
   it("3. filled in, approval off: preview follows the form, switch text changes, field names are the old ones", () => {
     const { container } = render(<EnCreateForm />);
@@ -277,7 +280,7 @@ describe("Create a community /create", () => {
     fireEvent.change(screen.getByLabelText("Short description (optional)"), { target: { value: "A friendly group." } });
     fireEvent.change(screen.getByLabelText("Location (optional)"), { target: { value: "Lahore" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /Admin approves new members/ }));
-    expect(screen.getByText("17 / 60")).toBeTruthy();
+    expect(screen.getByText("· 17/60")).toBeTruthy();
     expect(screen.getByText("Anyone with the link joins straight away")).toBeTruthy();
     const prev = screen.getByLabelText("Preview of your community");
     expect(prev.textContent).toContain("AI");
@@ -327,19 +330,18 @@ describe("Create a community /create", () => {
   });
   it("the button is labelled as before when idle", () => {
     render(<EnCreateForm />);
-    expect(screen.getByRole("button", { name: /Next: choose my player number/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create" })).toBeTruthy();
   });
 });
 
 /* ================= Join ================= */
 describe("Join a community /join", () => {
-  it("1. empty: Paste button, both examples, same intro", async () => {
+  it("1. empty: Paste button, the link and code example, the intro in the fold", async () => {
     session.user = SARA;
     const html = await pageHtml(JoinPage());
     expect(html).toContain("Paste the invite link or type the code your Admin gave you.");
     expect(html).toContain("Paste");
-    expect(html).toContain("…/join/KH-7Q4M");
-    expect(html).toContain(">KH-7Q4M<");
+    expect(html).toContain("A link like …/join/KH-7Q4M, or the code KH-7Q4M");
     expect(html).toContain('href="/choose"');
   });
   it("Paste puts the clipboard text in the field", async () => {
@@ -384,15 +386,15 @@ describe("Invite preview /join/[code]", () => {
   it("1. signed out, approval required: welcome card, facts, Sign in to join, Google button, three steps", async () => {
     db.community = KARACHI;
     const html = await pageHtml(open());
-    expect(html).toContain("You are invited to join");
+    expect(html).toContain("<h1>You are invited</h1>");
     expect(html).toContain("Karachi Indoor Cricket Club");
     expect(html).toContain("Clifton, Karachi");
     expect(html).toContain("Weekly indoor cricket at the Clifton arena.");
-    expect(html).toContain(">24<");
+    expect(html).toContain("24 members");
     expect(html).toContain("Ali Raza");
     expect(html).toContain("Admin approval needed");
     expect(html).toContain("Sign in to join");
-    expect(html).toContain("Continue with Google");
+    expect(html).toContain("Join with Google");
     expect(html).toContain("One tap with Google. Only your name is used.");
     for (const s of ["Sign in with Google", "The Admin approves you", "Pick your player number", "From 1 to 99. You can change it later."]) expect(html).toContain(s);
     expect(html).not.toContain('aria-label="Account menu"');
@@ -414,7 +416,7 @@ describe("Invite preview /join/[code]", () => {
     expect(html).toContain("You are signed in");
     expect(html).toContain("The Admin approves you");
     expect(html).toContain('aria-label="Account menu"');
-    expect(html).not.toContain("Continue with Google");
+    expect(html).not.toContain("with Google");
   });
   it("4. signed in, open community: 'Join now', 'Join community', no Admin step, number comes next", async () => {
     session.user = SARA; db.community = { ...KARACHI, approval_required: false };
@@ -454,7 +456,8 @@ describe("Invite preview /join/[code]", () => {
       expect(html).toContain("This community already has 99 members, so no one else can join.");
       expect(html).toContain("Try another code");
       expect(html).toContain('href="/join"');
-      expect(html).not.toContain("Continue with Google");
+      expect(html).not.toContain("with Google");
+      expect(html).toContain("99 of 99 places are used.");
       expect(html).not.toContain("Request to join");
     }
   });
@@ -469,10 +472,10 @@ describe("Invite preview /join/[code]", () => {
   it("9. invalid or replaced code: same words, 'Try another code' and a way back to the start", async () => {
     db.community = null;
     const html = await pageHtml(open("nonsense"));
-    expect(html).toContain("This invite is not valid");
-    expect(html).toContain("The link or code may be wrong, or the Admin replaced it. Ask your Admin for a new one.");
+    expect(html).toContain("This invite does not work");
+    expect(html).toContain("It may have been replaced. Ask your Admin for the new one.");
     expect(html).toContain('href="/join"');
-    expect(html).toContain("Try another code");
+    expect(html).toContain("Enter another code");
     expect(html).toContain('href="/"');
     expect(html).toContain("Go to Indoor Khelo");
   });
@@ -564,7 +567,7 @@ describe("Your communities /switch", () => {
     { id: CLIFTON, name: "Clifton Office League", role: "member" as const, status: "approved", player_number: 12 },
     { id: GULSHAN, name: "Gulshan Night Cricket", role: "member" as const, status: "pending", player_number: null },
   ];
-  it("1. two communities and one pending: role badges, gold shirt with the number, Open buttons, Last opened, Create and Join buttons", async () => {
+  it("1. two communities and one pending: roles in words, gold shirt with the number, rows that open, Last opened, Create and Join buttons", async () => {
     session.user = SARA; db.mine = three; cookieJar.ik_last = KARACHI.id;
     const html = await pageHtml(SwitchPage());
     expect(html).toContain("Your communities");
@@ -580,16 +583,16 @@ describe("Your communities /switch", () => {
     expect(html).toContain("Player number 12");
     expect(html).toContain("No player number yet");
     expect(html).toContain(">Status<");
-    expect(html).toContain("Create community");
-    expect(html).toContain("Join community");
+    expect(html).toContain('href="/create" class="btn">Create</a>');
+    expect(html).toContain('href="/join" class="btn gold">Join</a>');
     expect(html).toContain('href="/home"');
     expect((html.match(/en-ccard pref/g) ?? []).length).toBe(1);
   });
-  it("the default community (cookie or first ready) has the primary button; 'Last opened' only when the cookie says so", async () => {
+  it("the default community (cookie or first ready) is the marked row; 'Last opened' only when the cookie says so", async () => {
     session.user = SARA; db.mine = three;
     let html = await pageHtml(SwitchPage());
     expect(html).not.toContain("Last opened");
-    expect(html).toContain(`en-ccard pref"><span class="logo-mark`);
+    expect(html).toContain(`en-ccard pref"><a href="/switch/${KARACHI.id}" class="dk-row dk-link ft6-open ft6-pref"`);
     cookieJar.ik_last = CLIFTON;
     html = await pageHtml(SwitchPage());
     expect(html.indexOf("Last opened")).toBeGreaterThan(html.indexOf("Clifton Office League"));
@@ -608,8 +611,8 @@ describe("Your communities /switch", () => {
     render(<EnSwitchList mine={three} preferredId={KARACHI.id} lastId={KARACHI.id} />);
     const open = screen.getByRole("link", { name: `Open ${KARACHI.name}` });
     expect(open.getAttribute("href")).toBe(`/switch/${KARACHI.id}`);
-    expect(open.className).toContain("gold");
-    expect(screen.getByRole("link", { name: "Open Clifton Office League" }).className).not.toContain("gold");
+    expect(open.className).toContain("ft6-pref");
+    expect(screen.getByRole("link", { name: "Open Clifton Office League" }).className).not.toContain("ft6-pref");
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(open);
     const cover = screen.getByRole("status");

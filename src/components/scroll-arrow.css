@@ -1,0 +1,20 @@
+/* The scroll button of long pages. Grey with a white ring in both themes. */
+.sc-arrow {
+  position: fixed; z-index: 25; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: #4a4f59; color: #fff; border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.sc-arrow svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sc-arrow.up svg { transform: rotate(180deg); }
+/* above the bottom bar on a phone */
+body:has(.app.has-nav) .sc-arrow { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+/* free space at the end, so the button never covers the last control */
+body[data-arrow] .app { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+body[data-arrow] .app.has-nav { padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 640px) {
+  body:has(.app.has-nav) .sc-arrow { bottom: 24px; }
+}
+/* in the middle at the bottom and smaller, so it does not sit on scores, menus or links */
+.sc-arrow { right: auto; left: calc(50% - 19px); width: 38px; height: 38px; opacity: 0.92; }
+.sc-arrow::after { content: ""; position: absolute; inset: -5px; }
+.sc-arrow svg { width: 20px; height: 20px; }

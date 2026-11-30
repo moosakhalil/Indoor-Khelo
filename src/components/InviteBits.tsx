@@ -7,6 +7,7 @@ import CopyButton, { COPY_HINT, type CopyState } from "@/components/CopyButton";
 import { useSnackbar } from "@/components/Snackbar";
 import { replaceInviteAction } from "@/app/actions";
 import "./b2.css";
+import "./cm6.css";
 
 export const REPLACED_MESSAGE = "Link and code replaced. The old link, code and QR code no longer work.";
 
@@ -31,33 +32,37 @@ export function ShareButton({ name, link, code }: { name: string; link: string; 
     fallback();
   }
   return (
-    <button type="button" className="btn gold small iv-share" onClick={() => void share()}>
-      <Icon name="share" size={18} /> Share
+    <button type="button" className="btn gold" onClick={() => void share()}>
+      <Icon name="share" size={18} /> Share invite link
     </button>
   );
 }
 
-/** Link and code in field-style boxes, each with a labelled Copy button, and the Share button. */
-export function InviteFields({ name, link, code }: { name: string; link: string; code: string }) {
+/**
+ * The QR code (passed in) with the code under it, the Share button, the link in a field-style box and the two Copy
+ * buttons. Put it inside a column with a gap.
+ */
+export function InviteFields({ name, link, code, qr }: { name: string; link: string; code: string; qr?: React.ReactNode }) {
   const [linkState, setLinkState] = useState<CopyState>("idle");
   const [codeState, setCodeState] = useState<CopyState>("idle");
   return (
-    <section className="card iv-fields">
-      <span className="iv-lb" aria-hidden="true">Invite link</span>
-      <div id="iv-link" tabIndex={0} role="textbox" aria-readonly="true" aria-label="Invite link" className={`iv-box iv-link${linkState === "failed" ? " bad" : ""}`}>{link}</div>
-      <div className="iv-btns">
-        <CopyButton text={link} label="Copy link" targetId="iv-link" onState={setLinkState} />
-        <ShareButton name={name} link={link} code={code} />
+    <>
+      <section className="card cm6-qr">
+        {qr}
+        <div id="iv-code" tabIndex={0} role="textbox" aria-readonly="true" aria-label="Invite code" className={`cm6-code${codeState === "failed" ? " bad" : ""}`}>{code}</div>
+      </section>
+      <ShareButton name={name} link={link} code={code} />
+      <div className="dk-field">
+        <span aria-hidden="true">Invite link</span>
+        <div id="iv-link" tabIndex={0} role="textbox" aria-readonly="true" aria-label="Invite link" className={`iv-box iv-link${linkState === "failed" ? " bad" : ""}`}>{link}</div>
+      </div>
+      <div className="cm6-two">
+        <CopyButton text={link} label="Copy link" targetId="iv-link" onState={setLinkState} className="btn cm-copy" />
+        <CopyButton text={code} label="Copy code" targetId="iv-code" onState={setCodeState} className="btn cm-copy" />
       </div>
       {linkState === "failed" && <p className="iv-hint" role="status">{COPY_HINT}</p>}
-
-      <span className="iv-lb" aria-hidden="true">Code</span>
-      <div className="iv-coderow">
-        <div id="iv-code" tabIndex={0} role="textbox" aria-readonly="true" aria-label="Invite code" className={`iv-box iv-code${codeState === "failed" ? " bad" : ""}`}>{code}</div>
-        <CopyButton text={code} label="Copy code" targetId="iv-code" onState={setCodeState} />
-      </div>
       {codeState === "failed" && <p className="iv-hint" role="status">{COPY_HINT.replace("the link", "the code")}</p>}
-    </section>
+    </>
   );
 }
 

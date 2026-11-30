@@ -65,6 +65,7 @@ async function setUp(r = roster()) {
   await screen.findByText(/Players last updated/);
 }
 const meter = (label: RegExp) => screen.getAllByRole("img", { name: label })[0]!;
+const squads = () => fireEvent.click(btn("Fill from squad"));
 
 describe("pure helpers", () => {
   it("knows when the saved player list is old (more than a week) and how many days", () => {
@@ -82,9 +83,10 @@ describe("pure helpers", () => {
 });
 
 describe("setup, scenarios 1 to 10", () => {
-  it("1. fresh form: offline note, title chip, default names, 0 / 6 meters, nothing picked, no network used", async () => {
+  it("1. fresh form: offline note, ready banner, default names, 0 / 6 meters, nothing picked, no network used", async () => {
     await setUp();
     expect(screen.getByText("Works with no signal")).toBeTruthy();
+    expect(screen.getByText("Offline-ready")).toBeTruthy();
     expect((screen.getByLabelText("Team 1") as HTMLInputElement).value).toBe("Team 1");
     expect((screen.getByLabelText("Team 2") as HTMLInputElement).value).toBe("Team 2");
     expect(meter(/Team 1: 0 of 6/)).toBeTruthy();
@@ -99,30 +101,34 @@ describe("setup, scenarios 1 to 10", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("the title bar chip says Offline-ready (and says Needs players when no players are saved)", () => {
-    const { unmount } = render(<QuickShell communityId={COMMUNITY} title="Offline match" back="/x" ready>x</QuickShell>);
-    expect(screen.getByText("Offline-ready")).toBeTruthy();
+  it("the shell is a task screen with a way back, and the ready banner shows only when players are saved on the phone", async () => {
+    const { container, unmount } = render(<QuickShell communityId={COMMUNITY} title="Offline match" back="/x">x</QuickShell>);
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/x");
+    expect(container.querySelector("main")!.className).toContain("dk-task");
     unmount();
-    render(<QuickShell communityId={COMMUNITY} title="Offline match" back="/x" ready={false}>x</QuickShell>);
-    expect(screen.getByText("Needs players")).toBeTruthy();
+    render(<SnackbarProvider><QuickMatchForm communityId={COMMUNITY} fallback={null} /></SnackbarProvider>);
+    expect(screen.queryByText("Offline-ready")).toBeNull();
+    expect(screen.getByText("No players are saved on this phone yet.")).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("2. ready to start: both sides full turn green, a guest counts toward the limit, saved on the phone, nothing sent", async () => {
     await setUp();
     fireEvent.change(screen.getByLabelText("Team 1"), { target: { value: "Thunder Strikers" } });
     fireEvent.change(screen.getByLabelText("Team 2"), { target: { value: "Royal Panthers" } });
+    squads();
     fireEvent.click(btn("Thunder Strikers")); // squad chip: the side with the same name gets it directly
     expect(meter(/Thunder Strikers: 6 of 6 players, full/)).toBeTruthy();
     for (const n of NAMES.slice(6, 9)) side(n, "Royal Panthers");
     expect(meter(/Royal Panthers: 3 of 6/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "Sami Guest" } });
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "Sami Guest" } });
     fireEvent.click(btn("Add to Royal Panthers"));
     side(NAMES[1]!, "Royal Panthers");                                   // moves Hamza: a member is on one side only
     expect(meter(/Royal Panthers: 5 of 6/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "Waleed" } });
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "Waleed" } });
     fireEvent.click(btn("Add to Royal Panthers"));
     expect(meter(/Royal Panthers: 6 of 6 players, full/)).toBeTruthy();
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     await waitFor(() => expect(push).toHaveBeenCalled());
     const id = (push.mock.calls[0]![0] as string).split("m=")[1]!;
     const item = (await readNewMatch(id))!;
@@ -138,11 +144,11 @@ describe("setup, scenarios 1 to 10", () => {
     expect(screen.getByText("No players are saved on this phone yet.")).toBeTruthy();
     expect(screen.getByText("No players saved on this phone yet.")).toBeTruthy();
     expect(screen.getAllByText(/Open Home once while you have signal/)).toHaveLength(2);
-    expect((btn("Start scoring") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "Guest One" } });
+    expect((btn("Next: toss") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "Guest One" } });
     fireEvent.click(btn("Add to Team 1"));
     expect(screen.getByText("Guest One")).toBeTruthy();
-    expect((btn("Start scoring") as HTMLButtonElement).disabled).toBe(true);
+    expect((btn("Next: toss") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("4. roster older than a week: gold warning with the age; a fresh roster shows none", async () => {
@@ -159,7 +165,7 @@ describe("setup, scenarios 1 to 10", () => {
     fireEvent.change(screen.getByLabelText("Team 1"), { target: { value: "Strikers" } });
     fireEvent.change(screen.getByLabelText("Team 2"), { target: { value: "strikers" } });
     expect(screen.getAllByText("8/40")).toHaveLength(2);
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(screen.getByText("The two sides need different names.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Team 2"), { target: { value: "" } });
     expect(screen.getByText("Choose the second team or type a match-only team name.")).toBeTruthy();
@@ -174,7 +180,7 @@ describe("setup, scenarios 1 to 10", () => {
   it("6. overs and players-per-side errors sit beside their controls; the stepper stays inside 2 to 11", async () => {
     await setUp();
     fireEvent.click(btn("Custom"));
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(screen.getByText(/Overs must be/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Custom overs"), { target: { value: "3" } });
     expect(screen.queryByText(/Overs must be/)).toBeNull();
@@ -195,7 +201,7 @@ describe("setup, scenarios 1 to 10", () => {
     expect(meter(/Team 1: 7 of 6 players, too many/)).toBeTruthy();
     expect(screen.getAllByText("Over by 1").length).toBeGreaterThan(0);   // in the list and in the summary card
     expect(screen.getByText(/Team 1 can have at most 6 players\. Raise “players per side” or take someone out\./)).toBeTruthy();
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(screen.getByText(/Team 2 needs at least 2 players to start scoring\./)).toBeTruthy();
     expect(await readNewMatches()).toEqual([]);
     side(NAMES[6]!, "Team 2");                                           // fixing it clears both messages without pressing Start again
@@ -207,13 +213,13 @@ describe("setup, scenarios 1 to 10", () => {
     await setUp();
     fireEvent.click(btn("Add to Team 1"));
     expect(screen.getByText("Type the guest's name.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "g".repeat(74) } });
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "g".repeat(74) } });
     expect(screen.getByText("74/60")).toBeTruthy();
     expect(screen.getByText("A guest name can be at most 60 characters.")).toBeTruthy();
     fireEvent.click(btn("Add to Team 1"));
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "Waleed" } });
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "Waleed" } });
     fireEvent.click(btn("Add to Team 1"));
-    fireEvent.change(screen.getByLabelText(/Add a guest/), { target: { value: "waleed" } });
+    fireEvent.change(screen.getByLabelText(/^Add guest/), { target: { value: "waleed" } });
     fireEvent.click(btn("Add to Team 2"));
     expect(screen.getByText("A guest with that name is already added.")).toBeTruthy();
     expect(screen.getAllByRole("img", { name: "No player number" }).length).toBe(2); // Ali's list has one grey shirt, the guest has the other
@@ -228,6 +234,8 @@ describe("setup, scenarios 1 to 10", () => {
 
   it("9. squads are one-tap chips: a chip whose name matches a side fills it, stops when the side is full; otherwise it asks which side", async () => {
     await setUp();
+    expect(screen.queryByRole("button", { name: "Thunder Strikers" })).toBeNull();   // the squads wait behind "Fill from squad"
+    squads();
     fireEvent.click(btn("Thunder Strikers"));                            // no side has that name: asks which side
     expect(screen.getByRole("group", { name: "Which side gets Thunder Strikers" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Which side gets Thunder Strikers" })).getByRole("button", { name: "Team 1" }));
@@ -257,16 +265,16 @@ describe("setup, scenarios 1 to 10", () => {
     fireEvent.change(screen.getByLabelText("Team 1"), { target: { value: "Strikers" } });
     side("Ali Raza", "Strikers"); side("Hamza Khan", "Strikers"); side("Bilal Ahmed", "Team 2"); side("Usman Tariq", "Team 2");
     storageFull = true;
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     expect(await screen.findByText("This phone could not save the match.")).toBeTruthy();
     expect(screen.getByText(/Free some space and try again\. Nothing was started\./)).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
     expect((screen.getByLabelText("Team 1") as HTMLInputElement).value).toBe("Strikers");
     expect(meter(/Strikers: 2 of 6/)).toBeTruthy();
-    expect((btn("Start scoring") as HTMLButtonElement).disabled).toBe(false);   // can retry
+    expect((btn("Next: toss") as HTMLButtonElement).disabled).toBe(false);   // can retry
     expect(await readNewMatches()).toEqual([]);
     storageFull = false;
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -278,7 +286,7 @@ describe("saving state", () => {
     side("Ali Raza", "Team 1"); side("Hamza Khan", "Team 1"); side("Bilal Ahmed", "Team 2"); side("Usman Tariq", "Team 2");
     let release!: () => void;
     gate = new Promise<void>((r) => { release = r; });
-    fireEvent.click(btn("Start scoring"));
+    fireEvent.click(btn("Next: toss"));
     const saving = await screen.findByRole("button", { name: "Saving…" });
     expect((saving as HTMLButtonElement).disabled).toBe(true);
     expect(push).not.toHaveBeenCalled();

@@ -1,0 +1,89 @@
+/* Redesign stage 6, Community (drawing pages 72 to 80). Prefix cm6-. Only shared tokens from globals.css. */
+
+.cm6-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cm6-link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--mute); }
+.cm6-gold-link { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; color: var(--gold-text); font-weight: 700; }
+.cm6-hint { margin: 0; padding: 0 2px; color: var(--mute); font-size: 0.85rem; line-height: 1.45; }
+
+/* ---------- About ---------- */
+.cm6-about { display: flex; flex-direction: column; gap: 6px; }
+.cm6-id { display: flex; align-items: center; gap: 10px; }
+.cm6-id .logo-mark { width: 36px; height: 36px; border-radius: 8px; font-size: 0.87rem; flex: 0 0 auto; }
+.cm6-id > span { min-width: 0; }
+.cm6-id h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.cm6-id small { display: block; font-size: 0.83rem; color: var(--mute); overflow-wrap: anywhere; }
+.cm6-about > p { margin: 0; color: var(--mute); overflow-wrap: anywhere; }
+.cm6-meter { height: 7px; border-radius: 5px; background: var(--card2); overflow: hidden; margin: 4px 0; flex: none; }
+.cm6-meter span { display: block; height: 100%; min-width: 4px; background: var(--green); }
+.cm6-change { color: var(--gold-text); font-weight: 700; font-size: 0.87rem; }
+.cm6-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ---------- pop-up over a Community page (drawn as a sheet on the card colour) ---------- */
+.ld-sheet:has(> .cm6-sheet) { background: var(--card); padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.ld-sheet:has(> .cm6-sheet) .ld-sheet-grip { display: none; }
+.ld-sheet:has(> .cm6-sheet) .ld-sheet-x { border: 0; background: transparent; margin-right: -10px; }
+.ld-sheet:has(> .cm6-sheet) .ld-sheet-head h2 { font-size: 1.15rem; overflow-wrap: anywhere; min-width: 0; }
+.cm6-sheet { display: flex; flex-direction: column; gap: 9px; }
+
+/* ---------- Members table ---------- */
+.cm6-top { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.cm6-top .btn { width: 100%; }
+.cm6-members .wt-box th:first-child, .cm6-members .wt-box td:first-child { position: sticky; left: 0; z-index: 2; width: 44px; min-width: 44px; padding-left: 7px; padding-right: 3px; }
+.cm6-members .wt-box th:nth-child(2), .cm6-members .wt-box td:nth-child(2) { position: sticky; left: 44px; z-index: 2; border-right: 1px solid var(--line); }
+.cm6-members .wt-box th, .cm6-members .wt-box td { padding-left: 6px; padding-right: 6px; }
+.cm6-members abbr { text-decoration: none; }
+.cm6-members .wt-box tbody tr { cursor: pointer; }
+.cm6-members .wt-box tbody td { height: 43px; padding-top: 3px; padding-bottom: 3px; }
+.cm6-members .shirt, .cm6-nums .shirt { display: block; }
+.cm6-open { position: relative; display: block; }
+.cm6-open::after { content: ""; position: absolute; inset: -8px; }
+.cm6-name { position: relative; display: inline-block; vertical-align: middle; }
+.cm6-name::after { content: ""; position: absolute; inset: -11px 0; }
+.cm6-admin { margin-left: 5px; vertical-align: middle; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--gold-text); }
+.cm6-under { display: block; font-size: 0.75rem; color: var(--mute); white-space: normal; max-width: 150px; line-height: 1.25; }
+
+/* ---------- Manage member pop-up ---------- */
+.cm6-who { display: flex; align-items: center; gap: 8px; }
+.cm6-who p { margin: 0; min-width: 0; color: var(--mute); font-size: 0.87rem; overflow-wrap: anywhere; }
+.cm6-who .mb-tag { margin-left: 6px; }
+button.cm6-act { width: 100%; text-align: left; font: inherit; }
+button.cm6-act:disabled { cursor: not-allowed; }
+button.cm6-act:disabled b { color: var(--mute); }
+.cm6-act.on { background: var(--me); }
+
+/* ---------- Player numbers ---------- */
+.cm6-nums .wt-box th:nth-child(2), .cm6-nums .wt-box td:nth-child(2) { text-align: right; }
+.cm6-nums .wt-box th:first-child, .cm6-nums .wt-box td:first-child { width: 44px; }
+.cm6-nums .wt-box tbody td { height: 43px; padding-top: 3px; padding-bottom: 3px; }
+.cm6-nums .cm6-under { margin-left: auto; }
+.cm6-acts { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 0.87rem; }
+.cm6-acts button, .cm6-acts a { position: relative; display: inline-flex; align-items: center; min-height: 32px; color: var(--gold-text); font-weight: 700; }
+.cm6-acts button::after, .cm6-acts a::after { content: ""; position: absolute; inset: -6px -2px; }
+.cm6-acts button:disabled { color: var(--mute); cursor: not-allowed; }
+.cm6-numfold h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- Invite ---------- */
+.cm6-qr { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cm6-code { font-family: var(--font-num); font-weight: 700; font-size: 2rem; line-height: 1.15; letter-spacing: 0.02em; text-align: center; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; border-radius: 6px; padding: 0 6px; }
+.cm6-code.bad { box-shadow: 0 0 0 2px var(--gold); }
+.cm6-inline-link { color: var(--gold-text); font-weight: 700; position: relative; display: inline-block; }
+.cm6-inline-link::after { content: ""; position: absolute; inset: -12px 0; }
+.cm6-replace .btn { align-self: flex-start; }
+
+/* ---------- Join requests ---------- */
+.cm6-req { display: flex; flex-direction: column; gap: 8px; }
+.cm6-req.picked { border-color: var(--gold); background: var(--me); }
+
+/* ---------- Settings ---------- */
+.cm6-lbrow { display: flex; align-items: baseline; gap: 4px; margin-bottom: 3px; color: var(--mute); font-size: 0.82rem; font-weight: 600; }
+.cm6-switch { position: relative; cursor: pointer; }
+.cm6-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cm6-switch .cm6-k { flex: 1; min-width: 0; color: var(--mute); }
+.cm6-switch b { font-weight: 700; }
+.cm6-switch:focus-within { outline: 2px solid var(--gold-line); outline-offset: -2px; }
+.cm6-hist { margin: 0; color: var(--mute); font-size: 0.83rem; overflow-wrap: anywhere; }
+
+/* ---------- Leave, as the only Admin ---------- */
+.cm6-succ { display: flex; align-items: center; gap: 10px; }
+.cm6-succ > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cm6-succ .btn { flex: 0 0 auto; }

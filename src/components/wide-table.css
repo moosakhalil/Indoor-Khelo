@@ -1,0 +1,11 @@
+.wt { position: relative; }
+.wt-box { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.wt-box table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.wt-box th, .wt-box td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); background: var(--card); }
+.wt-box tr:last-child td { border-bottom: 0; }
+.wt-box thead th { background: var(--card2); color: var(--mute); text-transform: uppercase; font-size: 0.77rem; font-weight: 600; }
+.wt-box th:first-child, .wt-box td:first-child, .wt-box th:nth-child(2), .wt-box td:nth-child(2) { text-align: left; }
+.wt-box tr.me td { background: var(--me); }
+.wt-fade { position: absolute; top: 1px; bottom: 1px; right: 1px; width: 34px; border-radius: 0 var(--radius) var(--radius) 0; pointer-events: none; z-index: 3; background: linear-gradient(to right, transparent, var(--card) 92%); }
+.wt-go { position: absolute; top: 3px; right: 3px; z-index: 4; width: 28px; height: 28px; border-radius: 50%; background: #4a4f59; color: #fff; border: 1.5px solid #fff; font-size: 1.2rem; line-height: 1; padding-bottom: 3px; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4); }
+.wt-go::after { content: ""; position: absolute; inset: -9px; } /* a finger-sized target around the small circle */

@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { resetNumberB3 } from "@/app/actionsB3";
-import ActionMenu from "@/components/ActionMenu";
 import CnIc from "@/components/CnIcons";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Fold } from "@/components/Dk";
+import { shortName } from "@/components/padInfo";
 import Shirt from "@/components/Shirt";
 import { useSnackbar } from "@/components/Snackbar";
+import WideTable from "@/components/WideTable";
 import { ALL_NUMBERS, matchesPerson, sortByNumber, type NumberMember } from "@/lib/cn";
-import { firstName, manageNotice } from "@/lib/b3";
+import { manageNotice } from "@/lib/b3";
 import "./cn.css";
+import "./cm6.css";
 
-/** The number map: 1 to 99, the ones in use are gold. Plain markup, used in the side panel (wide screens) and at the end of the page. */
+/** The number map: 1 to 99, the ones in use are gold. Plain markup, used in the side panel (wide screens) and in a fold under the table. */
 export function NumberMap({ used, className }: { used: number[]; className?: string }) {
   const set = new Set(used);
   return (
@@ -33,10 +36,10 @@ export function NumberMap({ used, className }: { used: number[]; className?: str
 }
 
 /**
- * Player numbers for the Admin: search by name or number, people without a number marked, and "Reset number" on every row
- * (a visible button on wide screens, the three dots menu everywhere). The reset asks first and names the number and the person.
+ * Player numbers for the Admin: search by name or number, then a table with "Reset" and "Manage" on every row. People
+ * without a number come first and are marked. The reset asks first and names the number and the person.
  */
-export default function CnNumbers({ communityId, communityName, members }: { communityId: string; communityName: string; members: NumberMember[] }) {
+export default function CnNumbers({ communityId, communityName, members, meId }: { communityId: string; communityName: string; members: NumberMember[]; meId?: string }) {
   const router = useRouter();
   const { show } = useSnackbar();
   const [q, setQ] = useState("");
@@ -64,11 +67,6 @@ export default function CnNumbers({ communityId, communityName, members }: { com
 
   return (
     <div className="stack">
-      <div className="cn-banner green" role="status">
-        <CnIc name="check" />
-        <div><b>No conflicts</b><span>Every number belongs to one person, because numbers are first come, first served.</span></div>
-      </div>
-
       {failure && (
         <div className="cn-banner red" role="alert">
           <CnIc name="warn" />
@@ -83,41 +81,46 @@ export default function CnNumbers({ communityId, communityName, members }: { com
         {q && <button type="button" className="cn-x" aria-label="Clear search" onClick={() => setQ("")}><CnIc name="close" /></button>}
       </div>
 
-      <section className="card cn-rows" aria-label={`All members (${members.length} of 99)`}>
-        <p className="cn-count muted small" role="status">
-          {q.trim() ? `${rows.length} of ${members.length} members` : `${members.length} of 99 members, ${withNumber} with a number`}
-        </p>
-        {rows.length === 0 ? (
-          <p className="cn-none">No one matches. Search a name, or an exact number.</p>
-        ) : rows.map((m) => {
-          const none = m.player_number === null;
-          return (
-            <div key={m.user_id} className={`cn-row${none ? " none" : ""}`}>
-              <Link href={`/c/${communityId}/members/${m.user_id}`} className="cn-rowlink">
-                <Shirt number={m.player_number} size="normal" />
-                <span className="cn-rowt">
-                  <b>{m.name}{none && <span className="cn-badge orange">NO NUMBER</span>}</b>
-                  <small>{none ? "Has not picked a number yet" : `Number ${m.player_number}`}</small>
-                </span>
-              </Link>
-              {!none && (
-                <button type="button" className="cn-hoverbtn" onClick={() => setTarget(m)} aria-label={`Reset number ${m.player_number} for ${m.name}`}>Reset number</button>
-              )}
-              <ActionMenu
-                label={`More actions for ${m.name}`}
-                items={[
-                  { label: "Manage member", href: `/c/${communityId}/members/${m.user_id}` },
-                  { label: "Reset number", onSelect: () => setTarget(m), disabled: none, hint: none ? `${firstName(m.name)} has not picked one yet` : undefined },
-                ]}
-              />
-            </div>
-          );
-        })}
-      </section>
+      <p className={q.trim() ? "cm6-hint" : "cm6-sr"} role="status">{q.trim() ? `${rows.length} of ${members.length} members` : ""}</p>
 
-      <p className="muted small cn-foot">If two people ever argue about a number, tap a person and ask them to choose a new one. Past matches keep the number used at the time.</p>
+      {rows.length === 0 ? (
+        <p className="cn-none">No one matches. Search a name, or an exact number.</p>
+      ) : (
+        <WideTable className="cm6-nums">
+          <table aria-label={`All members (${members.length} of 99)`}>
+            <thead><tr><th scope="col">No</th><th scope="col">Name</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+              {rows.map((m) => {
+                const none = m.player_number === null;
+                return (
+                  <tr key={m.user_id} className={m.user_id === meId ? "me" : undefined}>
+                    <td><Shirt number={m.player_number} size="small" /></td>
+                    <td>
+                      <Link href={`/c/${communityId}/players/${m.user_id}`} className="cm6-link cm6-name" title={m.name} aria-label={`Open ${m.name}`}>{shortName(m.name)}</Link>
+                      {m.user_id === meId && <span className="cm6-sr"> (you)</span>}
+                      {none && <span className="cm6-under"><span className="cn-badge orange">No number</span> Has not picked a number yet</span>}
+                    </td>
+                    <td>
+                      <span className="cm6-acts">
+                        <button type="button" disabled={none} onClick={() => setTarget(m)} aria-label={none ? `Reset number for ${m.name}: no number yet` : `Reset number ${m.player_number} for ${m.name}`}>Reset</button>
+                        <span aria-hidden="true">·</span>
+                        <Link href={`/c/${communityId}/members/${m.user_id}`} aria-label={`Manage ${m.name}`}>Manage</Link>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </WideTable>
+      )}
 
-      <NumberMap used={members.flatMap((m) => (m.player_number === null ? [] : [m.player_number]))} className="cn-map-inline" />
+      <Fold title="Number map 1 to 99" className="cm6-numfold cn-map-inline">
+        <NumberMap used={members.flatMap((m) => (m.player_number === null ? [] : [m.player_number]))} />
+      </Fold>
+
+      <p className="cm6-hint"><b>No conflicts</b>. Every number belongs to one person, because numbers are first come, first served.</p>
+      <p className="cm6-hint">{members.length} of 99 members, {withNumber} with a number. If two people ever argue about a number, reset it and they pick a new one. Past matches keep the number used at the time.</p>
 
       <ConfirmDialog
         open={target !== null}

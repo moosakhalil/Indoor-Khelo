@@ -7,6 +7,8 @@ import { ballKind, bugView, srText } from "@/lib/liveView";
 import Shirt from "@/components/Shirt";
 import TeamBadge from "@/components/TeamBadge";
 import { IconRefresh } from "@/components/LvIcons";
+import PanelTabs from "@/components/PanelTabs";
+import Link from "next/link";
 import "./lv.css";
 
 const f1 = (n: number) => n.toFixed(1);
@@ -168,13 +170,23 @@ export default function LiveView({ m, sides, venue, paused = false, auto = true,
 }
 
 /** The full scorecard as cards: batting, extras, did not bat, fall of wickets, bowling, and the timeline. Same facts as the old `Scorecard`. */
-export function ScorecardView({ m }: { m: MatchState }) {
+export function ScorecardView({ m, only, communityId }: {
+  m: MatchState;
+  /** Show just this innings, without the result line and the timeline (the live tabs). */
+  only?: number;
+  /** Member names open their player page. */
+  communityId?: string;
+}) {
   if (!m.started) return null;
   const bpo = m.rules.ballsPerOver;
+  const who = (id: string) => {
+    const p = m.players[id];
+    return communityId && p?.userId ? <Link href={`/c/${communityId}/players/${p.userId}`} className="lv-name">{p.name}</Link> : nameOf(m, id);
+  };
   return (
     <div className="lv-col">
-      {m.result && <div className="banner green" role="status"><b>{m.result.text}</b></div>}
-      {m.innings.map((inn) => {
+      {only === undefined && m.result && <div className="banner green" role="status"><b>{m.result.text}</b></div>}
+      {m.innings.filter((i) => only === undefined || i.index === only).map((inn) => {
         const batted = Object.values(inn.batters).sort((a, b) => a.order - b.order);
         const dnb = Object.values(m.players).filter((p) => p.side === inn.batting && !inn.batters[p.id] && !m.gone[p.id]);
         const bowlers = Object.values(inn.bowlers);
@@ -192,7 +204,7 @@ export function ScorecardView({ m }: { m: MatchState }) {
               <tbody>
                 {batted.map((b) => (
                   <tr key={b.id}>
-                    <td><b>{nameOf(m, b.id)}{b.status === "batting" && <span className="lv-star" aria-hidden="true"> *</span>}{m.players[b.id]?.kind === "guest" && <small style={{ display: "inline", marginLeft: 4 }}> (guest)</small>}</b><small>{dismissalText(m, b)}</small></td>
+                    <td><b>{who(b.id)}{b.status === "batting" && <span className="lv-star" aria-hidden="true"> *</span>}{m.players[b.id]?.kind === "guest" && <small style={{ display: "inline", marginLeft: 4 }}> (guest)</small>}</b><small>{dismissalText(m, b)}</small></td>
                     <td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{f1(strikeRate(b))}</td>
                   </tr>
                 ))}
@@ -213,7 +225,7 @@ export function ScorecardView({ m }: { m: MatchState }) {
               <tbody>
                 {bowlers.map((b) => (
                   <tr key={b.id}>
-                    <td><b>{nameOf(m, b.id)}{m.players[b.id]?.kind === "guest" && <small style={{ display: "inline", marginLeft: 4 }}> (guest)</small>}</b></td>
+                    <td><b>{who(b.id)}{m.players[b.id]?.kind === "guest" && <small style={{ display: "inline", marginLeft: 4 }}> (guest)</small>}</b></td>
                     <td>{oversText(b.legalBalls, bpo)}</td><td>{b.maidens}</td><td>{b.runs}</td><td className={b.wickets > 0 ? "hi" : ""}>{b.wickets}</td><td>{f1(economy(b, bpo))}</td>
                   </tr>
                 ))}
@@ -222,12 +234,49 @@ export function ScorecardView({ m }: { m: MatchState }) {
           </section>
         );
       })}
-      {m.timeline.length > 0 && (
-        <section className="lv-tl">
-          <b>Timeline</b>
-          <ul>{m.timeline.map((t, i) => <li key={i}>{t.text}{t.by ? ` (${t.by})` : ""}</li>)}</ul>
-        </section>
-      )}
+      {only === undefined && <Timeline m={m} />}
     </div>
+  );
+}
+
+function Timeline({ m }: { m: MatchState }) {
+  if (!m.timeline.length) return null;
+  return (
+    <section className="lv-tl">
+      <b>Timeline</b>
+      <ul>{m.timeline.map((t, i) => <li key={i}>{t.text}{t.by ? ` (${t.by})` : ""}</li>)}</ul>
+    </section>
+  );
+}
+
+const inningsName = (m: MatchState, i: InningsState) => `${i.superOver ? "Super over · " : ""}${m.sides[i.batting - 1]} ${i.runs}/${i.wickets}`;
+
+/** Under the live score: Scorecard (one innings at a time, the one being played first), Balls and Timeline. */
+export function LiveTabs({ m, communityId }: { m: MatchState; communityId?: string }) {
+  if (!m.started || m.innings.length === 0) return null;
+  const latest = [...m.innings].reverse();
+  const card = latest.length > 1
+    ? <PanelTabs label="Innings" tabs={latest.map((i) => ({ key: `innings${i.index}`, label: inningsName(m, i), content: <ScorecardView m={m} only={i.index} communityId={communityId} /> }))} />
+    : <ScorecardView m={m} only={latest[0]!.index} communityId={communityId} />;
+  const balls = (
+    <div className="lv-col">
+      {latest.map((i) => (
+        <section key={i.index} className="lv-tl" aria-label={`Balls, ${inningsName(m, i)}`}>
+          <b>{inningsName(m, i)}</b>
+          {i.balls.length === 0 ? <p className="muted small">No balls yet</p> : (
+            <ol className="lv-balllist">
+              {[...i.balls].reverse().map((b) => <li key={b.eventId}><span className={`lv-b ${ballKind(b)}`}>{b.label}</span><small>{b.over}.{b.ball} · {b.text}</small></li>)}
+            </ol>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+  return (
+    <PanelTabs label="Live match sections" tabs={[
+      { key: "scorecard", label: "Scorecard", content: card },
+      { key: "balls", label: "Balls", content: balls },
+      { key: "timeline", label: "Timeline", content: <Timeline m={m} /> },
+    ]} />
   );
 }

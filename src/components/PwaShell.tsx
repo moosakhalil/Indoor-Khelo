@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import AcIcon from "@/components/AcIcons";
+import { Fold } from "@/components/Dk";
 import { flushAllWaiting } from "@/lib/outbox";
 import { useEffect, useRef, useState } from "react";
 import "./ac-pwa.css";
@@ -138,47 +139,38 @@ export default function PwaShell() {
     <>
       <div className="ac-toasts" aria-live="polite">
         {!online && (
-          <div className="ac-toast" role="status">
-            <span className="ac-tic orange"><AcIcon name="wifioff" size={22} /></span>
-            <span className="ac-tt"><b>You are offline</b><small>Your saved data is safe on this phone. Some things need internet.</small></span>
+          <div className="ac-toast warn" role="status">
+            <span className="ac-tt"><b>You are offline</b><small>Saved pages still work</small></span>
           </div>
         )}
         {waiting && (
-          <div className="ac-toast" role="status">
-            <span className="ac-tic green"><AcIcon name="refresh" size={22} /></span>
-            <span className="ac-tt"><b>New version is ready</b><small>Refresh to update. Your saved data is kept.</small></span>
-            <button type="button" className="ac-btn gold ac-inline" onClick={refresh}>Refresh</button>
+          <div className="ac-toast good" role="status">
+            <span className="ac-tt"><b>New version is ready</b><small>Your saved data is kept.</small></span>
+            <button type="button" className="btn gold small" onClick={refresh}>Refresh</button>
           </div>
         )}
         {installEvent && !onWelcome && (
           <div className="ac-toast stacked" role="region" aria-label="Install Indoor Khelo">
-            <div className="ac-trow">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="ac-appicon" src="/icons/icon-192.png" alt="" width={44} height={44} />
-              <span className="ac-tt"><b>Install Indoor Khelo</b><small>Add it to your home screen. It opens full screen and works offline.</small></span>
-            </div>
+            <span className="ac-tt"><b>Install Indoor Khelo</b><small>Add it to your home screen.</small></span>
             <div className="ac-two">
-              <button type="button" className="ac-btn gold" onClick={install}><AcIcon name="download" size={18} /> Install</button>
-              <button type="button" className="ac-btn" onClick={notNow}>Not now</button>
+              <button type="button" className="btn gold small" onClick={install}>Install</button>
+              <button type="button" className="btn small" onClick={notNow}>Not now</button>
             </div>
           </div>
         )}
         {iosHelp === "open-safari" && !onInstallPage && (
           <div className="ac-toast stacked" role="region" aria-label="Open this page in Safari to install">
-            <div className="ac-trow">
-              <span className="ac-tic blue"><AcIcon name="link" size={22} /></span>
-              <span className="ac-tt">
-                <b>Open this page in Safari to install</b>
-                <small>On iPhone only Safari can add an app to the home screen. Copy this page&rsquo;s address and open it in Safari.</small>
-              </span>
-            </div>
+            <span className="ac-tt">
+              <b>Open this page in Safari to install</b>
+              <small>On iPhone only Safari can add an app to the home screen. Copy this page&rsquo;s address and open it in Safari.</small>
+            </span>
             {copied === "manual" && (
-              <input className="ac-addr" readOnly value={typeof window === "undefined" ? "" : window.location.href} aria-label="This page's address" onFocus={(e) => e.currentTarget.select()} />
+              <input className="field ac-addr" readOnly value={typeof window === "undefined" ? "" : window.location.href} aria-label="This page's address" onFocus={(e) => e.currentTarget.select()} />
             )}
             <p className="ac-copied" role="status">{copied === "done" ? "Address copied. Open Safari and paste it." : copied === "manual" ? "Select the address above and copy it." : ""}</p>
             <div className="ac-two">
-              <button type="button" className="ac-btn gold" onClick={copyAddress}><AcIcon name={copied === "done" ? "check" : "copy"} size={18} /> {copied === "done" ? "Copied" : "Copy address"}</button>
-              <button type="button" className="ac-btn" onClick={notNow}>Not now</button>
+              <button type="button" className="btn gold small" onClick={copyAddress}>{copied === "done" ? "Copied" : "Copy address"}</button>
+              <button type="button" className="btn small" onClick={notNow}>Not now</button>
             </div>
           </div>
         )}
@@ -186,13 +178,15 @@ export default function PwaShell() {
       {iosSteps && (
         <div className="ac-bottom" aria-live="polite">
           <div className="ac-toast stacked ac-steps" role="region" aria-label="Add Indoor Khelo to your iPhone">
-            <b className="ac-st">Add Indoor Khelo to your iPhone</b>
-            <ol>
-              <li><i>1</i><span>Tap the <b>Share</b> button at the bottom of Safari. <em className="ac-key"><AcIcon name="share" size={16} /></em></span></li>
-              <li><i>2</i><span>Scroll and tap <b>Add to Home Screen</b>. <em className="ac-key"><AcIcon name="addsquare" size={16} /></em></span></li>
-              <li><i>3</i><span>Tap <b>Add</b>. Open Indoor Khelo from your home screen.</span></li>
-            </ol>
-            <div><button type="button" className="ac-btn ac-inline" onClick={notNow}>Not now</button></div>
+            <span className="ac-tt"><b>On iPhone</b><small>Share, then Add to Home Screen.</small></span>
+            <Fold title="Show the steps">
+              <ol>
+                <li><i>1</i><span>Tap the <b>Share</b> button at the bottom of Safari. <em className="ac-key"><AcIcon name="share" size={16} /></em></span></li>
+                <li><i>2</i><span>Scroll and tap <b>Add to Home Screen</b>. <em className="ac-key"><AcIcon name="addsquare" size={16} /></em></span></li>
+                <li><i>3</i><span>Tap <b>Add</b>. Open Indoor Khelo from your home screen.</span></li>
+              </ol>
+            </Fold>
+            <button type="button" className="btn small ac-wide" onClick={notNow}>Not now</button>
           </div>
           <span className="ac-arrow" aria-hidden="true" />
         </div>

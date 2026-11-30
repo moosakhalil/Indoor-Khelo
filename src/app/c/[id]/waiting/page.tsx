@@ -19,8 +19,8 @@ export default async function WaitingPage({ params }: { params: Promise<{ id: st
 
   if (m.status === "rejected") {
     return (
-      <main className="app cn-page">
-        <CnTopBar />
+      <main className="app ft6-app">
+        <CnTopBar title={community.name} />
         <RejectedCard communityName={community.name} inviteCode={community.invite_code} />
       </main>
     );
@@ -30,8 +30,8 @@ export default async function WaitingPage({ params }: { params: Promise<{ id: st
   const adminMember = await getMembership(id, community.created_by);
   const adminNumber = adminMember && adminMember.status === "approved" ? adminMember.player_number : null;
   return (
-    <main className="app cn-page">
-      <CnTopBar />
+    <main className="app ft6-app">
+      <CnTopBar title={community.name} />
       <WaitingCard communityId={id} communityName={community.name} adminName={admin?.name ?? null} adminNumber={adminNumber} />
     </main>
   );

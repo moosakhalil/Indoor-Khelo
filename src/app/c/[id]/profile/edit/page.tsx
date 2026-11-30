@@ -16,7 +16,7 @@ export default async function EditProfilePage({ params }: { params: Promise<{ id
   const [profile, teams] = await Promise.all([getProfile(user.id), teamsOfPlayer(id, user.id)]); // always my own profile, never someone else's
   if (!profile) notFound();
   return (
-    <Frame communityId={id} title="Edit profile" back={`/c/${id}/profile`}>
+    <Frame communityId={id} title="Edit profile" back={`/c/${id}/profile`} task>
       <PfProfileForm
         communityId={id}
         profile={profile}

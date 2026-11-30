@@ -1,7 +1,8 @@
 import Link from "next/link";
 import CommunityLogo from "@/components/CommunityLogo";
+import "./shell.css";
 
-// One community in a list: logo initials, name, my role and number, and a Switch button (or "Current").
+// One community in a list: logo initials, name, my role and number, and a tick on the one you are in.
 // The same row is used in the top-bar switcher and on the Community page, so people recognise it.
 export default function CommunityRow({
   id, name, role, number, members, current,
@@ -11,7 +12,9 @@ export default function CommunityRow({
     <>
       <CommunityLogo name={name} />
       <span className="t grow"><b>{name}</b><small className="muted">{meta}</small></span>
-      {current ? <span className="chip gold">Current</span> : <span className="btn small ghost" aria-hidden="true">Switch</span>}
+      {current
+        ? <span className="crow-end"><span aria-hidden="true">✓</span><span className="ld-sr">Current</span></span>
+        : <span className="crow-end" aria-hidden="true">›</span>}
     </>
   );
   return current ? (

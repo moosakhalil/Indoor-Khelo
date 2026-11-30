@@ -1,7 +1,7 @@
 "use client";
 // The community switcher. Tap the community name (top bar on Home, sidebar on a desktop): a bottom sheet on a phone,
 // a small menu next to the button on a tablet or desktop. Lists the person's communities (role, number, members),
-// shortcuts to the other places in this community, and Create another / Join another.
+// and Create another / Join another. The other places of a community are on the tabs and the bell.
 // The panel is drawn into <body> because the top bar and the sidebar use a blurred glass background, which would
 // otherwise trap a fixed panel inside them.
 import Link from "next/link";
@@ -9,18 +9,9 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CommunityLogo from "@/components/CommunityLogo";
 import CommunityRow from "@/components/CommunityRow";
-import HmIcon, { type HmIconName } from "@/components/HmIcons";
+import HmIcon from "@/components/HmIcons";
 import type { SwitcherCommunity } from "@/lib/shellData";
 import "./shell.css";
-
-const PLACES: { label: string; path: string; icon: HmIconName }[] = [
-  { label: "Series", path: "/series", icon: "trophy" },
-  { label: "Leaderboard", path: "/leaderboard", icon: "chart" },
-  { label: "Insights", path: "/insights", icon: "target" },
-  { label: "Members", path: "/members", icon: "people" },
-  { label: "Alerts", path: "/alerts", icon: "bell" },
-  { label: "Community", path: "/community", icon: "shield" },
-];
 
 export default function CommunitySwitcher({
   communityId, communityName, items, variant = "topbar",
@@ -67,7 +58,6 @@ export default function CommunitySwitcher({
   }, [open, close]);
 
   const base = `/c/${communityId}`;
-  const alone = items.length <= 1;
   const label = `Switch community. Now in ${communityName}`;
 
   const sheet = open && mounted ? createPortal(
@@ -79,25 +69,16 @@ export default function CommunitySwitcher({
           <h2 id={titleId} className="hm-sw-h">Your communities</h2>
           <button type="button" className="hm-sw-x" aria-label="Close" onClick={() => close()}><HmIcon name="close" /></button>
         </div>
-        <p className="muted small" style={{ margin: "2px 0 10px" }}>
-          {alone ? "You are in one community. You can create another or join one with a code." : "Tap to switch. You stay signed in."}
-        </p>
         {/* any tap on a community link closes the panel; the page change does the rest */}
-        <div className="stack" style={{ gap: 8 }} onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
+        <div className="hm-sw-list" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
           {items.map((c) => (
             <CommunityRow key={c.id} id={c.id} name={c.name} role={c.role} number={c.number} members={c.members} current={c.id === communityId} />
           ))}
           {items.length === 0 && <CommunityRow id={communityId} name={communityName} role="member" number={null} current />}
         </div>
-        <p className="hm-sw-sub">In this community</p>
-        <div className="hm-sw-grid" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
-          {PLACES.map((p) => (
-            <Link key={p.path} href={`${base}${p.path}`}><HmIcon name={p.icon} size={22} /><span>{p.label}</span></Link>
-          ))}
-        </div>
         <div className="two" style={{ marginTop: 12 }} onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
-          <Link href="/create" className="btn ghost small" style={{ width: "100%" }}><HmIcon name="plus" /> Create another</Link>
-          <Link href="/join" className="btn ghost small" style={{ width: "100%" }}><HmIcon name="userplus" /> Join another</Link>
+          <Link href="/create" className="btn">Create another</Link>
+          <Link href="/join" className="btn">Join with code</Link>
         </div>
       </div>
     </>,
@@ -117,7 +98,7 @@ export default function CommunitySwitcher({
       >
         {variant === "sidebar" && <CommunityLogo name={communityName} />}
         <span className="hm-sw-name">{variant === "sidebar" ? <><b>{communityName}</b><small className="muted">Switch community</small></> : communityName}</span>
-        <HmIcon name="down" size={16} />
+        {variant === "sidebar" ? <HmIcon name="down" size={16} /> : <span className="hm-sw-tri" aria-hidden="true">▼</span>}
       </button>
       {sheet}
     </>

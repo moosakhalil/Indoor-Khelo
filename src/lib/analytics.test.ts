@@ -71,7 +71,7 @@ describe("sample matches are what we think", () => {
 describe("3. batter v bowler", () => {
   const rows = [row("m1", "2026-11-01", m1)];
   it("a batter against each bowler: balls faced (a wide is not one), runs, dismissals credited to the bowler, dots", () => {
-    expect(batterVsBowler(rows, "ua2")).toEqual([{ opponentUserId: "ub1", name: "Bravo1", balls: 3, runs: 6, dismissals: 1, dots: 2, strikeRate: 200 }]);
+    expect(batterVsBowler(rows, "ua2")).toEqual([{ opponentUserId: "ub1", name: "Bravo1", balls: 3, runs: 6, dismissals: 1, dots: 2, fours: 0, sixes: 1, strikeRate: 200 }]);
     const a1 = batterVsBowler(rows, "ua1");
     expect(a1.map((d) => [d.name, d.balls, d.runs])).toEqual([["Bravo1", 2, 5], ["Bravo2", 1, 1]]);
     expect(a1[0]!.strikeRate).toBeCloseTo(250);
@@ -143,7 +143,7 @@ describe("10. community records", () => {
     expect(line("Highest score").matchId).toBe("m2");
   });
   it("longest unbeaten run per team: wins and ties in a row", () => {
-    expect(rec.streaks[0]).toEqual({ team: "Alpha", length: 2 });
+    expect(rec.streaks[0]).toEqual({ team: "Alpha", length: 2, now: 2 });
     expect(rec.streaks.find((s) => s.team === "Bravo")!.length).toBe(1);
     expect(line("Longest unbeaten run")).toMatchObject({ holder: "Alpha", figure: "2 matches" });
   });

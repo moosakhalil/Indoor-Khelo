@@ -1,37 +1,38 @@
-// Phase D1: the top card of the Match details page. Both teams with their badges (the viewer's own team gets the gold ring),
-// the status badge, the series chip, four fact tiles (when, venue, format, players per side), umpire, notes and who made it.
+// The top card of the Match page, as drawn: a status tag, when and how long, the three-dots menu, and both teams on one line
+// (the viewer's own team gets the gold ring and "your team"). MatchFacts is the "Rules for this match" list on the Details tab.
 // Server-rendered, no state.
 import Link from "next/link";
-import { IconCalendar } from "@/components/B4Icons";
-import { IconClock, IconPin } from "@/components/CrIcons";
-import { IconUsers } from "@/components/B4Icons";
-import { MdMic, MdTrophy } from "@/components/MdIcons";
+import { Kv, Sec } from "@/components/Dk";
+import { MdTrophy } from "@/components/MdIcons";
 import TeamBadge from "@/components/TeamBadge";
 import { statusBadge } from "@/lib/md";
 import { formatWhen, type MatchStatus } from "@/lib/matchRules";
 import "./md.css";
+import "./m6.css";
 
 export type HeroMatch = {
   status: MatchStatus; scheduled_at: Date | null; venue: string; overs: number; players_per_side: number; umpire: string; notes: string;
   side1_name: string; side2_name: string; created_by_name: string | null; changed_by_name: string | null; updated_at: Date; rematch_of: string | null;
 };
 
-function Fact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
-  return <div className="md-fact"><span className="md-fic" aria-hidden="true">{icon}</span><span className="md-ftx"><small>{label}</small><b>{children}</b></span></div>;
+function HeroTeam({ name, own, end }: { name: string; own: boolean; end?: boolean }) {
+  const badge = <span className={own ? "md-own" : undefined}><TeamBadge name={name} size="md" /></span>;
+  const words = <span className="md-tname"><b>{name}</b>{own && <small className="md-yours">Your team</small>}</span>;
+  return <span className="md-team">{end ? <>{words}{badge}</> : <>{badge}{words}</>}</span>;
 }
 
-function HeroTeam({ name, own }: { name: string; own: boolean }) {
+export function SeriesLink({ communityId, series }: { communityId: string; series: { id: string; name: string } }) {
   return (
-    <span className="md-team">
-      <span className={own ? "md-own" : undefined}><TeamBadge name={name} size="lg" /></span>
-      <b>{name}</b>
-      {own && <small className="md-yours">Your team</small>}
-    </span>
+    <Link href={`/c/${communityId}/series/${series.id}`} className="btn small md-series"><MdTrophy size={16} /><span>Series: {series.name} ›</span></Link>
   );
 }
 
-export default function MatchHero({ communityId, matchId, m, tz, series, mine }: {
+export default function MatchHero({ communityId, matchId, m, tz, series, mine, compact, menu }: {
   communityId: string; matchId: string; m: HeroMatch; tz: string; series: { id: string; name: string } | null; mine: [boolean, boolean];
+  /** Once play has started the score card shows both teams, so they are not repeated here. */
+  compact?: boolean;
+  /** The three-dots menu on the right of the top line. */
+  menu?: React.ReactNode;
 }) {
   const badge = statusBadge(m.status);
   const noDate = !m.scheduled_at;
@@ -39,28 +40,44 @@ export default function MatchHero({ communityId, matchId, m, tz, series, mine }:
   return (
     <section className="md-hero" aria-label="Match">
       <div className="md-herotop">
-        {series ? <Link href={`/c/${communityId}/series/${series.id}`} className="md-series"><MdTrophy size={16} /><span>{series.name}</span><span aria-hidden="true">›</span><span className="md-sr">Series: {series.name}</span></Link> : <span />}
         <span className={`md-badge ${badge.tone}`}>{badge.label}</span>
-      </div>
-      <div className="md-teams">
-        <HeroTeam name={m.side1_name} own={mine[0]} />
-        <b aria-hidden="true" className="md-v">v</b>
-        <HeroTeam name={m.side2_name} own={mine[1]} />
-      </div>
-      <div className="md-facts">
-        <Fact icon={<IconCalendar size={18} />} label="When">
+        <small className="md-line">
           {noDate ? <>No date yet{canSet && <> <Link href={`/c/${communityId}/matches/${matchId}/edit`} className="md-setdate">Set date</Link></>}</> : formatWhen(m.scheduled_at, tz)}
-        </Fact>
-        <Fact icon={<IconPin size={18} />} label="Venue">{m.venue || "Not set"}</Fact>
-        <Fact icon={<IconClock size={18} />} label="Format">{m.overs} overs a side</Fact>
-        <Fact icon={<IconUsers size={18} />} label="Players per side">{m.players_per_side}</Fact>
-        {m.umpire && <Fact icon={<MdMic size={18} />} label="Umpire">{m.umpire}</Fact>}
+          {" · "}{m.overs} overs
+        </small>
+        {menu}
       </div>
-      {m.notes && <div className="md-notes"><small>Notes</small><p>{m.notes}</p></div>}
-      <p className="md-made muted small">
-        Created by <b>{m.created_by_name ?? "—"}</b> · Changed by <b>{m.changed_by_name ?? "—"}</b> ({formatWhen(m.updated_at, tz)})
-        {m.rematch_of && <> · <Link href={`/c/${communityId}/matches/${m.rematch_of}`} className="md-under">Rematch of an earlier match</Link></>}
-      </p>
+      {!compact && (
+        <div className="md-teams">
+          <HeroTeam name={m.side1_name} own={mine[0]} />
+          <span aria-hidden="true" className="md-v">v</span>
+          <HeroTeam name={m.side2_name} own={mine[1]} end />
+        </div>
+      )}
+      {series && <SeriesLink communityId={communityId} series={series} />}
+    </section>
+  );
+}
+
+/** Everything about the match, on the Details tab. */
+export function MatchFacts({ communityId, m, tz, rulesText, limitText }: { communityId: string; m: HeroMatch; tz: string; rulesText?: string; limitText?: string }) {
+  const rows: [React.ReactNode, React.ReactNode][] = [
+    ...(rulesText ? [["Rules", rulesText] as [string, string]] : []),
+    ["Overs", String(m.overs)],
+    ["Players per side", String(m.players_per_side)],
+    ...(limitText ? [["Bowler limit", limitText] as [string, string]] : []),
+    ["When", m.scheduled_at ? formatWhen(m.scheduled_at, tz) : "No date yet"],
+    ["Venue", m.venue || "Not set"],
+    ["Umpire", m.umpire || "–"],
+    ["Notes", m.notes || "–"],
+    ["Created by", m.created_by_name ?? "—"],
+    ["Changed by", `${m.changed_by_name ?? "—"}, ${formatWhen(m.updated_at, tz)}`],
+  ];
+  return (
+    <section className="md-facts" aria-label="Match facts">
+      <Sec title="Rules for this match" />
+      <Kv rows={rows} />
+      {m.rematch_of && <p className="md-made muted small"><Link href={`/c/${communityId}/matches/${m.rematch_of}`} className="md-under">Rematch of an earlier match</Link></p>}
     </section>
   );
 }

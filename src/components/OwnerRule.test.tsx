@@ -102,7 +102,7 @@ describe("Payment record", () => {
     return (await screen.findAllByRole("menuitem")).map((m) => m.textContent);
   };
   it("the recorder (or an Admin) can edit, check and remove", async () => {
-    expect(await menuLabels(true)).toEqual(["Edit record", "Mark checked", "Remove record"]);
+    expect(await menuLabels(true)).toEqual(["Mark checked", "Edit", "Remove"]);
   });
   it("another member can only mark it checked", async () => {
     expect(await menuLabels(false)).toEqual(["Mark checked"]);

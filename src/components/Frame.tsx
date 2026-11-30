@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import BottomNav from "@/components/BottomNav";
+import ThemeToggle from "@/components/ThemeToggle";
+import { Chevron } from "@/components/Dk";
 import { AlertsBell, navSlots } from "@/components/ShellParts";
 import "./shell.css";
 
@@ -19,6 +21,7 @@ export default function Frame({
   right,
   panel,
   subtitle,
+  task,
   children,
 }: {
   communityId: string;
@@ -27,16 +30,19 @@ export default function Frame({
   right?: React.ReactNode;
   panel?: React.ReactNode;
   subtitle?: React.ReactNode;
+  /** A form or one-job screen: on a phone the bottom bar is put away (the back arrow leads out), as drawn. */
+  task?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <main className="app has-nav">
+      <main className={`app has-nav${task ? " dk-task" : ""}`}>
         <div className="page">
           <header className="topbar">
-            {back && <Link href={back} className="back" aria-label="Back">‹</Link>}
+            {back && <Link href={back} className="back" aria-label="Back"><Chevron dir="left" size={22} /></Link>}
             {subtitle ? <div className="hm-title"><h1>{title}</h1>{subtitle}</div> : <h1>{title}</h1>}
             {right}
+            <ThemeToggle />
             <Suspense fallback={null}><AlertsBell communityId={communityId} /></Suspense>
           </header>
           {children}

@@ -1,0 +1,137 @@
+/* Payments screens as drawn (pages 82 to 91). Every class starts with pay-, plus a few scoped overrides of shared blocks.
+   Sizes: the drawing's px at a 15px root, as in dk.css. */
+
+/* ---------- status tags (always a word, never colour alone) ---------- */
+.pay-tagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pay-tagrow small { font-size: 0.87rem; }
+.pay-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 5px; border: 1px solid transparent; background: var(--card2); color: var(--white); font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
+.pay-tag.green { background: none; border-color: var(--green-text); color: var(--green-text); }
+.pay-tag.gold { background: var(--gold); color: var(--on-gold); }
+.pay-tag.red { background: none; border-color: var(--red-line); color: var(--red-text); }
+.pay-tag.orange { background: none; border-color: var(--orange-line); color: var(--orange-text); }
+
+/* ---------- money bar ---------- */
+.pay-meter { display: block; height: 7px; margin: 8px 0 4px; border-radius: 5px; background: var(--card2); overflow: hidden; }
+.pay-meter > i { display: block; height: 100%; background: var(--green); }
+.pay-meter.over > i { background: var(--gold); }
+.pay-meter.held > i { background: var(--mute); }
+
+/* ---------- payments list ---------- */
+.pay-bcard { display: block; }
+.pay-bcard > b { display: block; overflow-wrap: anywhere; }
+.pay-bcard > small { display: block; }
+.pay-under { display: block; margin: 8px 2px 0; }
+
+/* ---------- booking page ---------- */
+.pay-hero small { display: block; }
+.pay-hero .pay-tagrow { flex-wrap: nowrap; margin-bottom: 0; }
+.pay-pct { font-size: 1rem; }
+.pay-yours { display: flex; flex-direction: column; align-items: stretch; }
+.pay-yours .btn { margin-top: 4px; }
+.pay-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pay-btns > .btn { flex: 1 1 0; width: auto; min-width: 0; }
+.pay-btns > .pb-reason { flex: 1 0 100%; margin: 0; }
+.pay-cancelled { display: flex; flex-direction: column; gap: 4px; }
+.pay-cancelled p { margin: 0; }
+
+/* the four tabs, as drawn: words with a gold line under the open one */
+.pay-tabs .pt { gap: 10px; }
+.pay-tabs .pt-row { gap: 0; padding: 0 calc(var(--gutter) - 6px); margin: 0 calc(-1 * var(--gutter)); background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; overflow-x: auto; }
+.pay-tabs .pt-row button { flex: 1 0 auto; min-height: 44px; padding: 0 10px; border-radius: 0; border-bottom: 3px solid transparent; font-weight: 600; font-size: 0.95rem; }
+.pay-tabs .pt-row button.on { background: none; box-shadow: none; color: var(--white); border-bottom-color: var(--gold); }
+.pay-tabs .pt-panel { gap: 10px; }
+
+/* people table */
+.pay-people td:first-child { width: 36px; }
+.wt-box .pay-people-t th:nth-child(2), .wt-box .pay-people-t td:nth-child(2) { width: 50%; border-right: 1px solid var(--line); }
+.pay-people td:first-child .shirt { display: block; width: 28px; height: 28px; }
+.wt-box .pay-people-t td:nth-child(2) { white-space: normal; }
+.wt-box .pay-people-t td, .wt-box .pay-people-t th { padding-top: 4px; padding-bottom: 4px; height: 42px; }
+.pay-name { display: inline-flex; align-items: center; min-height: 32px; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.pay-st { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+button.pay-st { position: relative; min-height: 34px; padding: 0 0 0 8px; }
+button.pay-st::after { content: ""; position: absolute; inset: -5px -6px; }
+.pay-st.unpaid { color: var(--red-text); }
+.pay-st.pending, .pay-st.partial { color: var(--orange-text); }
+.pay-st.paid { color: var(--green-text); }
+
+/* payment records */
+.pay-rec { align-items: center; }
+.pay-rec .pay-rec-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.pay-rec b { display: block; }
+.pay-rec small { display: block; }
+.pay-rec b a { text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 3px; }
+.pay-amt { white-space: nowrap; }
+.pay-amt.refund { color: var(--red-text); }
+.pay-rec .pb-chk { display: inline; font-size: inherit; font-weight: 600; }
+.pay-rec .btn.small { margin-top: 6px; }
+
+/* a details block opened by a button ("History") */
+.pay-hist > summary { list-style: none; cursor: pointer; }
+.pay-hist > summary::-webkit-details-marker { display: none; }
+.pay-hist > ol { list-style: none; margin: 10px 0 0; padding: 0; }
+.pay-hist time { display: block; }
+
+/* payments waiting on this phone */
+.pay-warn { display: flex; flex-direction: column; gap: 6px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--orange-line); background: var(--me); }
+.pay-warn-head { display: flex; align-items: center; gap: 8px; }
+.pay-warn-head b, .pay-warn-head small { display: block; }
+.pay-warn-item { display: flex; align-items: flex-start; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.pay-warn-item .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pay-warn-item small { display: flex; font-size: 0.83rem; }
+.pay-warn > p { margin: 0; }
+.pay-warn .muted, .pay-warn small { color: var(--white); }
+.pay-warn small.pb-red { color: var(--red-text); }
+
+/* ---------- the payment form (sheet and edit page) ---------- */
+.pay-form { display: flex; flex-direction: column; gap: 9px; }
+.pay-form .pb-note { margin: 0; }
+.pay-form .pb-err { margin: 0; }
+.pay-who > summary > span { min-width: 0; overflow-wrap: anywhere; }
+.pay-who.bad { border-color: var(--red-line); }
+.pay-line { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 5px 0; margin: -5px 0; }
+.pay-line > * { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+.pay-line small { font-size: 0.8rem; font-weight: 600; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.pay-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pay-form-head h2 { font-size: 1.15rem; }
+.pay-two { align-items: start; }
+
+/* ---------- booking form and venue form ---------- */
+.pay-narrow { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
+.pay-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pay-field .pv-err, .pay-fields > .pv-err { margin-top: 4px; }
+.pay-other { display: flex; align-items: center; gap: 10px; }
+.pay-other .field { max-width: 100px; }
+.pay-example { font-weight: 700; }
+.pay-effect { display: flex; flex-direction: column; gap: 2px; }
+.pay-effect h2 { font-size: 1rem; }
+.pay-effect small { display: block; }
+.pay-effect summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 0.87rem; color: var(--gold-text); }
+.pay-effect dl { margin: 0; }
+.pay-effect dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pay-effect dt { color: var(--mute); }
+.pay-effect dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pay-effect dd.chg { color: var(--gold-text); }
+.pay-fields .dk-list .dk-row { color: var(--white); }
+
+/* ---------- pick rows (who shares, link matches) ---------- */
+.pay-pick { position: relative; cursor: pointer; }
+.pay-pick > input { position: absolute; opacity: 0; width: 100%; height: 100%; left: 0; top: 0; margin: 0; cursor: pointer; }
+.pay-pick:has(input:focus-visible) { outline: 2px solid var(--gold-line); outline-offset: -2px; }
+.pay-pick .shirt { width: 28px; height: 28px; flex: 0 0 auto; }
+.pay-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pay-three.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pay-banners { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- my payments ---------- */
+.pay-my small { display: block; }
+.pay-my > b { display: block; overflow-wrap: anywhere; }
+.pay-my .pay-btns { margin-top: 10px; }
+
+/* ---------- venues ---------- */
+.pay-vfab { border: 0; }
+.pay-count.top { color: var(--gold-text); font-weight: 700; }
+@media (max-width: 639px) { .app.dk-task .pay-vfab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); } }
+
+/* a list with a three-dots menu must let the menu hang over its edge */
+.dk-list:has(.menu) { overflow: visible; }

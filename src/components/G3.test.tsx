@@ -17,8 +17,16 @@ const h = vi.hoisted(() => ({
   signOut: vi.fn(),
   revoke: vi.fn(),
   profile: null as null | Record<string, unknown>,
+  mine: [] as { id: string; name: string; role: "admin" | "member"; status: string; player_number: number | null }[],
+  myProfile: null as null | Record<string, unknown>,
+  teams: [] as { id: string; name: string }[],
 }));
 vi.mock("@/lib/session", () => ({ requireAcceptedUser: async () => h.user }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("@/lib/community", () => ({ listMyCommunities: async () => h.mine }));
+vi.mock("@/lib/profile", () => ({ getProfile: async () => h.myProfile }));
+vi.mock("@/lib/teams", () => ({ teamsOfPlayer: async () => h.teams }));
+vi.mock("@/lib/playerView", () => ({ loadPlayerView: async () => ({ career: { awards: { count: 2, series: 0 } } }) }));
 vi.mock("@/lib/management", () => ({ accountPlan: async () => h.plan }));
 vi.mock("@/app/actions2", () => ({ deleteAccountDataAction: () => h.deleteData() }));
 vi.mock("@/lib/auth/client", () => ({ authClient: { deleteUser: () => h.deleteUser(), signOut: () => h.signOut(), revokeSessions: () => h.revoke() } }));
@@ -34,7 +42,8 @@ import PwaShell from "@/components/PwaShell";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-async function accountHtml() { return renderToStaticMarkup(await AccountPage()); }
+const DELETE = { searchParams: Promise.resolve({ delete: "1" }) };
+async function accountHtml(props?: Parameters<typeof AccountPage>[0]) { return renderToStaticMarkup(await AccountPage(props)); }
 
 /* ------------------------------------------------------------------ Account */
 describe("Account page", () => {
@@ -42,33 +51,69 @@ describe("Account page", () => {
     h.plan = { blockers: [], willDelete: [], willLeave: [{ id: "c1", name: "Karachi Indoor Cricket Club" }, { id: "c2", name: "Clifton Office League" }] };
     h.deleteData.mockReset(); h.deleteUser.mockReset(); h.signOut.mockReset(); h.revoke.mockReset();
     h.deleteData.mockResolvedValue({}); h.deleteUser.mockResolvedValue({}); h.signOut.mockResolvedValue({}); h.revoke.mockResolvedValue({});
+    h.mine = []; h.myProfile = null; h.teams = [];
   });
   async function open() { const { container } = render(await AccountPage()); return container; }
+  /** The "Delete my account" screen. */
+  async function openDelete() { const { container } = render(await AccountPage(DELETE)); return container; }
 
-  it("1. shows three zones: profile (gold shirt, no number), Sessions, red Danger zone, with chips for what you will leave", async () => {
+  it("1. shows who is signed in (gold shirt, no number without a community), theme, sessions and Delete my account in a fold", async () => {
     const html = await accountHtml();
+    expect(html).toContain("<h1>Account</h1>");
     expect(html).toContain("Hamza Khan");
     expect(html).toContain("Signed in with Google. Your email is private and used only to sign you in.");
-    expect(html).toContain("Sessions");
+    expect(html).toContain("<dt>Signed in with</dt><dd>Google</dd>");
+    expect(html).toContain('aria-label="Sessions"');
+    expect(html).toContain("Follow phone");
     expect(html).toContain("Ends every session on every phone and computer, including this one.");
     expect(html).toContain("Delete my account");
-    expect(html).toContain("Karachi Indoor Cricket Club");
-    expect(html).toContain("Clifton Office League");
-    expect(html).toContain("You will leave:");
+    expect(html).toContain('href="/account?delete=1"');
     expect(html).toContain("shirt");                       // the player is a shirt, never an initials circle
     expect(html).toContain("No player number, HK");        // grey shirt (no community open), two initials
+    expect(html).toContain("Role not set");
+    expect(html).not.toContain('type="checkbox"');
+  });
+
+  it("1. with a community: number, role, awards, profile chips and team badges; the name links to the player page", async () => {
+    h.mine = [{ id: "c1", name: "Karachi Indoor Cricket Club", role: "admin", status: "approved", player_number: 62 }];
+    h.myProfile = { playing_role: "batter", batting_hand: "right", batting_position: "opener", bowling_style: null };
+    const c = await open();
+    expect(screen.getByRole("link", { name: "Hamza Khan" }).getAttribute("href")).toBe("/c/c1/players/u1");
+    expect(c.textContent).toContain("#62 · Admin · you");
+    expect(c.querySelector("svg.shirt")?.getAttribute("aria-label")).toBe("Player number 62, HK");
+    expect(c.textContent).toContain("PoM ×2");
+    expect(c.textContent).not.toContain("Role not set");
+    expect(c.textContent).toContain("Not in a team yet. Team badges link here when you are.");
+    cleanup();
+    h.teams = [{ id: "t1", name: "Team Kamran" }];
+    await open();
+    expect(screen.getByRole("link", { name: /Team Kamran/ }).getAttribute("href")).toBe("/c/c1/teams/t1");
+  });
+
+  it("1. the delete screen names what you will leave, with your role", async () => {
+    h.mine = [{ id: "c1", name: "Karachi Indoor Cricket Club", role: "member", status: "approved", player_number: 3 }];
+    const html = await accountHtml(DELETE);
+    expect(html).toContain("<h1>Delete my account</h1>");
+    expect(html).toContain('href="/account"');
+    expect(html).toContain("Will be deleted too");
+    expect(html).toContain("You will leave");
+    expect(html).toContain("Karachi Indoor Cricket Club");
+    expect(html).toContain("<small>Member</small>");
+    expect(html).toContain("Clifton Office League");
+    expect(html).toContain("I understand");
+    expect(html).toContain("Past scorecards keep the record as “Deleted player”. A sign-in record may remain. This cannot be undone.");
     expect(html).not.toContain("Choose a new Admin");
   });
 
-  it("1. 'Log out' is the normal button and 'Log out of all devices' the quieter one", async () => {
+  it("1. 'Log out' is the gold button and 'Log out of all devices' the plain one", async () => {
     await open();
-    expect(screen.getByRole("button", { name: "Log out" }).className).toContain("ghost");
+    expect(screen.getByRole("button", { name: "Log out" }).className).toContain("gold");
     expect(screen.getByRole("button", { name: "Log out of all devices" }).className).toContain("ac-lessbtn");
   });
 
   it("2. the only Admin of a community with members: blocker rows open its leave page, the box and the button are disabled", async () => {
     h.plan = { blockers: [{ id: "c9", name: "Karachi Indoor Cricket Club" }], willDelete: [], willLeave: [{ id: "c2", name: "Clifton Office League" }] };
-    const c = await open();
+    const c = await openDelete();
     expect(c.textContent).toContain("You are the only Admin of Karachi Indoor Cricket Club, which still has members.");
     expect(c.textContent).toContain("Make someone else Admin first (Community page, Manage members), or delete that community.");
     const link = screen.getByRole("link", { name: /Karachi Indoor Cricket Club/ });
@@ -80,16 +125,16 @@ describe("Account page", () => {
     expect(h.deleteData).not.toHaveBeenCalled();
   });
 
-  it("3. a community with only you in it is a red banner naming it", async () => {
+  it("3. a community with only you in it is named under 'Will be deleted too'", async () => {
     h.plan = { blockers: [], willDelete: [{ id: "c3", name: "Night Cricket Friends" }], willLeave: [{ id: "c1", name: "Karachi Indoor Cricket Club" }] };
-    const c = await open();
-    expect(c.textContent).toContain("These communities will be deleted too");
-    expect(c.textContent).toContain("These communities have only you in them, so they will be deleted too: Night Cricket Friends.");
-    expect(c.querySelector(".ac-note.red")).not.toBeNull();
+    const c = await openDelete();
+    expect(c.textContent).toContain("Will be deleted too");
+    expect(c.querySelector(".dk-kv dt")?.textContent).toBe("Communities where you are the only member");
+    expect(c.querySelector(".dk-kv dd")?.textContent).toBe("Night Cricket Friends");
   });
 
-  it("4. nothing is deleted until the box is ticked; ticking turns the row gold and arms the red button", async () => {
-    const c = await open();
+  it("4. nothing is deleted until the box is ticked; ticking turns the box gold and arms the red button", async () => {
+    const c = await openDelete();
     const btn = screen.getByRole("button", { name: "Delete my account" }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(c.querySelector(".ac-confirm.on")).toBeNull();
@@ -106,7 +151,7 @@ describe("Account page", () => {
     const hrefs: string[] = [];
     const loc = window.location;
     Object.defineProperty(window, "location", { configurable: true, value: { ...loc, set href(v: string) { hrefs.push(v); }, get href() { return "http://localhost/account"; } } });
-    const c = await open();
+    const c = await openDelete();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
     const busy = await screen.findByRole("button", { name: "Deleting…" }) as HTMLButtonElement;
@@ -123,7 +168,7 @@ describe("Account page", () => {
 
   it("6. a refused delete (became only Admin meanwhile) is an error banner above the button; the button works again", async () => {
     h.deleteData.mockResolvedValue({ error: "You are now the only Admin of a community with members." });
-    const c = await open();
+    const c = await openDelete();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
     const alert = await screen.findByRole("alert");
@@ -137,7 +182,7 @@ describe("Account page", () => {
 
   it("7. data deleted but the Google record stays: blue information banner with the same wording and a gold Done button", async () => {
     h.deleteUser.mockResolvedValue({ error: { message: "nope" } });
-    const c = await open();
+    const c = await openDelete();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
     await screen.findByRole("link", { name: "Done" });
@@ -191,10 +236,11 @@ describe("You are offline page", () => {
   it("1. is calm, lists what works and what needs internet, and uses only inline icons and CSS", () => {
     const html = renderToStaticMarkup(<OfflinePage />);
     expect(html).toContain("You are offline");
-    expect(html).toContain("This page could not load without internet. Your saved data is safe on this phone.");
-    for (const t of ["Works offline", "Scoring a match, and undo", "Squads, scorecards and stats you opened before", "Creating a quick match", "Recording a cash payment",
-      "Needs internet", "Signing in for the first time", "Joining a community", "Seeing live scores from other phones"]) expect(html).toContain(t);
-    expect(html).toContain("Indoor Khelo reconnects by itself when the signal is back.");
+    expect(html).toContain("<h1>Offline</h1>");
+    expect(html).toContain("Your saved data is safe.");
+    for (const [what, state] of [["Scoring and undo", "Works"], ["Pages opened before", "Work"], ["Creating a quick match", "Works"], ["Recording a cash payment", "Works"],
+      ["Seeing live scores from other phones", "Needs internet"], ["Sign in, join", "Needs internet"]]) expect(html).toContain(`<dt>${what}</dt><dd>${state}</dd>`);
+    expect(html).toContain("It reconnects by itself.");
     expect(html).toContain("Try again");
     // no new network-only assets: no images, no scripts of its own, no stylesheets, no web fonts, no external urls
     expect(html).not.toMatch(/<img|<link|@import|https?:\/\//);
@@ -242,12 +288,13 @@ describe("App banners (PwaShell)", () => {
     expect(container.querySelector(".ac-toast")).toBeNull();
   });
 
-  it("1. offline: a neutral toast with an offline icon (not a gold error bar), then it goes away when the signal returns", () => {
+  it("1. offline: a warning banner that says what still works, then it goes away when the signal returns", () => {
     setOnline(false);
     const { container } = render(<PwaShell />);
     const t = screen.getByText("You are offline").closest(".ac-toast") as HTMLElement;
-    expect(t.textContent).toContain("Your saved data is safe on this phone. Some things need internet.");
-    expect(container.querySelector(".ac-tic.orange svg")).not.toBeNull();
+    expect(t.textContent).toContain("Saved pages still work");
+    expect(t.className).toContain("warn");
+    expect(t.getAttribute("role")).toBe("status");
     expect(container.querySelector(".banner")).toBeNull();
     act(() => { setOnline(true); window.dispatchEvent(new Event("online")); });
     expect(screen.queryByText("You are offline")).toBeNull();
@@ -268,12 +315,12 @@ describe("App banners (PwaShell)", () => {
     return post;
   }
 
-  it("2. new version: reassurance line and a 44px primary Refresh button that sends SKIP_WAITING", async () => {
+  it("2. new version: reassurance line and a primary Refresh button that sends SKIP_WAITING", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const post = stubWorker(true);
     render(<PwaShell />);
     expect(await screen.findByText("New version is ready")).toBeTruthy();
-    expect(screen.getByText("Refresh to update. Your saved data is kept.")).toBeTruthy();
+    expect(screen.getByText("Your saved data is kept.")).toBeTruthy();
     const btn = screen.getByRole("button", { name: "Refresh" });
     expect(btn.className).toContain("gold");
     fireEvent.click(btn);
@@ -287,13 +334,13 @@ describe("App banners (PwaShell)", () => {
     return e;
   }
 
-  it("3. install available: app icon card with two equal buttons; Install prompts, Not now hides it for 14 days", async () => {
+  it("3. install available: a card with two equal buttons; Install prompts, Not now hides it for 14 days", async () => {
     const { container } = render(<PwaShell />);
     const e = installEvent();
     act(() => { window.dispatchEvent(e); });
     expect(screen.getByText("Install Indoor Khelo")).toBeTruthy();
-    expect(screen.getByText("Add it to your home screen. It opens full screen and works offline.")).toBeTruthy();
-    expect(container.querySelector("img.ac-appicon")?.getAttribute("src")).toBe("/icons/icon-192.png");
+    expect(screen.getByText("Add it to your home screen.")).toBeTruthy();
+    expect(container.querySelectorAll(".ac-two > button")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Install/ }));
     await waitFor(() => expect(e.prompt).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByText("Install Indoor Khelo")).toBeNull());
@@ -315,7 +362,9 @@ describe("App banners (PwaShell)", () => {
   it("4. iPhone Safari: the three steps with the Share and Add icons, an arrow toward the Share button, Not now", () => {
     setUa(IPHONE_SAFARI);
     const { container } = render(<PwaShell />);
-    expect(screen.getByText("Add Indoor Khelo to your iPhone")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Add Indoor Khelo to your iPhone" })).toBeTruthy();
+    expect(screen.getByText("On iPhone")).toBeTruthy();
+    expect(screen.getByText("Share, then Add to Home Screen.")).toBeTruthy();
     const steps = container.querySelectorAll(".ac-steps li");
     expect(steps.length).toBe(3);
     expect(steps[0].textContent).toContain("Tap the Share button at the bottom of Safari.");
@@ -325,7 +374,7 @@ describe("App banners (PwaShell)", () => {
     expect(steps[1].querySelector("svg")).not.toBeNull();
     expect(container.querySelector(".ac-arrow")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(screen.queryByText("Add Indoor Khelo to your iPhone")).toBeNull();
+    expect(screen.queryByText("On iPhone")).toBeNull();
   });
 
   it("5. iPhone Chrome/Firefox/Edge: open in Safari, with a Copy address button that copies this page's address", async () => {
@@ -351,7 +400,7 @@ describe("App banners (PwaShell)", () => {
   it("iPhone inside another app's browser (WhatsApp, Instagram) shows no install help", () => {
     setUa(IPHONE_SAFARI + " Instagram 300.0");
     render(<PwaShell />);
-    expect(screen.queryByText("Add Indoor Khelo to your iPhone")).toBeNull();
+    expect(screen.queryByText("On iPhone")).toBeNull();
     expect(screen.queryByText("Open this page in Safari to install")).toBeNull();
   });
 
@@ -393,7 +442,7 @@ describe("Public shareable profile", () => {
     expect(html).toContain("Matches");
     expect(html).toContain("Runs");
     expect(html).toContain("Wickets");
-    expect(html).toContain("HS 61*");
+    expect(html).toContain(">61*</td>");                     // highest score, in the batting table
     expect(html).toContain("Batting");
     expect(html).toContain("Bowling");
     expect(html).toContain("Fielding and awards");
@@ -406,15 +455,16 @@ describe("Public shareable profile", () => {
     expect(html).not.toMatch(/<img|https?:\/\//);
   });
 
-  it("1. the page adds the call to action, a 'Public profile' tag, the Open Indoor Khelo header button and the 'Shared by the player' note", async () => {
+  it("1. the page adds the 'Shared · read only' heading, the call to action, one Open Indoor Khelo button and the 'Shared by the player' note", async () => {
     h.profile = { ...base, career: careerOf([line(34, true)]) };
     const html = renderToStaticMarkup(await PublicProfilePage({ params: Promise.resolve({ token: "a".repeat(24) }) }));
-    expect(html).toContain("Public profile");
+    expect(html).toContain("Player profile");
+    expect(html).toContain("Shared · read only");
     expect(html).toContain("Scored with Indoor Khelo");
     expect(html).toContain("Score your own indoor cricket matches, with live scoring, stats and leaderboards.");
     expect(html).toContain("Shared by the player");
     expect(html).toContain("This page shows no community names, number, match list or payments, and search engines are told not to list it. The player can switch the link off at any time.");
-    expect((html.match(/Open Indoor Khelo/g) ?? []).length).toBe(2);   // header button + gold card
+    expect((html.match(/>Open Indoor Khelo</g) ?? []).length).toBe(1);  // the gold button at the foot
     expect(html).not.toContain("Secret");
   });
 

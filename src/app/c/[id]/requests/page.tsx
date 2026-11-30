@@ -19,7 +19,8 @@ export default async function RequestsPage({ params }: { params: Promise<{ id: s
       communityId={id}
       title="Join requests"
       back={`/c/${id}`}
-      right={pending.length ? <span className="chip gold">{pending.length} waiting</span> : null}
+      subtitle={pending.length ? <small className="muted">{pending.length} waiting</small> : undefined}
+      task
       panel={<WhatHappensNext members={members} />}
     >
       <RequestsList

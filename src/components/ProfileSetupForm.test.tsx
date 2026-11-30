@@ -23,12 +23,12 @@ describe("Profile setup form", () => {
     }
   });
 
-  it("Skip for now is a plain link that goes straight on (home, or the invite page for a creator)", () => {
+  it("Skip is a plain link that goes straight on (home, or the invite page for a creator)", () => {
     draw();
-    expect(screen.getByRole("link", { name: "Skip for now" }).getAttribute("href")).toBe("/c/c1");
+    expect(screen.getByRole("link", { name: "Skip" }).getAttribute("href")).toBe("/c/c1");
     cleanup();
     draw(true);
-    expect(screen.getByRole("link", { name: "Skip for now" }).getAttribute("href")).toBe("/c/c1/invite?new=1");
+    expect(screen.getByRole("link", { name: "Skip" }).getAttribute("href")).toBe("/c/c1/invite?new=1");
   });
 
   it("saving with only the role chosen sends the role and leaves the rest empty", async () => {

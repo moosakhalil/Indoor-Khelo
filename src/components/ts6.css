@@ -1,0 +1,130 @@
+/* Redesign stage 6: teams and series, as drawn. */
+
+/* ---------- teams list ---------- */
+.ts-card { display: flex; align-items: center; gap: 10px; }
+.ts-main { flex: 1; min-width: 0; }
+.ts-main > b, .ts-main .ts-name { font-weight: 700; overflow-wrap: anywhere; }
+.ts-main small { display: block; font-size: 0.83rem; color: var(--mute); overflow-wrap: anywhere; }
+.ts-name { display: inline-block; min-height: 22px; }
+.ts-you { margin-left: 6px; font-style: normal; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--gold-text); }
+.ts-table { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.ts-table table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.ts-table th { background: var(--card2); color: var(--mute); font-size: 0.77rem; font-weight: 600; text-transform: uppercase; }
+.ts-table th, .ts-table td { padding: 7px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ts-table tr:last-child td { border-bottom: 0; }
+.ts-table th:first-child, .ts-table td:first-child { text-align: left; width: 30px; }
+.ts-table th:nth-child(2), .ts-table td:nth-child(2) { text-align: left; border-right: 1px solid var(--line); white-space: normal; min-width: 92px; }
+.ts-table tr.me td { background: var(--me); }
+.ts-table a { display: inline-flex; align-items: center; min-height: 28px; }
+
+/* ---------- team page ---------- */
+.ts-hero { display: flex; align-items: flex-start; gap: 10px; }
+.ts-hero h2 { font-size: 1.27rem; overflow-wrap: anywhere; }
+.ts-hero p { margin: 2px 0 0; font-size: 0.83rem; color: var(--mute); overflow-wrap: anywhere; }
+.ts-hero a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.ts-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ts-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 0.87rem; font-weight: 600; }
+.ts-by { margin: 0 2px; font-size: 0.83rem; color: var(--mute); overflow-wrap: anywhere; }
+.ts-by b { color: var(--white); font-weight: 600; }
+.ts-balls { display: flex; gap: 4px; flex-wrap: wrap; }
+.ts-ball { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0.75rem; font-weight: 700; background: var(--card2); }
+.ts-ball.win { background: #187a47; color: #ffffff; }
+.ts-ball.loss { background: #c9363c; color: #ffffff; }
+.ts-ball.tie { background: var(--gold); color: var(--on-gold); }
+
+/* ---------- team form ---------- */
+.ts-lbl { display: flex; align-items: baseline; gap: 4px; margin-bottom: 3px; }
+.ts-lbl label { font-size: 0.82rem; font-weight: 600; color: var(--mute); }
+.ts-lbl small { font-size: 0.78rem; color: var(--mute); }
+.ts-hint { display: block; margin-top: 3px; font-size: 0.83rem; color: var(--mute); }
+.ts-preview > small { display: block; color: var(--mute); font-size: 0.83rem; margin-bottom: 4px; }
+.ts-preview .tm-leaders { justify-content: flex-start; margin-top: 8px; }
+
+/* ---------- squad ---------- */
+.ts-bulk { display: flex; gap: 8px; }
+.ts-bulk .btn { flex: 1; }
+.ts-members { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.ts-member { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding-right: 11px; }
+.ts-member:last-child { border-bottom: 0; }
+.ts-member.on { background: var(--me); }
+.ts-member label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 0 6px 11px; cursor: pointer; }
+.ts-member label b, .ts-member label small { display: block; overflow-wrap: anywhere; }
+.ts-member label small { font-size: 0.83rem; color: var(--mute); }
+.ts-member input { order: 3; width: 22px; height: 22px; margin: 0; flex: 0 0 auto; accent-color: var(--gold); }
+.ts-added { margin: 0 2px; font-size: 0.83rem; color: var(--mute); }
+.ts-table.one th:first-child, .ts-table.one td:first-child { width: auto; text-align: left; border-right: 1px solid var(--line); white-space: normal; }
+.ts-table.one th:nth-child(2), .ts-table.one td:nth-child(2) { text-align: right; border-right: 0; min-width: 0; }
+
+/* ---------- series ---------- */
+.ts-tagrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ts-sum { flex: 1; min-width: 0; font-size: 0.83rem; color: var(--mute); }
+.ts-sum::first-letter { text-transform: uppercase; }
+.card.sr-card.ts-series { display: flex; flex-direction: column; gap: 6px; padding: 11px; }
+.ts-series .sr-name { position: static; display: block; min-height: 24px; }
+.ts-series .sr-name::after { content: none; }
+.ts-series .sr-score { grid-template-columns: auto auto auto auto auto; justify-content: center; gap: 8px; }
+.ts-series .sr-score b { font-size: 1.27rem; }
+.ts-series .sr-score small, .ts-state, .ts-hero2 .sr-big small, .ts-hero2 .sr-team > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ts-series .sr-chips { justify-content: center; }
+.ts-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.card.sr-hero.ts-hero2, .card.sr-hero.ts-hero2.won { position: relative; background: var(--card); border: 1px solid var(--line); padding: 11px; text-align: center; }
+.ts-hero2 .ts-sum { text-align: left; }
+.ts-hero2 .sr-vs { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 6px 0 0; }
+.ts-hero2 .sr-big { display: flex; align-items: center; gap: 8px; }
+.ts-hero2 .sr-big b { font-size: 1.27rem; }
+.ts-hero2 .sr-team .team-badge.lg { width: 36px; height: 36px; font-size: 0.87rem; border-radius: 8px; }
+.ts-hero2 .sr-status { margin: 4px 0 0; font-size: 0.87rem; font-weight: 600; color: var(--gold-text); justify-content: center; }
+.ts-awardrow { display: flex; flex-direction: column; gap: 8px; }
+.ts-awardrow small { display: block; font-size: 0.83rem; }
+.ts-awardrow strong { font-family: var(--font-num); font-size: 1.47rem; text-align: right; }
+.ts-awardrow strong small { display: inline; color: var(--mute); font-family: var(--font-body), system-ui, sans-serif; font-weight: 400; }
+.ts-awardname { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; }
+.ts-awardname a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.ts-sec { display: flex; flex-direction: column; gap: 6px; }
+.ts-sec .sr-sec-head h2 { font-size: 0.87rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute); }
+.ts-sec .sr-rows { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.sr-row.ts-mrow { position: relative; display: block; padding: 9px 11px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.sr-row.ts-mrow:last-child { border-bottom: 0; }
+.ts-mmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-right: 40px; min-height: 28px; }
+.ts-mmeta small { font-size: 0.83rem; color: var(--mute); }
+.ts-mlines { display: block; padding: 2px 0; }
+.ts-mteam { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--mute); }
+.ts-mteam.win { color: var(--white); font-weight: 700; }
+.ts-mteam .grow { min-width: 0; overflow-wrap: anywhere; }
+.ts-mteam b { font-family: var(--font-num); font-size: 1.27rem; }
+.ts-mteam em { font-style: normal; font-size: 0.8rem; color: var(--mute); width: 28px; text-align: right; }
+.ts-mres { display: block; font-size: 0.85rem; font-weight: 600; color: var(--gold-text); }
+.ts-mrow .sr-row-menu { position: absolute; top: 5px; right: 6px; }
+
+/* series form */
+.ts-teams { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ts-teams legend { padding: 0; margin-bottom: 6px; font-size: 0.87rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute); }
+.ts-teams .dk-chip:disabled { opacity: 0.45; }
+.ts-adder { display: flex; flex-direction: column; gap: 8px; }
+.ts-step { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 4px 6px; }
+.ts-step .field { flex: 1; min-width: 0; text-align: center; border: 0; font-weight: 700; font-size: 1.27rem; }
+.card.ts-prev { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; }
+.ts-prev > small { font-size: 0.83rem; color: var(--mute); }
+.ts-prev .ts-badges { justify-content: flex-start; }
+.ts-prev b { overflow-wrap: anywhere; }
+
+/* pickable match rows: one bordered list, tick box on the right */
+.ts-picks { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.ts-picks .sr-pick { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 11px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.ts-picks .sr-pick:last-child { border-bottom: 0; }
+.ts-picks .sr-pick.on { background: var(--me); }
+.ts-picks .sr-pick input { order: 2; width: 22px; height: 22px; margin: 0 0 0 auto; flex: 0 0 auto; accent-color: var(--gold); }
+.ts-picks .sr-pick-line { flex: 1; min-width: 0; }
+.ts-picks > p { padding: 9px 11px; margin: 0; }
+
+/* series details as drawn */
+.ts-series .sr-score b:first-of-type::after { content: " –"; color: var(--mute); font-weight: 400; }
+.ts-tagrow .chip.sr-chip { min-height: 0; padding: 2px 8px; border: 0; border-radius: 5px; background: var(--card2); color: var(--white); font-size: 0.77rem; font-weight: 700; }
+.ts-mrow[data-status="completed"] .sr-mchip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ts-awardrow .aw { font-style: normal; }
+.card.ts-prev .sr-preview-h { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.83rem; }
+.dk-sec + .dk-chips { margin-top: 6px; }
+.dk-list .sr-slot.dk-row { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.dk-list .sr-slot.dk-row:last-child { border-bottom: 0; }
+.dk-list .sr-slot.dk-row.bad { background: var(--card2); box-shadow: inset 3px 0 0 var(--red-line); }
+.ts-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

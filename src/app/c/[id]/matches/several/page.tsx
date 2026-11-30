@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import Frame from "@/components/Frame";
-import { SvClose } from "@/components/C2Icons";
 import SeveralPlan from "@/components/SeveralPlan";
 import { requireMember } from "@/lib/community";
 import { pickableTeams } from "@/lib/c2Data";
@@ -18,9 +16,9 @@ export default async function SeveralPage({ params }: { params: Promise<{ id: st
   return (
     <Frame
       communityId={id}
-      title="Plan several matches"
+      title="Plan several"
       back={`/c/${id}/matches`}
-      right={<Link href={`/c/${id}/matches`} className="sv-xlink" aria-label="Close and go back to matches"><SvClose /></Link>}
+      task
       panel={<div id="sv-panel" />}
     >
       <SeveralPlan communityId={id} teams={teams} />

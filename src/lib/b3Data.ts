@@ -1,7 +1,8 @@
 // Builder 3 (UI redesign): the few extra database reads and the one write the new screens need.
 // No schema change. Every write checks that the caller is an approved Admin of the community.
 import { audit, getMembership } from "@/lib/community";
-import { one, query } from "@/lib/db";
+import { query } from "@/lib/db";
+import { communityCareers } from "@/lib/reports";
 import type { MemberItem } from "@/lib/b3";
 
 /** Every approved member, also the ones whose number was freed (they have no number until they choose again). */
@@ -15,9 +16,13 @@ export async function listAllApprovedMembers(communityId: string): Promise<Membe
   );
 }
 
-export async function countAdmins(communityId: string): Promise<number> {
-  const r = await one<{ n: string }>("select count(*) as n from community_member where community_id = $1 and role = 'admin' and status = 'approved'", [communityId]);
-  return Number(r?.n ?? 0);
+/** The three figures beside each name on the Members table. */
+export type MemberFigures = { matches: number; runs: number; wickets: number };
+
+/** Matches, runs and wickets per person: the same all-time career figures the Stats leaderboard shows. Read only. */
+export async function memberFigures(communityId: string): Promise<Record<string, MemberFigures>> {
+  const careers = await communityCareers(communityId);
+  return Object.fromEntries(Array.from(careers, ([userId, c]) => [userId, { matches: c.matches, runs: c.batting.runs, wickets: c.bowling.wickets }]));
 }
 
 export type ReopenOutcome = "ok" | "forbidden" | "not_rejected";

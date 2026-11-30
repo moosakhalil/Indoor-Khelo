@@ -25,13 +25,9 @@ export default async function ProfileSetupPage({ params, searchParams }: { param
   const profile = await getProfile(user.id);
   if (!profileIsEmpty(profile)) redirect(next);
   return (
-    <main className="app cn-page cn-wide">
-      <CnTopBar />
-      <h1 className="cn-h1">Tell us how you play</h1>
-      <p className="muted cn-intro">
-        Takes about 10 seconds. It shows next to your name when you are picked for a match in {community.name}. Everything here is optional.
-      </p>
-      <ProfileSetupForm communityId={id} isNew={isNew} skipHref={next} />
+    <main className="app ft6-app">
+      <CnTopBar title="How you play" />
+      <ProfileSetupForm communityId={id} isNew={isNew} skipHref={next} communityName={community.name} />
     </main>
   );
 }

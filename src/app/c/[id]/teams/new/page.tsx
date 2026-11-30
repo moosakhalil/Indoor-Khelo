@@ -12,7 +12,7 @@ export default async function NewTeamPage({ params }: { params: Promise<{ id: st
   await requireMember(id, user.id);
   const members = await listApprovedMembers(id);
   return (
-    <Frame communityId={id} title="New team" back={`/c/${id}/teams`}>
+    <Frame communityId={id} title="New team" back={`/c/${id}/teams`} task>
       <TeamEditor mode="create" communityId={id} members={members} />
     </Frame>
   );

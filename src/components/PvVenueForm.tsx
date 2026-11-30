@@ -1,20 +1,23 @@
 "use client";
 // Phase F3: the venue form for Add a venue and Edit venue. Same server actions, field names (name, address, contact) and validation as VenueForm
 // in Forms7.tsx. Adding succeeds by redirecting to the list (Next rejects the action with a redirect, which remounts this form: it comes back empty and
-// the sheet is closed). New: a hint before any error, a summary banner on top, a red ring plus an alert icon on failing fields, pin and person icons.
+// the sheet is closed). A summary banner on top and a red ring plus an alert icon on failing fields. As drawn (page 91) the edit screen is the
+// three fields, then whatever the page puts under them, then "Save" at the bottom.
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createVenueAction, updateVenueAction } from "@/app/actions7";
 import type { FormState } from "@/app/actions";
-import { IconUser } from "@/components/B4Icons";
-import { IconPin } from "@/components/CrIcons";
+import { Foot } from "@/components/Dk";
 import { AlertBanner, FieldError, OkBanner } from "@/components/PvParts";
 import { useSnackbar } from "@/components/Snackbar";
 import "./pv.css";
+import "./pay6.css";
 
 const initial: FormState = {};
 
-export default function PvVenueForm({ mode, communityId, venueId, venue, idp = "pv-v" }: {
+export default function PvVenueForm({ mode, communityId, venueId, venue, idp = "pv-v", children }: {
   mode: "create" | "edit"; communityId: string; venueId?: string; venue?: { name: string; address: string; contact: string }; idp?: string;
+  /** Edit only: what sits between the fields and the Save button. */
+  children?: React.ReactNode;
 }) {
   const snack = useSnackbar();
   const [state, action, pending] = useActionState(mode === "create" ? createVenueAction : updateVenueAction, initial);
@@ -22,8 +25,10 @@ export default function PvVenueForm({ mode, communityId, venueId, venue, idp = "
   const [address, setAddress] = useState(venue?.address ?? "");
   const [contact, setContact] = useState(venue?.contact ?? "");
   const root = useRef<HTMLFormElement>(null);
-    const fe = state.fieldErrors ?? {};
+  const fe = state.fieldErrors ?? {};
   const bad = Object.keys(fe).length > 0;
+  const edit = mode === "edit";
+  const formId = `${idp}-form`;
 
   useEffect(() => {
     if (state.message) snack.show({ message: state.message === "Saved." ? "Venue saved." : state.message, tone: "success" });
@@ -44,33 +49,42 @@ export default function PvVenueForm({ mode, communityId, venueId, venue, idp = "
     startTransition(() => action(fd));
   };
 
-  return (
-    <form ref={root} onSubmit={submit} noValidate className="pv-vform">
+  const form = (
+    <form id={formId} ref={root} onSubmit={submit} noValidate className="pv-vform pay-fields">
       <input type="hidden" name="communityId" value={communityId} />
       {venueId && <input type="hidden" name="venueId" value={venueId} />}
       {(bad || state.error) && <AlertBanner><b>{bad ? "Please fix the highlighted fields." : state.error}</b></AlertBanner>}
       {state.message && !bad && <OkBanner>{state.message}</OkBanner>}
 
-      <label className="pv-lb" htmlFor={`${idp}-name`}>Venue name</label>
-      <input id={`${idp}-name`} name="name" className={`pv-input${fe.name ? " bad" : ""}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Arena One" autoComplete="off"
-        aria-invalid={!!fe.name || undefined} aria-describedby={`${idp}-name-d`} />
-      {fe.name ? <FieldError id={`${idp}-name-d`} text={fe.name} /> : <p className="pv-hint" id={`${idp}-name-d`}>2 to 60 characters. Each name can be used once.</p>}
-
-      <label className="pv-lb" htmlFor={`${idp}-addr`}>Address (optional)</label>
-      <div className={`pv-if${fe.address ? " bad" : ""}`}>
-        <IconPin size={17} />
-        <input id={`${idp}-addr`} name="address" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={120} placeholder="Street, area, city" autoComplete="off" aria-invalid={!!fe.address || undefined} aria-describedby={fe.address ? `${idp}-addr-d` : undefined} />
+      <div className="dk-field">
+        <label htmlFor={`${idp}-name`}>{edit ? "Name" : "Venue name"}</label>
+        <input id={`${idp}-name`} name="name" className={`field${fe.name ? " bad" : ""}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Arena One" autoComplete="off"
+          aria-invalid={!!fe.name || undefined} aria-describedby={`${idp}-name-d`} />
+        {fe.name ? <FieldError id={`${idp}-name-d`} text={fe.name} /> : <small className={edit ? "pv-sr" : undefined} id={`${idp}-name-d`}>2 to 60 characters. Each name can be used once.</small>}
       </div>
-      <FieldError id={`${idp}-addr-d`} text={fe.address} />
 
-      <label className="pv-lb" htmlFor={`${idp}-contact`}>Contact (optional)</label>
-      <div className={`pv-if${fe.contact ? " bad" : ""}`}>
-        <IconUser size={17} />
-        <input id={`${idp}-contact`} name="contact" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder="Phone or name of the person to call" autoComplete="off" aria-invalid={!!fe.contact || undefined} aria-describedby={fe.contact ? `${idp}-contact-d` : undefined} />
+      <div className="dk-field">
+        <label htmlFor={`${idp}-addr`}>{edit ? "Address" : "Address (optional)"}</label>
+        <input id={`${idp}-addr`} name="address" className={`field${fe.address ? " bad" : ""}`} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={120} placeholder={edit ? "Optional" : "Street, area, city"} autoComplete="off" aria-invalid={!!fe.address || undefined} aria-describedby={fe.address ? `${idp}-addr-d` : undefined} />
+        <FieldError id={`${idp}-addr-d`} text={fe.address} />
       </div>
-      <FieldError id={`${idp}-contact-d`} text={fe.contact} />
 
-      <button className="btn gold pv-vsave" disabled={pending}>{pending ? "Saving…" : mode === "create" ? "Add venue" : "Save venue"}</button>
+      <div className="dk-field">
+        <label htmlFor={`${idp}-contact`}>{edit ? "Contact" : "Contact (optional)"}</label>
+        <input id={`${idp}-contact`} name="contact" className={`field${fe.contact ? " bad" : ""}`} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={60} placeholder={edit ? "Optional" : "Phone or name of the person to call"} autoComplete="off" aria-invalid={!!fe.contact || undefined} aria-describedby={fe.contact ? `${idp}-contact-d` : undefined} />
+        <FieldError id={`${idp}-contact-d`} text={fe.contact} />
+      </div>
+
+      {!edit && <button className="btn gold pv-vsave" disabled={pending}>{pending ? "Saving…" : "Add venue"}</button>}
     </form>
+  );
+
+  if (!edit) return form;
+  return (
+    <div className="dk-form pay-narrow">
+      {form}
+      {children}
+      <Foot><button type="submit" form={formId} className="btn gold" disabled={pending}>{pending ? "Saving…" : "Save"}</button></Foot>
+    </div>
   );
 }

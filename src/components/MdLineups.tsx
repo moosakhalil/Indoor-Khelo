@@ -1,7 +1,7 @@
 "use client";
-// Phase D1: the lineups on the Match details page. One card per team (badge, "6 of 6 picked" and a progress bar), a gold shirt
-// per member, a grey shirt with the name for a guest. A guest has a "Link to member" button that opens a search sheet; a guest
-// that was linked has "Undo link". Both use the existing linkGuestAction / unlinkGuestAction (same permission checks, same notices).
+// The lineups on the Match page, as drawn: "Pick lineups" on top, then the two teams side by side (badge, "6 of 6 picked"),
+// a gold shirt per member, a grey shirt with the name for a guest. A guest has a "Link to member" button that opens a search
+// sheet; a guest that was linked has "Undo link". Both use the existing linkGuestAction / unlinkGuestAction.
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { linkGuestAction, unlinkGuestAction } from "@/app/actions4";
@@ -9,8 +9,9 @@ import { IconSearch } from "@/components/B4Icons";
 import { MdLink } from "@/components/MdIcons";
 import Shirt from "@/components/Shirt";
 import TeamBadge from "@/components/TeamBadge";
-import { pickedPercent, pickedText } from "@/lib/md";
+import { pickedText } from "@/lib/md";
 import "./md.css";
+import "./dk.css";
 
 export type LineupRow = { id: string; name: string; userId: string | null; number: number | null; kind: "member" | "guest" | "linked"; sub: string };
 export type LineupSide = { pos: 1 | 2; name: string; needed: number; mine: boolean; rows: LineupRow[] };
@@ -22,40 +23,38 @@ export default function MdLineups({ communityId, matchId, canPick, sides, linkab
   const [linking, setLinking] = useState<LineupRow | null>(null);
   return (
     <section className="md-lineups" aria-label="Lineups">
-      {sides.map((side) => {
-        const pct = pickedPercent(side.rows.length, side.needed);
-        return (
-          <div key={side.pos} className="md-card md-lcard">
-            <div className="md-lhead">
+      {canPick && <Link href={`/c/${communityId}/matches/${matchId}/lineup`} className="btn gold md-pick">Pick lineups</Link>}
+      <div className="md-two">
+        {sides.map((side) => (
+          <div key={side.pos} className="dk-list md-lcard">
+            <div className="dk-row md-lhead">
               <span className={side.mine ? "md-own" : undefined}><TeamBadge name={side.name} size="sm" /></span>
               <span className="md-ltx"><b>{side.name}</b><small>{pickedText(side.rows.length, side.needed)}</small></span>
-              {canPick && <Link href={`/c/${communityId}/matches/${matchId}/lineup`} className="md-pick">Pick lineups<span className="md-sr"> for {side.name}</span></Link>}
             </div>
-            <div className="md-prog" role="progressbar" aria-label={`${side.name} lineup`} aria-valuemin={0} aria-valuemax={side.needed} aria-valuenow={Math.min(side.rows.length, side.needed)}><span className={pct >= 100 ? "full" : ""} style={{ width: `${pct}%` }} /></div>
             {side.rows.length === 0 && <p className="md-empty">No players picked yet.</p>}
             <ul className="md-rows">
               {side.rows.map((p) => (
                 <li key={p.id} className="md-row">
                   <Shirt number={p.number} size="small" label={p.kind === "member" ? undefined : "Guest, no player number"} />
                   <span className="md-rtx">
-                    {p.userId && p.kind === "member" ? <Link href={`/c/${communityId}/players/${p.userId}`}><b>{p.name}</b></Link> : <b>{p.name}</b>}
-                    <small>{p.sub}</small>
+                    {p.userId && p.kind === "member" ? <Link href={`/c/${communityId}/players/${p.userId}`} className="md-plink">{p.name}</Link> : <span>{p.name}</span>}
+                    {p.kind !== "member" && <small>{p.sub}</small>}
+                    {p.kind === "guest" && <button type="button" className="md-act" onClick={() => setLinking(p)}><MdLink size={16} />Link to member<span className="md-sr"> {p.name}</span></button>}
+                    {p.kind === "linked" && (
+                      <form action={unlinkGuestAction}>
+                        <input type="hidden" name="communityId" value={communityId} />
+                        <input type="hidden" name="matchId" value={matchId} />
+                        <input type="hidden" name="entryId" value={p.id} />
+                        <button className="md-act">Undo link<span className="md-sr"> for {p.name}</span></button>
+                      </form>
+                    )}
                   </span>
-                  {p.kind === "guest" && <button type="button" className="md-act" onClick={() => setLinking(p)}><MdLink size={16} />Link to member<span className="md-sr"> {p.name}</span></button>}
-                  {p.kind === "linked" && (
-                    <form action={unlinkGuestAction}>
-                      <input type="hidden" name="communityId" value={communityId} />
-                      <input type="hidden" name="matchId" value={matchId} />
-                      <input type="hidden" name="entryId" value={p.id} />
-                      <button className="md-act">Undo link<span className="md-sr"> for {p.name}</span></button>
-                    </form>
-                  )}
                 </li>
               ))}
             </ul>
           </div>
-        );
-      })}
+        ))}
+      </div>
       <p className="muted small md-foot">Guest figures stay on this match&rsquo;s scorecard until a guest is linked to a member. The permanent squads are never changed by a lineup.</p>
       {linking && <LinkSheet key={linking.id} communityId={communityId} matchId={matchId} guest={linking} linkable={linkable} onClose={() => setLinking(null)} />}
     </section>

@@ -1,8 +1,12 @@
 // The Series page body and its side column, drawn from plain data (the page prepares the data). No hooks here: it is a server-safe layout
 // that places the client parts (menu, close and delete, match rows with Undo). Kept apart from the page so it can be looked at and tested without a database.
 import "./sr.css";
+import "./standings.css";
+import "./ts6.css";
 import Link from "next/link";
-import { CloseCard, DeleteCard, StatusBanner } from "@/components/SeriesActions";
+import PanelTabs from "@/components/PanelTabs";
+import { CloseCard, DeleteCard, SeriesMenu, StatusBanner } from "@/components/SeriesActions";
+import Shirt from "@/components/Shirt";
 import SeriesAward, { type AwardView } from "@/components/SeriesAward";
 import SeriesMatches, { type SeriesRow } from "@/components/SeriesMatches";
 import { IconBars, IconCheck, IconChevron, IconInfo, IconPencil, IconPlus, IconWarn } from "@/components/SrIcons";
@@ -44,24 +48,58 @@ export function SeriesSide({ communityId, d }: { communityId: string; d: SeriesV
   );
 }
 
+/** The award in one line, above the tabs (the full figures are on the Awards tab). */
+function AwardRow({ communityId, a }: { communityId: string; a: AwardView }) {
+  return (
+    <div className="card ts-awardrow">
+      {a.winners.map((w) => (
+        <div className="row" key={w.userId}>
+          <Shirt number={w.number} size="small" />
+          <span className="grow">
+            <small className="muted">{a.final ? "Player of the Series · Final" : "Player of the Series · so far"}</small>
+            <span className="ts-awardname"><Link href={`/c/${communityId}/players/${w.userId}`}>{w.name}</Link> <i className="aw series" title="Player of the Series">PoS</i></span>
+          </span>
+          <strong>{w.points}<small> pts</small></strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function SeriesView({ communityId, d }: { communityId: string; d: SeriesViewData }) {
   const ref = { id: d.id, name: d.name, open: d.open, matchCount: d.matchCount, canDelete: d.canDelete, addedBy: d.createdBy };
   const base = `/c/${communityId}/series/${d.id}`;
+  const matches = (
+    <div className="stack">
+      <SeriesMatches communityId={communityId} seriesId={d.id} fixtures={d.fixtures} results={d.results} />
+      <div className="two">
+        <Link href={`${base}/add`} className="btn small sr-secondary"><IconPlus />Add matches</Link>
+        <Link href={`${base}/edit`} className="btn small sr-secondary"><IconPencil />Edit series</Link>
+      </div>
+    </div>
+  );
+  const table = (
+    <div className="stack">
+      {d.showTable ? <PointsTable rows={d.table} /> : <p className="muted small">The points table appears after the first finished match.</p>}
+      <Link href={`/c/${communityId}/leaderboard?series=${d.id}`} className="btn"><IconBars />Series leaderboard</Link>
+    </div>
+  );
+  const awards = (
+    <div className="stack">
+      {d.award ? <SeriesAward a={d.award} /> : <p className="muted small">No award yet. It appears once members have earned points in a finished match.</p>}
+      {d.notes && <section className="card sr-notes"><small className="muted">Notes</small><p>{d.notes}</p></section>}
+      <p className="muted small sr-by">Added by <b>{d.createdBy}</b> · Changed by <b>{d.changedBy}</b> ({d.changedAt})</p>
+    </div>
+  );
   return (
     <div className="stack sr-page">
       {d.created && <div className="banner green sr-banner" role="status"><IconCheck /><span><b>Series created.</b> Add matches, or play the first one.</span></div>}
       {d.error && <div className="banner red sr-banner" role="alert"><IconWarn /><span>{d.error}</span></div>}
 
-      <SeriesHero d={d.hero} />
+      <SeriesHero d={d.hero} menu={<SeriesMenu communityId={communityId} series={ref} />} />
+      {d.award && <AwardRow communityId={communityId} a={d.award} />}
 
-      <div className="stack">
-        {d.open && d.latestId && <Link href={`/c/${communityId}/matches/${d.latestId}/rematch`} className="btn gold sr-play"><IconPencil />Play another match in this series</Link>}
-        <div className="two">
-          <Link href={`${base}/add`} className="btn ghost sr-secondary"><IconPlus />Add matches</Link>
-          <Link href={`${base}/edit`} className="btn ghost sr-secondary"><IconPencil />Edit series</Link>
-        </div>
-      </div>
-
+      {d.open && d.latestId && <Link href={`/c/${communityId}/matches/${d.latestId}/rematch`} className="btn gold sr-play"><IconPlus />Play another match in this series</Link>}
       {d.open && !d.latestId && (
         <div className="sr-callout" role="status">
           <IconInfo />
@@ -71,11 +109,7 @@ export default function SeriesView({ communityId, d }: { communityId: string; d:
       {d.open && d.clinchedWinner && <StatusBanner communityId={communityId} series={ref} kind="clinched" winner={d.clinchedWinner} />}
       {!d.open && d.drawn && <StatusBanner communityId={communityId} series={ref} kind="drawn" />}
 
-      {d.award && <SeriesAward a={d.award} />}
-
-      <SeriesMatches communityId={communityId} seriesId={d.id} fixtures={d.fixtures} results={d.results} />
-
-      <div className="sr-inline-side stack"><SeriesSide communityId={communityId} d={d} /></div>
+      <PanelTabs label="Series sections" tabs={[{ key: "matches", label: "Matches", content: matches }, { key: "table", label: "Table", content: table }, { key: "awards", label: "Awards", content: awards }]} />
     </div>
   );
 }

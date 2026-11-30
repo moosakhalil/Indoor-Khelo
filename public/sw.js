@@ -7,7 +7,7 @@
    - anything that cannot load  falls back to the /offline page.
    - A new version waits until the person taps Refresh (no skipWaiting on install), so scoring is never interrupted. */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `ik-static-${VERSION}`;
 const PAGE_CACHE = `ik-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";

@@ -1,40 +1,21 @@
 import Link from "next/link";
+import { Chevron } from "@/components/Dk";
 import EnAccountMenu from "@/components/EnAccountMenu";
 import EnIcon from "@/components/EnIcons";
+import ThemeToggle from "@/components/ThemeToggle";
 import "./en.css";
+import "./ft6.css";
 
-/** The small logo and the wordmark. The picture is the app icon that is already kept on the phone (precached by the service worker). */
-export function EnBrand({ href }: { href?: string }) {
-  const inner = (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icons/icon-192.png" alt="" width={28} height={28} className="en-brand-img" />
-      <span className="en-wordmark">Indoor <b>Khelo</b></span>
-    </>
-  );
-  return href ? <Link href={href} className="en-brand" aria-label="Indoor Khelo, start page">{inner}</Link> : <span className="en-brand">{inner}</span>;
-}
-
-/** The top bar of the pages that come before a community exists: optional back button, the brand, optional account menu. */
-export function EnTopBar({ back, user, showAccount = true }: { back?: string; user?: { name: string }; showAccount?: boolean }) {
+/** The plain title bar of the pages that come before a community exists: optional back arrow, title, theme button and,
+ *  for a signed-in person, the account menu. The welcome page has no title. */
+export function EnTopBar({ title, back, user, showAccount = true }: { title?: string; back?: string; user?: { name: string }; showAccount?: boolean }) {
   return (
-    <header className="topbar en-top">
-      {back && <Link href={back} className="en-back" aria-label="Back"><EnIcon name="back" size={22} /></Link>}
-      <EnBrand />
-      <span className="grow" />
+    <header className="topbar ft6-top">
+      {back && <Link href={back} className="back" aria-label="Back"><Chevron dir="left" size={22} /></Link>}
+      {title ? <h1>{title}</h1> : <span className="grow" />}
+      <ThemeToggle />
       {user && <EnAccountMenu name={user.name} showAccount={showAccount} />}
     </header>
-  );
-}
-
-/** A heading block: optional small label above, a big title and one quiet line. */
-export function EnHead({ eyebrow, title, lead }: { eyebrow?: string; title: React.ReactNode; lead?: React.ReactNode }) {
-  return (
-    <div className="en-head">
-      {eyebrow && <p className="en-eyebrow">{eyebrow}</p>}
-      <h1 className="en-h1">{title}</h1>
-      {lead && <p className="en-lead">{lead}</p>}
-    </div>
   );
 }
 

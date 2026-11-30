@@ -86,6 +86,8 @@ const SEVERITY: Record<MemberStatus, number> = { unpaid: 0, partial: 1, pending:
 export const bySeverity = (a: { status: MemberStatus; name: string }, b: { status: MemberStatus; name: string }) =>
   SEVERITY[a.status] - SEVERITY[b.status] || a.name.localeCompare(b.name);
 
-/* ---------- window events (the top bar button / menu talk to the page body without sharing state) ---------- */
-export const PV_ADD_VENUE = "pv-add-venue";
-export const PV_DELETE_VENUE = "pv-delete-venue";
+/** "Mon 30 Nov, 6:00 pm" as the day and the time, for the lines that show them apart. */
+export function splitWhenText(text: string): { day: string; time: string } {
+  const i = text.lastIndexOf(", ");
+  return i > 0 ? { day: text.slice(0, i), time: text.slice(i + 2) } : { day: text, time: "" };
+}

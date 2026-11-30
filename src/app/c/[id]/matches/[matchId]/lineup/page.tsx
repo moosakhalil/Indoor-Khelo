@@ -51,7 +51,7 @@ export default async function LineupPage({ params, searchParams }: { params: Pro
   const notice = noticeFor(q.e, { n: q.n, skip: q.skip, side: q.side, max: q.max });
 
   return (
-    <Frame communityId={id} title="Pick lineups" subtitle={<small className="muted">{sides[0]} v {sides[1]}</small>} back={`/c/${id}/matches/${matchId}`} panel={<PanelSlot />}>
+    <Frame communityId={id} title="Pick lineups" back={`/c/${id}/matches/${matchId}`} panel={<PanelSlot />} task>
       <LineupPicker
         communityId={id} matchId={matchId} sides={sides} max={m.players_per_side}
         members={people} guests={guests} fixed={fixed} notice={notice}

@@ -4,10 +4,12 @@ import Frame from "@/components/Frame";
 import { greetingFor } from "@/components/HomeParts";
 import HomeView, { HomeSide, type HomeData } from "@/components/HomeView";
 import { CommunitySwitcherSlot } from "@/components/ShellParts";
-import { approvedCount, listPending, requireMember } from "@/lib/community";
+import { approvedCount, listApprovedMembers, listPending, requireMember } from "@/lib/community";
 import { listLineup, liveMatch, nextMatch, unreadAlertCount } from "@/lib/matches";
 import { rosterFor } from "@/lib/quickMatch";
-import { recentResults } from "@/lib/reports";
+import { communityCareers, recentResults } from "@/lib/reports";
+import { careerOf } from "@/lib/career";
+import { myNumbers, topScorers } from "@/lib/standings";
 import { loadScoreLines } from "@/lib/scoreLine";
 import { requireAcceptedUser } from "@/lib/session";
 import { COMMUNITY_MEMBER_CAP } from "@/lib/validation";
@@ -19,7 +21,7 @@ export default async function CommunityHome({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const user = await requireAcceptedUser();
   const { community, membership } = await requireMember(id, user.id);
-  const [members, pending, next, alerts, tz, live, results, roster] = await Promise.all([
+  const [members, pending, next, alerts, tz, live, results, roster, people, careers] = await Promise.all([
     approvedCount(id),
     membership.role === "admin" ? listPending(id) : Promise.resolve([]),
     nextMatch(id, user.id),
@@ -28,6 +30,8 @@ export default async function CommunityHome({ params }: { params: Promise<{ id: 
     liveMatch(id, user.id),
     recentResults(id),
     rosterFor(id, user.id),
+    listApprovedMembers(id),
+    communityCareers(id),
   ]);
   // a match is "today" if it is on today's date in the viewer's own time zone
   const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -38,7 +42,9 @@ export default async function CommunityHome({ params }: { params: Promise<{ id: 
     loadScoreLines([...(live ? [live.id] : []), ...results.map((r) => r.id)]),
   ]);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  const entrants = people.map((m) => ({ userId: m.user_id, name: m.name, number: m.player_number, career: careers.get(m.user_id) ?? careerOf([]) }));
   const data: HomeData = {
+    me: user.id, mine: myNumbers(entrants, user.id), top: topScorers(entrants),
     id, tz, isAdmin: membership.role === "admin", pending: pending.length, alerts, members, cap: COMMUNITY_MEMBER_CAP,
     community: { name: community.name, location: community.location, description: community.description },
     number: membership.player_number,

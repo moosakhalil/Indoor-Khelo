@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import CommunityLogo from "@/components/CommunityLogo";
-import Icon from "@/components/B2Icons";
+import { Fold, Foot, Note } from "@/components/Dk";
 import { InviteFields, ReplaceInvite } from "@/components/InviteBits";
 import QrCode from "@/components/QrCode";
 import Frame from "@/components/Frame";
@@ -9,6 +9,7 @@ import { requireMember } from "@/lib/community";
 import { getOrigin } from "@/lib/origin";
 import { requireAcceptedUser } from "@/lib/session";
 import "@/components/b2.css";
+import "@/components/cm6.css";
 
 export const metadata: Metadata = { title: "Invite friends" };
 
@@ -20,9 +21,10 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   const link = `${await getOrigin()}/join/${community.invite_code}`;
   const justCreated = isNew === "1";
   const isAdmin = membership.role === "admin";
+  const change = isAdmin && <> <Link href={`/c/${id}/settings`} className="cm6-inline-link">Change in settings</Link>.</>;
   return (
-    <Frame communityId={id} title={justCreated ? "Community created" : "Invite friends"} back={justCreated ? undefined : `/c/${id}`}>
-      <div className="stack">
+    <Frame communityId={id} title={justCreated ? "Community created" : "Invite friends"} back={justCreated ? undefined : `/c/${id}`} task>
+      <div className="dk-form">
         {justCreated && (
           <section className="card center iv-hero">
             <div style={{ display: "flex", justifyContent: "center" }}><CommunityLogo name={community.name} big /></div>
@@ -36,48 +38,32 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
           </section>
         )}
 
-        <div className="iv-cols">
-          <section className="card center iv-qrcard">
-            <div className="iv-qr"><QrCode value={link} label={`QR code that opens the invite link for ${community.name}`} /></div>
-            <p className="iv-qrtitle">Scan with a phone camera to join</p>
-            <p className="muted small" style={{ margin: "2px 0 0" }}>Show this to players next to you, or take a screenshot to post in a group.</p>
-          </section>
+        <InviteFields
+          name={community.name}
+          link={link}
+          code={community.invite_code}
+          qr={<div className="iv-qr"><QrCode value={link} label={`QR code that opens the invite link for ${community.name}`} /></div>}
+        />
 
-          <div className="stack">
-            <InviteFields name={community.name} link={link} code={community.invite_code} />
+        {community.approval_required ? (
+          <Note tone="gold" role="note">Approval is on: new people wait until an Admin approves them.{change}</Note>
+        ) : (
+          <Note role="note">Open joining: anyone with the link joins.{change}</Note>
+        )}
 
-            {community.approval_required ? (
-              <div className="iv-rule gold" role="note">
-                <Icon name="lock" size={20} />
-                <div>
-                  <b>Approval is on</b>
-                  <p>New people wait until an Admin approves them.{isAdmin && <> <Link href={`/c/${id}/settings`} className="iv-link-a">Change in settings</Link></>}</p>
-                </div>
-              </div>
-            ) : (
-              <div className="iv-rule blue" role="note">
-                <Icon name="globe" size={20} />
-                <div>
-                  <b>Open joining</b>
-                  <p>Anyone with this link joins straight away.{isAdmin && <> <Link href={`/c/${id}/settings`} className="iv-link-a">Change in settings</Link></>}</p>
-                </div>
-              </div>
-            )}
+        {isAdmin && (
+          <Fold title="Replace link and code (Admin only)" className="cm6-replace">
+            <p className="cm6-hint">The old ones stop working. Make a new link if this one was shared by mistake.</p>
+            <ReplaceInvite communityId={id} />
+          </Fold>
+        )}
 
-            {isAdmin && (
-              <section className="iv-admin">
-                <b>Replace link and code</b>
-                <p className="muted small">Make a new link if this one was shared by mistake. The old link and code stop working.</p>
-                <ReplaceInvite communityId={id} />
-              </section>
-            )}
-          </div>
-        </div>
+        <p className="cm6-hint">Scan the QR code with a phone camera to join. Show it to players next to you, or take a screenshot to post in a group.</p>
 
         {justCreated && (
-          <div className="iv-sticky">
+          <Foot>
             <Link href={`/c/${id}`} className="btn gold">Go to Home</Link>
-          </div>
+          </Foot>
         )}
       </div>
     </Frame>

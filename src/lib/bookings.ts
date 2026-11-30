@@ -1,5 +1,6 @@
 // Phase 7: venues, bookings, cost sharing and contributions. Any approved member can create and change them (open community);
 // every change shows a name and is kept in the booking's history. Nothing here touches scores or statistics.
+import { nameNow } from "@/lib/teamNames";
 import type { PoolClient } from "pg";
 import { isUniqueViolation, one, query, tx } from "@/lib/db";
 import { isUuid } from "@/lib/community";
@@ -119,12 +120,12 @@ export async function listHistory(bookingId: string, limit = 100): Promise<Histo
   return query<HistoryRow>("select id, actor_name, action, details, created_at from booking_history where booking_id = $1 order by id desc limit $2", [bookingId, limit]);
 }
 export async function linkedMatches(bookingId: string): Promise<{ id: string; name: string; status: string; scheduled_at: Date | null }[]> {
-  return query(`select m.id, s1.name || ' v ' || s2.name as name, m.status, m.scheduled_at from booking_match bm join cricket_match m on m.id = bm.match_id
+  return query(`select m.id, ${nameNow("s1")} || ' v ' || ${nameNow("s2")} as name, m.status, m.scheduled_at from booking_match bm join cricket_match m on m.id = bm.match_id
                  join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
                 where bm.booking_id = $1 order by m.scheduled_at nulls last`, [bookingId]);
 }
 export async function matchesToLink(communityId: string): Promise<{ id: string; name: string; status: string; scheduled_at: Date | null }[]> {
-  return query(`select m.id, s1.name || ' v ' || s2.name as name, m.status, m.scheduled_at from cricket_match m
+  return query(`select m.id, ${nameNow("s1")} || ' v ' || ${nameNow("s2")} as name, m.status, m.scheduled_at from cricket_match m
                  join match_side s1 on s1.match_id = m.id and s1.position = 1 join match_side s2 on s2.match_id = m.id and s2.position = 2
                 where m.community_id = $1 and m.status <> 'cancelled' order by m.scheduled_at desc nulls last limit 60`, [communityId]);
 }

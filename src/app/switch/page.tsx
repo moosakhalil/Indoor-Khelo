@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import EnSwitchList from "@/components/EnSwitchList";
-import { EnHead, EnTopBar } from "@/components/EnParts";
+import { EnTopBar } from "@/components/EnParts";
 import { listMyCommunities } from "@/lib/community";
 import { requireAcceptedUser } from "@/lib/session";
 
@@ -16,10 +16,9 @@ export default async function SwitchPage() {
   const lastReady = ready.find((c) => c.id === last);
   const preferred = lastReady ?? ready[0];
   return (
-    <main className="app en-app en-narrow">
-      <EnTopBar back="/home" user={{ name: user.name }} />
-      <div className="en-col">
-        <EnHead title="Your communities" lead={mine.length > 0 ? "Tap one to open it." : undefined} />
+    <main className="app ft6-app">
+      <EnTopBar title="Your communities" back="/home" user={{ name: user.name }} />
+      <div className="ft6-body">
         <EnSwitchList mine={mine} preferredId={preferred?.id} lastId={lastReady?.id} />
       </div>
     </main>

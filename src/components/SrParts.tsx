@@ -4,7 +4,7 @@ import "./sr.css";
 import { IconTrophy } from "@/components/SrIcons";
 import TeamBadge from "@/components/TeamBadge";
 import { STATUS_LABEL, type MatchStatus } from "@/lib/matchRules";
-import { FORMAT_TEXT, type Status } from "@/lib/series";
+import type { Status } from "@/lib/series";
 import { matchesText, progress, scoreWord, teamsText, type CardSide, type SeriesState } from "@/lib/seriesView";
 
 const TONE: Record<string, string> = { draft: "", scheduled: "gold", live: "green", paused: "gold", completed: "green", postponed: "", cancelled: "red", abandoned: "red" };
@@ -55,17 +55,18 @@ export type HeroData = {
 };
 
 /** The series header: both badges, the series score, the state in words, the format and the progress marks. */
-export function SeriesHero({ d }: { d: HeroData }) {
+export function SeriesHero({ d, menu }: { d: HeroData; menu?: React.ReactNode }) {
   const won = d.state.kind === "won";
   const two = d.sides.length === 2 && d.wins;
   const lead = two && d.wins![0] !== d.wins![1] ? (d.wins![0] > d.wins![1] ? 0 : 1) : -1;
   const textTone = d.status.drawn ? "orange" : won ? "gold" : "";
   return (
-    <section className={`sr-hero${won ? " won" : ""}`} aria-label="Series score">
-      <div className="sr-hero-top">
+    <section className={`card sr-hero ts-hero2${won ? " won" : ""}`} aria-label="Series score">
+      <div className="ts-tagrow">
         <OpenChip open={d.open} />
-        <StatePill state={d.state} />
-        <small className="sr-hero-fmt">{d.format === "best_of" && d.bestOf ? `Best of ${d.bestOf}` : "Open-ended"}</small>
+        <small className="ts-sum">{d.format === "best_of" && d.bestOf ? `Best of ${d.bestOf}` : "Open-ended"} · {d.counted} played · {d.abandoned} abandoned</small>
+        <span className="ts-state"><StatePill state={d.state} /></span>
+        {menu}
       </div>
       {two ? (
         <div className="sr-vs">
@@ -84,7 +85,7 @@ export function SeriesHero({ d }: { d: HeroData }) {
       )}
       <p className={`sr-status ${textTone}`}>{won && two && <IconTrophy size={16} />}{d.status.text}</p>
       {d.format === "best_of" || d.counted > 0 ? <ProgressMarks format={d.format} bestOf={d.bestOf} counted={d.counted} /> : null}
-      {(d.format === "open" || d.dates) && <small className="sr-fmtline">{d.format === "open" ? FORMAT_TEXT(d.format, d.bestOf) : ""}{d.format === "open" && d.dates ? " · " : ""}{d.dates ?? ""}</small>}
+      {d.dates && <small className="sr-fmtline">{d.dates}</small>}
       {d.abandoned > 0 && <small className="sr-fmtline">{d.abandoned} abandoned match{d.abandoned === 1 ? "" : "es"} not counted</small>}
     </section>
   );

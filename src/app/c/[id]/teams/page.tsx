@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Frame from "@/components/Frame";
+import SectionTabs from "@/components/SectionTabs";
 import TeamsList from "@/components/TeamsList";
 import { requireMember } from "@/lib/community";
 import { teamMatchCounts } from "@/lib/listB4";
@@ -40,7 +41,8 @@ export default async function TeamsPage({ params }: { params: Promise<{ id: stri
     id: r.id, name: r.name, rank: i + 1, played: r.played, won: r.won, lost: r.lost, tied: r.tied, winPercent: r.winPercent, totalRuns: r.totalRuns, mine: mine.has(r.id),
   }));
   return (
-    <Frame communityId={id} title="Teams">
+    <Frame communityId={id} title="Community">
+      <SectionTabs communityId={id} section="community" current="teams" />
       <TeamsList communityId={id} teams={items} table={table} />
     </Frame>
   );

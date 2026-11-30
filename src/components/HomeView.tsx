@@ -1,9 +1,10 @@
 // The body of the Home screen: every card in order. Pure layout (no data loading), so it can be rendered in tests.
 // src/app/c/[id]/page.tsx loads the data, puts this inside the Frame and fills the side panel.
-import { Banners, CommunityCard, LinkList, LiveCard, MatchDayCard, NewMatchFab, NextMatchCard, NoMatchCard, QuickActions, ResultsCard, type ResultItem } from "@/components/HomeParts";
+import { Banners, CommunityCard, LinkList, LiveCard, MatchDayCard, NewMatchButton, NextMatchCard, NoMatchCard, NumbersCard, ResultsCard, TopScorers, type ResultItem } from "@/components/HomeParts";
 import OfflineBanner from "@/components/OfflineBanner";
 import type { LineupEntry, MatchRow } from "@/lib/matches";
 import type { ScoreLine } from "@/lib/scoreLine";
+import type { MyNumbers, TopScorer } from "@/lib/standings";
 import "./home.css";
 
 export type HomeData = {
@@ -24,6 +25,9 @@ export type HomeData = {
   todayLineup: LineupEntry[];
   mySide: 1 | 2 | null;
   results: ResultItem[];
+  me: string;
+  mine: MyNumbers;
+  top: TopScorer[];
 };
 
 /** Community card and link list: shown in the page, or in the side panel on a very wide screen. */
@@ -37,36 +41,34 @@ export function HomeSide({ d }: { d: HomeData }) {
 }
 
 export default function HomeView({ d }: { d: HomeData }) {
-  const showBanners = (d.isAdmin && d.pending > 0) || d.alerts > 0;
+  const showBanner = (d.isAdmin && d.pending > 0) || d.alerts > 0;
   return (
-    <>
-      <div className="hm-grid">
-        <div className="hm-span"><OfflineBanner communityId={d.id} /></div>
+    <div className="hm-grid">
+      <div className="hm-span"><OfflineBanner communityId={d.id} /></div>
 
-        {showBanners && (
-          <div className="hm-span stack" style={{ gap: 8 }}>
-            <Banners id={d.id} pending={d.pending} alerts={d.alerts} isAdmin={d.isAdmin} />
-          </div>
-        )}
+      {showBanner && (
+        <div className="hm-span">
+          <Banners id={d.id} pending={d.pending} alerts={d.alerts} isAdmin={d.isAdmin} />
+        </div>
+      )}
 
-        {d.live && <div className="hm-span"><LiveCard id={d.id} live={d.live} line={d.liveLine} /></div>}
+      {d.live && <div className="hm-span"><LiveCard id={d.id} live={d.live} line={d.liveLine} /></div>}
 
-        {d.today ? (
-          <div className="hm-span"><MatchDayCard id={d.id} today={d.today} lineup={d.todayLineup} tz={d.tz} mySide={d.mySide} /></div>
-        ) : d.next ? (
-          <NextMatchCard id={d.id} next={d.next} tz={d.tz} />
-        ) : !d.live ? (
-          <NoMatchCard id={d.id} />
-        ) : null}
+      {d.today ? (
+        <div className="hm-span"><MatchDayCard id={d.id} today={d.today} lineup={d.todayLineup} tz={d.tz} mySide={d.mySide} /></div>
+      ) : d.next ? (
+        <NextMatchCard id={d.id} next={d.next} tz={d.tz} />
+      ) : !d.live ? (
+        <NoMatchCard id={d.id} />
+      ) : null}
 
-        <QuickActions id={d.id} live={d.live} next={d.next} />
+      {(d.live || d.today || d.next) && <NewMatchButton id={d.id} />}
 
-        <ResultsCard id={d.id} results={d.results} tz={d.tz} />
+      <NumbersCard id={d.id} mine={d.mine} />
 
-        {/* on a very wide screen these two live in the side panel instead */}
-        <div className="hm-inpage"><HomeSide d={d} /></div>
-      </div>
-      <NewMatchFab id={d.id} />
-    </>
+      <ResultsCard id={d.id} results={d.results} tz={d.tz} />
+
+      <TopScorers id={d.id} rows={d.top} meId={d.me} />
+    </div>
   );
 }

@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import AcIcon from "@/components/AcIcons";
+import { Fold, Kv } from "@/components/Dk";
+import ThemeToggle from "@/components/ThemeToggle";
+import "./ft6.css";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type Platform = "ios" | "android";
@@ -181,29 +184,41 @@ export default function InstallGuide() {
   const needsSafari = tab === "ios" && (env.otherIosBrowser || env.inApp) && guessed === "ios";
   const needsChrome = tab === "android" && env.inApp && guessed === "android";
 
+  const copyButton = (
+    <>
+      <button type="button" className="btn gold" onClick={copyLink}><AcIcon name={copied === "done" ? "check" : "copy"} size={18} /> {copied === "done" ? "Link copied" : "Copy link"}</button>
+      {copied === "manual" && <input className="field" readOnly value={link} aria-label="Page address" onFocus={(e) => e.currentTarget.select()} />}
+    </>
+  );
+
   return (
     <div className="ins">
-      <header className="ins-hero">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-512.png" alt="Indoor Khelo logo" width={96} height={96} className="ins-logo" />
-        <h1>Install <span>Indoor Khelo</span></h1>
-        <p>Put it on your home screen. It opens full screen, like a real app, and scoring keeps working with no signal.</p>
+      <header className="topbar ft6-top">
+        <h1>Install</h1>
+        <ThemeToggle />
       </header>
 
+      <section className="ft6-brand" aria-label="Install Indoor Khelo">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icons/icon-512.png" alt="Indoor Khelo logo" width={70} height={70} />
+        <h2>Add to home screen</h2>
+        <p>Opens full screen and keeps scoring without internet.</p>
+      </section>
+
       {env.standalone ? (
-        <section className="ins-done" aria-live="polite">
+        <section className="card ins-done" aria-live="polite">
           <span className="ins-done-ic"><AcIcon name="check" size={28} /></span>
           <h2>Indoor Khelo is installed</h2>
           <p>You are already using the app from your home screen.</p>
-          <Link href="/" className="ac-btn gold">Open Indoor Khelo</Link>
+          <Link href="/" className="btn gold">Open Indoor Khelo</Link>
         </section>
       ) : (
         <>
+          {guessed && <p className="ft6-small">We think you are on {guessed === "ios" ? "an iPhone" : "an Android phone"}.</p>}
           <div className="ins-tabs" role="tablist" aria-label="Choose your phone">
-            <button type="button" role="tab" aria-selected={tab === "ios"} className={tab === "ios" ? "on" : ""} onClick={() => setTab("ios")}>iPhone</button>
             <button type="button" role="tab" aria-selected={tab === "android"} className={tab === "android" ? "on" : ""} onClick={() => setTab("android")}>Android</button>
+            <button type="button" role="tab" aria-selected={tab === "ios"} className={tab === "ios" ? "on" : ""} onClick={() => setTab("ios")}>iPhone</button>
           </div>
-          {guessed && <p className="ins-guess">We think you are on {guessed === "ios" ? "an iPhone" : "an Android phone"}. Wrong one? Switch above.</p>}
 
           {tab === "ios" && (
             <section className="ins-panel" aria-label="Steps for iPhone">
@@ -211,17 +226,19 @@ export default function InstallGuide() {
                 <div className="ins-warn" role="note">
                   <b>Open this page in Safari first</b>
                   <span>On iPhone only Safari can add an app to the home screen. Copy the link, open Safari, paste it in the address bar.</span>
-                  <button type="button" className="ac-btn gold" onClick={copyLink}><AcIcon name={copied === "done" ? "check" : "copy"} size={18} /> {copied === "done" ? "Link copied" : "Copy link"}</button>
-                  {copied === "manual" && <input className="ac-addr" readOnly value={link} aria-label="Page address" onFocus={(e) => e.currentTarget.select()} />}
+                  {copyButton}
                 </div>
               )}
-              <ol className="ins-steps">
-                <Step n={1} title="Open this page in Safari">The blue compass app. Chrome and other browsers on iPhone cannot do this.</Step>
-                <Step n={2} title={<>Tap the <b>Share</b> button</>} art={<IosBar />}>It is the square with an arrow pointing up, in the bar at the bottom. Cannot see it? Tap the <b>•••</b> button first. On iPad it is at the top.</Step>
-                <Step n={3} title={<>Tap <b>Add to Home Screen</b></>} art={<IosSheet />}>Scroll down in the menu until you see it.</Step>
-                <Step n={4} title={<>Tap <b>Add</b></>} art={<IosAdd />}>Keep the name <b>Indoor Khelo</b>. The Add button is at the top right.</Step>
-                <Step n={5} title="Open it from your home screen" art={<HomeGrid tone="ios" />}>Look for the gold Indoor Khelo icon. Always open the app from there, not from Safari.</Step>
-              </ol>
+              <Kv rows={[["1", "Open in Safari"], ["2", "Tap Share"], ["3", "Add to Home Screen"], ["4", "Tap Add"]]} />
+              <Fold title="Step by step, with pictures">
+                <ol className="ins-steps">
+                  <Step n={1} title="Open this page in Safari">The blue compass app. Chrome and other browsers on iPhone cannot do this.</Step>
+                  <Step n={2} title={<>Tap the <b>Share</b> button</>} art={<IosBar />}>It is the square with an arrow pointing up, in the bar at the bottom. Cannot see it? Tap the <b>•••</b> button first. On iPad it is at the top.</Step>
+                  <Step n={3} title={<>Tap <b>Add to Home Screen</b></>} art={<IosSheet />}>Scroll down in the menu until you see it.</Step>
+                  <Step n={4} title={<>Tap <b>Add</b></>} art={<IosAdd />}>Keep the name <b>Indoor Khelo</b>. The Add button is at the top right.</Step>
+                  <Step n={5} title="Open it from your home screen" art={<HomeGrid tone="ios" />}>Look for the gold Indoor Khelo icon. Always open the app from there, not from Safari.</Step>
+                </ol>
+              </Fold>
             </section>
           )}
 
@@ -231,44 +248,47 @@ export default function InstallGuide() {
                 <div className="ins-warn" role="note">
                   <b>Open this page in Chrome first</b>
                   <span>This page is open inside another app, which cannot install anything. Tap the menu at the top right and choose <b>Open in Chrome</b>, or copy the link and paste it into Chrome.</span>
-                  <button type="button" className="ac-btn gold" onClick={copyLink}><AcIcon name={copied === "done" ? "check" : "copy"} size={18} /> {copied === "done" ? "Link copied" : "Copy link"}</button>
-                  {copied === "manual" && <input className="ac-addr" readOnly value={link} aria-label="Page address" onFocus={(e) => e.currentTarget.select()} />}
+                  {copyButton}
                 </div>
               )}
-              {ev ? (
-                <div className="ins-oneTap">
-                  <b>One tap and it is done</b>
-                  <span>Your phone is ready to install the app.</span>
-                  <button type="button" className="ac-btn gold ins-big" onClick={install}><AcIcon name="download" size={20} /> Install Indoor Khelo</button>
-                </div>
-              ) : (
-                <p className="ins-orsteps">No Install button? Follow these steps in Chrome.</p>
+              {ev && (
+                <>
+                  <button type="button" className="btn gold" onClick={install}><AcIcon name="download" size={18} /> Install Indoor Khelo</button>
+                  <p className="ft6-small">One tap and it is done. Your phone is ready to install the app.</p>
+                </>
               )}
-              <ol className="ins-steps">
-                <Step n={1} title="Open this page in Chrome">The round red, yellow, green and blue app.</Step>
-                <Step n={2} title={<>Tap the <b>menu</b> (three dots)</>} art={<AndMenuBtn />}>It is at the top right of Chrome.</Step>
-                <Step n={3} title={<>Tap <b>Install app</b></>} art={<AndMenuList />}>If you see <b>Add to Home screen</b> instead, tap that, then choose <b>Install</b>.</Step>
-                <Step n={4} title={<>Tap <b>Install</b></>} art={<AndInstallDlg />}>Chrome puts the app on your home screen and in your app list.</Step>
-                <Step n={5} title="Open it from your home screen" art={<HomeGrid tone="and" />}>Look for the gold Indoor Khelo icon.</Step>
-              </ol>
-              <p className="ins-note">Using Samsung Internet? Tap the menu (three lines), then <b>Add page to</b>, then <b>Home screen</b>.</p>
+              {/* open by itself while there is no Install button to tap */}
+              <Fold title="No Install button?" open={!ev}>
+                <p className="ft6-small">Follow these steps in Chrome.</p>
+                <Kv rows={[["1", "Open in Chrome (Samsung Internet works too)"], ["2", "Open the ⋮ menu"], ["3", "Tap Install app or Add to Home Screen"]]} />
+              </Fold>
+              <Fold title="Step by step, with pictures">
+                <ol className="ins-steps">
+                  <Step n={1} title="Open this page in Chrome">The round red, yellow, green and blue app.</Step>
+                  <Step n={2} title={<>Tap the <b>menu</b> (three dots)</>} art={<AndMenuBtn />}>It is at the top right of Chrome.</Step>
+                  <Step n={3} title={<>Tap <b>Install app</b></>} art={<AndMenuList />}>If you see <b>Add to Home screen</b> instead, tap that, then choose <b>Install</b>.</Step>
+                  <Step n={4} title={<>Tap <b>Install</b></>} art={<AndInstallDlg />}>Chrome puts the app on your home screen and in your app list.</Step>
+                  <Step n={5} title="Open it from your home screen" art={<HomeGrid tone="and" />}>Look for the gold Indoor Khelo icon.</Step>
+                </ol>
+                <p className="ins-note">Using Samsung Internet? Tap the menu (three lines), then <b>Add page to</b>, then <b>Home screen</b>.</p>
+              </Fold>
             </section>
           )}
 
-          <section className="ins-why" aria-label="Why install">
-            <h2>Why install?</h2>
-            <ul>
+          <Fold title="Why install">
+            <p className="ft6-small">Put it on your home screen. It opens full screen, like a real app, and scoring keeps working with no signal.</p>
+            <ul className="ins-why">
               <li><AcIcon name="check" size={18} /><span>Opens full screen, with no browser bars</span></li>
               <li><AcIcon name="check" size={18} /><span>Score a match even with no internet</span></li>
               <li><AcIcon name="check" size={18} /><span>One tap from your home screen on match day</span></li>
             </ul>
-          </section>
+          </Fold>
 
-          <div className="ins-share">
-            <p>Send this page to a friend</p>
-            <button type="button" className="ac-btn" onClick={copyLink}><AcIcon name={copied === "done" ? "check" : "link"} size={18} /> {copied === "done" ? "Link copied" : "Copy install link"}</button>
+          <div className="ft6-two">
+            <button type="button" className="btn small" onClick={copyLink}>{copied === "done" ? "Link copied" : "Copy install link"}</button>
+            <Link href="/" className="btn small">Skip, use in browser</Link>
           </div>
-          <Link href="/" className="ins-skip">Skip. Use it in the browser for now</Link>
+          <p className="ft6-small ins-send">Send this page to a friend with Copy install link.</p>
         </>
       )}
     </div>

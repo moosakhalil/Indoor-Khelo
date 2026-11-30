@@ -1,10 +1,9 @@
 // Phase F3: small shared pieces of the Payments screens (no hooks, safe in server and client components).
-import { IconCheck, IconCross, IconWarn } from "@/components/B4Icons";
-import { IconClock } from "@/components/CrIcons";
-import { IconFlag } from "@/components/PvIcons";
+import { IconCheck, IconWarn } from "@/components/B4Icons";
+import { Steps } from "@/components/Dk";
 import { BOOKING_LABEL, STATUS_WORDS, type BookingStatus, type MemberStatus } from "@/lib/payments";
-import { venueInitials } from "@/lib/pv";
 import "./pv.css";
+import "./pay6.css";
 
 /** Progress ring with the percentage printed inside, so nothing is colour only. */
 export function Ring({ percent, size = 56, label }: { percent: number; size?: number; label?: string }) {
@@ -21,17 +20,10 @@ export function Ring({ percent, size = 56, label }: { percent: number; size?: nu
   );
 }
 
-const STATUS_ICON: Record<BookingStatus, React.ReactNode> = {
-  pending: <IconClock size={14} />, confirmed: <IconCheck size={14} />, completed: <IconFlag size={14} />, cancelled: <IconCross size={14} />,
-};
-/** Booking status as an icon plus a word (never colour alone). */
+const STATUS_TONE: Record<BookingStatus, string> = { pending: "", confirmed: "green", completed: "gold", cancelled: "red" };
+/** Booking status as a word in a small tag (never colour alone). */
 export function StatusBadge({ status }: { status: BookingStatus }) {
-  return <span className={`pv-status ${status}`}>{STATUS_ICON[status]}{BOOKING_LABEL[status].toUpperCase()}</span>;
-}
-
-/** Gold initials mark for a venue (venues have no picture). */
-export function VenueMark({ name, size = 44 }: { name: string; size?: number }) {
-  return <span className="pv-mark" style={{ width: size, height: size, fontSize: size > 50 ? "1.2rem" : "0.9rem" }} aria-hidden="true">{venueInitials(name)}</span>;
+  return <span className={`pay-tag ${STATUS_TONE[status]}`}>{BOOKING_LABEL[status]}</span>;
 }
 
 /** A red banner with an alert icon (never colour only). */
@@ -53,14 +45,9 @@ export function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? <p className="pv-err" id={id}><IconWarn size={15} /><span>{text}</span></p> : null;
 }
 
-/** The three steps of a new booking: Details now, then Who shares and Payments (they are chosen after saving). */
+/** The three steps of a new booking: Details now, then Who shares and Pay (they come after saving). */
 export function StepBar({ now = 1 }: { now?: number }) {
-  const steps = ["Details", "Who shares", "Payments"];
-  return (
-    <ol className="pv-steps" aria-label={`Step ${now} of 3`}>
-      {steps.map((s, i) => <li key={s} className={i + 1 === now ? "now" : i + 1 < now ? "done" : ""} aria-current={i + 1 === now ? "step" : undefined}><span>{s}</span></li>)}
-    </ol>
-  );
+  return <Steps steps={["Details", "Who shares", "Pay"]} at={now - 1} />;
 }
 
 const PILL: Record<MemberStatus, string> = { unpaid: "red", pending: "orange", partial: "orange", paid: "green" };

@@ -1,0 +1,3 @@
+.sec-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 calc(-1 * var(--gutter)) 12px; padding: 0 calc(var(--gutter) - 6px); flex: none; }
+.sec-tabs a { flex: 1 0 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; color: var(--mute); border-bottom: 3px solid transparent; font-weight: 600; }
+.sec-tabs a[aria-current="page"] { color: var(--white); border-bottom-color: var(--gold); }
