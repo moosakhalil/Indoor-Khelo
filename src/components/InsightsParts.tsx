@@ -7,6 +7,8 @@ import Shirt from "@/components/Shirt";
 import { ShortLink, shortNames } from "@/components/R6Names";
 import TeamBadge from "@/components/TeamBadge";
 import WideTable from "@/components/WideTable";
+import PairMore from "@/components/PairMore";
+import { shortDate } from "@/lib/communityUi";
 import "./standings.css";
 import { BOWL_BY_OVER_MIN_BALLS, type OverBowlRow, type PairRow, type RecordLine } from "@/lib/analytics";
 
@@ -80,30 +82,27 @@ export function StreakTable({ streaks }: { streaks: { team: string; length: numb
   );
 }
 
-export function PairTable({ rows, communityId, numberOf }: { rows: PairRow[]; communityId: string; numberOf: NumberOf }) {
+export function PairTable({ rows, communityId, numberOf, zone = "UTC" }: { rows: PairRow[]; communityId: string; numberOf: NumberOf; zone?: string }) {
   if (!rows.length) return <EmptyState icon={<IconPair size={26} />} title="No partnerships yet">No partnerships between members yet.</EmptyState>;
   const short = shortNames(rows.flatMap((p) => [p.nameA, p.nameB]));
   return (
-    <WideTable className="st">
-      <table aria-label="Best partnerships">
-        <thead><tr><th scope="col">#</th><th scope="col">Pair</th><th scope="col">Runs</th><th scope="col">Balls</th><th scope="col">Stands</th><th scope="col">Best</th><th scope="col">Match</th></tr></thead>
-        <tbody>
-          {rows.slice(0, 20).map((p, i) => (
-            <tr key={`${p.userIdA}${p.userIdB}`}>
-              <td>{i + 1}</td>
-              <td>
-                <span className="rec-pair">
-                  <Shirt number={numberOf(p.userIdA)} size="small" /><Shirt number={numberOf(p.userIdB)} size="small" />
-                  <span><Name communityId={communityId} userId={p.userIdA} name={p.nameA} short={short(p.nameA)} /> &amp; <Name communityId={communityId} userId={p.userIdB} name={p.nameB} short={short(p.nameB)} /></span>
-                </span>
-              </td>
-              <td className="st-main">{p.runs}</td><td>{p.balls}</td><td>{p.partnerships}</td><td>{p.best}</td>
-              <td><Link href={`/c/${communityId}/matches/${p.bestMatchId}/report`} className="rec-go">Best match</Link></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </WideTable>
+    <ol className="pair-list" aria-label="Best partnerships">
+      {rows.slice(0, 20).map((p, i) => (
+        <li key={`${p.userIdA}${p.userIdB}`} className="pair-row">
+          <span className="pair-rank">{i + 1}</span>
+          <span className="pair-names">
+            {([[p.userIdA, p.nameA], [p.userIdB, p.nameB]] as const).map(([userId, name]) => (
+              <span key={userId} className="pair-mate"><Shirt number={numberOf(userId)} size="small" /><Name communityId={communityId} userId={userId} name={name} short={short(name)} /></span>
+            ))}
+          </span>
+          <span className="pair-fig"><b>{p.runs}</b><small>off {p.balls}</small></span>
+          <PairMore
+            communityId={communityId} pair={p} shortA={short(p.nameA)} shortB={short(p.nameB)} numberA={numberOf(p.userIdA)} numberB={numberOf(p.userIdB)}
+            dates={p.stands.map((s) => (s.when ? shortDate(new Date(s.when), zone) : ""))}
+          />
+        </li>
+      ))}
+    </ol>
   );
 }
 

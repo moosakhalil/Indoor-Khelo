@@ -276,9 +276,9 @@ describe("records", () => {
     expect(html).toContain("Guests are not in records.");
     expect(renderToStaticMarkup(<StreakTable streaks={[{ team: "A", length: 1, now: 1 }]} />)).toBe("");
   });
-  it("partnerships: both names as links, runs, balls, stands, best and a Best match link; empty state says why", () => {
-    const html = renderToStaticMarkup(<PairTable communityId="c1" numberOf={(u: string) => (u === "a" ? 7 : 3)} rows={[{ userIdA: "a", nameA: "Ali Raza", userIdB: "b", nameB: "Zain Malik", runs: 214, balls: 160, partnerships: 9, best: 58, bestMatchId: "m9" }]} />);
-    for (const t of ["Ali Raza", "Zain Malik", ">214<", ">160<", ">9<", ">58<", "/c/c1/matches/m9/report", "Best match", "/c/c1/players/b"]) expect(html).toContain(t);
+  it("partnerships: both names as links, runs off balls and a View button; empty state says why", () => {
+    const html = renderToStaticMarkup(<PairTable communityId="c1" numberOf={(u: string) => (u === "a" ? 7 : 3)} rows={[{ userIdA: "a", nameA: "Ali Raza", userIdB: "b", nameB: "Zain Malik", runs: 214, balls: 160, partnerships: 9, best: 58, bestMatchId: "m9", aRuns: 120, aBalls: 90, bRuns: 80, bBalls: 70, stands: [] }]} />);
+    for (const t of ["Ali Raza", "Zain Malik", ">214<", "160", ">View<", "/c/c1/players/b"]) expect(html).toContain(t);
     expect(renderToStaticMarkup(<PairTable communityId="c1" numberOf={() => null} rows={[]} />)).toContain("No partnerships between members yet.");
   });
   it("bowling by phase: economy first, unranked rows dimmed with the reason, empty line kept", () => {

@@ -69,12 +69,12 @@ export async function SidebarFoot({ communityId }: { communityId: string }) {
   );
 }
 
-/** Everything the navigation needs from the server, each piece in its own Suspense. */
+/** Everything the navigation needs from the server, each piece in its own Suspense. The keys are needed: BottomNav (a client piece) puts some of these beside a link, and React asks for a key on elements sent from the server. */
 export function navSlots(communityId: string) {
   return {
-    header: <CommunitySwitcherSlot communityId={communityId} variant="sidebar" />,
-    footer: <Suspense fallback={null}><SidebarFoot communityId={communityId} /></Suspense>,
-    matchesSlot: <Suspense fallback={null}><LiveDot communityId={communityId} /></Suspense>,
-    alertsSlot: <Suspense fallback={null}><AlertsCount communityId={communityId} /></Suspense>,
+    header: <CommunitySwitcherSlot key="head" communityId={communityId} variant="sidebar" />,
+    footer: <Suspense key="foot" fallback={null}><SidebarFoot communityId={communityId} /></Suspense>,
+    matchesSlot: <Suspense key="live" fallback={null}><LiveDot communityId={communityId} /></Suspense>,
+    alertsSlot: <Suspense key="count" fallback={null}><AlertsCount communityId={communityId} /></Suspense>,
   };
 }

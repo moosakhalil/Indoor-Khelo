@@ -165,22 +165,34 @@ export const scoresSeries = (history: HistoryItem[]): { matchId: string; value: 
   history.filter((h) => h.runsFor !== null).map((h) => ({ matchId: h.matchId, value: h.runsFor!, against: h.runsAgainst, result: h.result, opponent: h.opponent }));
 
 /* ---------- 9. partnership pairs ---------- */
-export type PairRow = { userIdA: string; nameA: string; userIdB: string; nameB: string; runs: number; balls: number; partnerships: number; best: number; bestMatchId: string };
+/** One stand by a pair in one match. A is userIdA's own runs and balls, B is userIdB's; runs - aRuns - bRuns are extras. */
+export type PairStand = { matchId: string; when: string | null; sides: [string, string]; runs: number; balls: number; aRuns: number; aBalls: number; bRuns: number; bBalls: number };
+export type PairRow = {
+  userIdA: string; nameA: string; userIdB: string; nameB: string; runs: number; balls: number; partnerships: number; best: number; bestMatchId: string;
+  aRuns: number; aBalls: number; bRuns: number; bBalls: number; stands: PairStand[];
+};
 
-/** Which two batters score the most together, across all finished matches (members only). */
+/** Which two batters score the most together, across all finished matches (members only). Stands are newest first. */
 export function partnershipPairs(rows: StateRow[]): PairRow[] {
   const by = new Map<string, PairRow>();
-  for (const row of rows) {
+  for (const row of [...rows].sort(byWhen)) {
     const s = row.state;
     for (const inn of regular(s)) {
       for (const p of partnershipsOf(inn)) {
         const ua = userOf(s, p.a), ub = userOf(s, p.b);
         if (!ua || !ub || ua === ub) continue;
-        const [x, y] = ua < ub ? [p.a, p.b!] : [p.b!, p.a];
-        const ux = ua < ub ? ua : ub, uy = ua < ub ? ub : ua;
+        const swap = ua > ub;
+        const [x, y] = swap ? [p.b!, p.a] : [p.a, p.b!];
+        const ux = swap ? ub : ua, uy = swap ? ua : ub;
         const key = `${ux}|${uy}`;
-        const e = by.get(key) ?? { userIdA: ux, nameA: s.players[x]!.name, userIdB: uy, nameB: s.players[y]!.name, runs: 0, balls: 0, partnerships: 0, best: 0, bestMatchId: row.matchId };
+        const e: PairRow = by.get(key) ?? { userIdA: ux, nameA: s.players[x]!.name, userIdB: uy, nameB: s.players[y]!.name, runs: 0, balls: 0, partnerships: 0, best: 0, bestMatchId: row.matchId, aRuns: 0, aBalls: 0, bRuns: 0, bBalls: 0, stands: [] };
+        const stand: PairStand = {
+          matchId: row.matchId, when: row.when, sides: row.sides, runs: p.runs, balls: p.balls,
+          aRuns: swap ? p.bRuns : p.aRuns, aBalls: swap ? p.bBalls : p.aBalls, bRuns: swap ? p.aRuns : p.bRuns, bBalls: swap ? p.aBalls : p.bBalls,
+        };
         e.runs += p.runs; e.balls += p.balls; e.partnerships++;
+        e.aRuns += stand.aRuns; e.aBalls += stand.aBalls; e.bRuns += stand.bRuns; e.bBalls += stand.bBalls;
+        e.stands.unshift(stand);
         if (p.runs > e.best) { e.best = p.runs; e.bestMatchId = row.matchId; }
         by.set(key, e);
       }

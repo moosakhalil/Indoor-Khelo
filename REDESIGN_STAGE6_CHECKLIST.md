@@ -48,7 +48,9 @@ Scoring pop-ups (20a to 20g, 21, 21a, 23, 26, 27 to 27m, 28a, 29), state and pop
 
 ## Test data
 
-- The throwaway database was deleted.
-- The laptop test copy (`redesign-test`) holds 1 community, 9 users, 6 matches, 2 teams, 1 series, no bookings or venues.
-- Kept: `redesign-test` and the backup `backup-before-redesign-2026-11-30`.
-- Deleting `redesign-test` also needs `.env.development.local`, `.env.test.local` and `.env.production.local` removed; after that the laptop app uses the live database.
+Cleaned on 2026-11-30:
+- Both test databases deleted (throwaway and `redesign-test`).
+- `.env.development.local`, `.env.test.local`, `.env.production.local`, the build folder and temporary screenshots deleted.
+- Kept: the live database and the backup `backup-before-redesign-2026-11-30`.
+
+**The laptop app now uses the live database. Do not run tests (`pnpm test`, vitest) until a new test copy is set up: the database tests would write into live data.**

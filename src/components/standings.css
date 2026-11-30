@@ -42,9 +42,42 @@
 .rec tr.dim td, .rec tr.dim th { color: var(--mute); }
 .rec-go { display: inline-flex; align-items: center; min-height: 32px; color: var(--gold-text); font-weight: 700; }
 .rec-h { margin: 0; font-size: 0.87rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); }
-.rec-pair { display: flex; align-items: center; gap: 5px; }
-.rec-pair .shirt.small { width: 26px; height: 26px; }
-.rec-pair .st-name { max-width: none; white-space: nowrap; font-weight: 600; }
+/* partnerships: a list that fits a phone, with the split in a pop-up */
+.pair-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.pair-row { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 10px; }
+.pair-row + .pair-row { border-top: 1px solid var(--line); }
+.pair-rank { flex: 0 0 18px; color: var(--mute); font-size: 0.85rem; }
+.pair-names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pair-mate { display: flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; }
+.pair-mate .shirt.small, .pair-who .shirt.small { width: 26px; height: 26px; flex: 0 0 auto; }
+.pair-mate .st-name { max-width: 100%; font-weight: 600; font-size: 0.9rem; }
+.pair-fig { flex: 0 0 auto; min-width: 46px; text-align: right; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pair-fig b { display: block; font-size: 1.15rem; }
+.pair-fig small { display: block; color: var(--mute); font-size: 0.75rem; white-space: nowrap; }
+.pair-btn { flex: 0 0 auto; min-height: 40px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--gold-text); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+/* the pop-up: total, then one bar for each stand */
+.pair-total { text-align: center; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+.pair-total b { font-size: 2rem; }
+.pair-total span { color: var(--mute); }
+.pair-total small { display: block; color: var(--mute); }
+.pair-heads, .pair-split-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-variant-numeric: tabular-nums; }
+.pair-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pair-who:last-child { flex-direction: row-reverse; text-align: right; }
+.pair-who b { display: block; overflow-wrap: break-word; }
+.pair-who small { display: block; color: var(--mute); }
+.pair-bar { display: flex; gap: 2px; height: 12px; margin: 6px 0; border-radius: 99px; overflow: hidden; background: var(--card2); }
+.pair-bar i { display: block; height: 100%; }
+.pair-bar .a { background: var(--gold); }
+.pair-bar .x { background: var(--mute); opacity: 0.45; }
+.pair-bar .b { background: var(--blue); }
+.pair-split-row { font-size: 0.85rem; }
+.pair-split-row .mid { color: var(--mute); text-align: center; }
+.pair-stands { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pair-stands li { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 8px 10px; }
+.pair-stand-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.pair-stand-head small { color: var(--mute); text-align: right; }
+.pair-stand-head > span { white-space: nowrap; }
+.ld-sheet h3.pair-sub { margin: 16px 0 6px; }
 .rec .st-who .st-name { max-width: none; white-space: nowrap; font-weight: 600; }
 .ld-score-name { min-height: 32px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
 /* the quick periods in the filter sheet */

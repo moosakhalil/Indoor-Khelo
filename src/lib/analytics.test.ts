@@ -127,6 +127,13 @@ describe("9. partnership pairs", () => {
     const two = partnershipPairs([row("m1", "2026-11-01", m1), row("m2", "2026-11-02", m2)]);
     const bravo = two.find((p) => p.userIdA === "ub1")!;
     expect(bravo).toMatchObject({ runs: 22, partnerships: 2, best: 20, bestMatchId: "m1" });
+    expect(bravo.stands.map((s) => s.matchId)).toEqual(["m2", "m1"]);
+    // each batter's balls add up to the pair's; what the bats did not score is extras
+    for (const p of two) {
+      expect(p.aBalls + p.bBalls).toBe(p.balls);
+      expect(p.aRuns + p.bRuns).toBeLessThanOrEqual(p.runs);
+    }
+    expect(pairs.find((p) => p.nameB === "Bravo2")).toMatchObject({ aRuns: 19, aBalls: 4, bRuns: 1, bBalls: 1 });
   });
 });
 

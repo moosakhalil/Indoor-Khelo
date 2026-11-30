@@ -7,6 +7,7 @@ import { bowlingByOver, communityRecords, partnershipPairs } from "@/lib/analyti
 import { loadCommunityStates } from "@/lib/analyticsData";
 import { listApprovedMembers, requireMember } from "@/lib/community";
 import { requireAcceptedUser } from "@/lib/session";
+import { getZone } from "@/lib/zone";
 
 export const metadata: Metadata = { title: "Records" };
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function InsightsPage({ params, searchParams }: { params: P
   const user = await requireAcceptedUser();
   await requireMember(id, user.id);
   const tab = TABS.some(([k]) => k === q.tab) ? (q.tab as (typeof TABS)[number][0]) : "records";
-  const [states, members] = await Promise.all([loadCommunityStates(id), listApprovedMembers(id)]);
+  const [states, members, zone] = await Promise.all([loadCommunityStates(id), listApprovedMembers(id), getZone()]);
   const numbers = new Map(members.map((m) => [m.user_id, m.player_number] as const));
   const numberOf = (userId: string) => numbers.get(userId) ?? null;
   return (
@@ -41,7 +42,7 @@ export default async function InsightsPage({ params, searchParams }: { params: P
         {tab === "partnerships" && (
           <>
             <p className="muted small" style={{ margin: 0 }}>Which two batters have scored the most together, across all finished matches. Extras count towards the pair. Guests are left out.</p>
-            <PairTable rows={partnershipPairs(states)} communityId={id} numberOf={numberOf} />
+            <PairTable rows={partnershipPairs(states)} communityId={id} numberOf={numberOf} zone={zone} />
           </>
         )}
         {tab === "bowling" && (() => { const b = bowlingByOver(states); return (

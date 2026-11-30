@@ -104,20 +104,27 @@ function bowlLine(inn: InningsState, id: string, all: BallRecord[]): BowlLine | 
 }
 
 /** Partnerships: the same two batters together, until a wicket or until the pair changes. */
-export function partnershipsOf(inn: InningsState): { a: string; b: string | null; runs: number; balls: number; endedByWicket: boolean }[] {
-  const out: { a: string; b: string | null; runs: number; balls: number; endedByWicket: boolean }[] = [];
+export type Partnership = {
+  a: string; b: string | null; runs: number; balls: number; endedByWicket: boolean;
+  aRuns: number; aBalls: number; bRuns: number; bBalls: number; // each batter's own bat runs and balls faced; the rest of "runs" is extras
+};
+export function partnershipsOf(inn: InningsState): Partnership[] {
+  const out: Partnership[] = [];
   let key = "";
-  let cur: { a: string; b: string | null; runs: number; balls: number; endedByWicket: boolean } | null = null;
+  let cur: Partnership | null = null;
   for (const r of inn.balls) {
     const pair = [r.striker, r.nonStriker].filter(Boolean).sort() as string[];
     const k = pair.join("|");
     if (!cur || k !== key) {
       if (cur) out.push(cur);
-      cur = { a: pair[0]!, b: pair[1] ?? null, runs: 0, balls: 0, endedByWicket: false };
+      cur = { a: pair[0]!, b: pair[1] ?? null, runs: 0, balls: 0, endedByWicket: false, aRuns: 0, aBalls: 0, bRuns: 0, bBalls: 0 };
       key = k;
     }
+    const faced = r.extra !== "wide" ? 1 : 0;
     cur.runs += r.teamRuns;
-    if (r.extra !== "wide") cur.balls += 1;
+    cur.balls += faced;
+    if (r.striker === cur.a) { cur.aRuns += r.batRuns; cur.aBalls += faced; }
+    else { cur.bRuns += r.batRuns; cur.bBalls += faced; }
     if (r.wicket) { cur.endedByWicket = true; out.push(cur); cur = null; key = ""; }
   }
   if (cur) out.push(cur);
