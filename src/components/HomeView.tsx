@@ -1,7 +1,9 @@
 // The body of the Home screen: every card in order. Pure layout (no data loading), so it can be rendered in tests.
 // src/app/c/[id]/page.tsx loads the data, puts this inside the Frame and fills the side panel.
 import { Banners, CommunityCard, LinkList, LiveCard, MatchDayCard, NewMatchButton, NextMatchCard, NoMatchCard, NumbersCard, ResultsCard, TopScorers, type ResultItem } from "@/components/HomeParts";
+import { MonthHomeCard } from "@/components/MonthParts";
 import OfflineBanner from "@/components/OfflineBanner";
+import type { MonthTable } from "@/lib/monthAward";
 import type { LineupEntry, MatchRow } from "@/lib/matches";
 import type { ScoreLine } from "@/lib/scoreLine";
 import type { MyNumbers, TopScorer } from "@/lib/standings";
@@ -28,6 +30,8 @@ export type HomeData = {
   me: string;
   mine: MyNumbers;
   top: TopScorer[];
+  /** Last month's Player of the Month table. */
+  month?: { table: MonthTable; nowKey: string } | null;
 };
 
 /** Community card and link list: shown in the page, or in the side panel on a very wide screen. */
@@ -63,6 +67,8 @@ export default function HomeView({ d }: { d: HomeData }) {
       ) : null}
 
       {(d.live || d.today || d.next) && <NewMatchButton id={d.id} />}
+
+      {d.month && d.month.table.winners.length > 0 && <div className="hm-span"><MonthHomeCard communityId={d.id} table={d.month.table} nowKey={d.month.nowKey} /></div>}
 
       <NumbersCard id={d.id} mine={d.mine} />
 

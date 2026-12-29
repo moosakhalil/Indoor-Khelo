@@ -39,7 +39,8 @@ vi.mock("@/lib/community", () => ({
 vi.mock("@/lib/profile", () => ({ getProfile: async () => h.profile, getPlayerInCommunity: async () => h.player }));
 vi.mock("@/lib/profileShare", () => ({ profileShareToken: async () => h.token }));
 vi.mock("@/lib/origin", () => ({ getOrigin: async () => "https://khelo.test" }));
-vi.mock("@/lib/reports", () => ({ playerLines: async (_c: string, _u: string, f: unknown) => { h.lastFilter = f; return h.lines; } }));
+vi.mock("@/lib/reports", () => ({ playerLines: async (_c: string, _u: string, f: unknown) => { h.lastFilter = f; return h.lines; }, communityLines: async () => new Map([["u1", h.lines]]) }));
+vi.mock("@/lib/zone", () => ({ getZone: async () => "UTC" }));
 vi.mock("@/lib/teams", () => ({ teamsOfPlayer: async () => h.teams, listTeams: async () => h.teams }));
 vi.mock("@/lib/seriesDb", () => ({ listSeries: async () => h.series }));
 vi.mock("@/lib/seriesCounts", () => ({ seriesAwardCounts: async () => new Map([["u1", h.seriesWins]]) }));

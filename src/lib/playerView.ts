@@ -2,7 +2,10 @@
 import { loadCommunityStates } from "@/lib/analyticsData";
 import { careerOf } from "@/lib/career";
 import { listApprovedMembers } from "@/lib/community";
-import { playerLines } from "@/lib/reports";
+import { badgesOf, type Badge } from "@/lib/badges";
+import { monthKey, monthTables, monthsWonBy } from "@/lib/monthAward";
+import { getZone } from "@/lib/zone";
+import { communityLines, playerLines } from "@/lib/reports";
 import { seriesAwardCounts } from "@/lib/seriesCounts";
 import { listSeries } from "@/lib/seriesDb";
 import { listTeams } from "@/lib/teams";
@@ -20,10 +23,17 @@ export async function loadPlayerView(communityId: string, userId: string, q: Pla
   const allCommunities = q.scope === "all";
   const seriesId = q.series && allSeries.some((x) => x.id === q.series) ? q.series : null;
   const hasFilters = !!(from || to || teamId || allCommunities || seriesId);
-  const [lines, seriesWins] = await Promise.all([
+  const [lines, seriesWins, everyone, zone] = await Promise.all([
     playerLines(communityId, userId, { allCommunities, teamId, from, to, seriesId }),
     seriesAwardCounts(communityId, seriesId, allSeries),
+    communityLines(communityId),
+    getZone(),
   ]);
+  // badges and monthly awards are for this community as a whole, so the filters do not change them
+  const nowKey = monthKey(new Date(), zone);
+  const extras: { badges?: Badge[]; monthsWon?: string[]; zone?: string; nowKey?: string } = {
+    badges: badgesOf(everyone.get(userId) ?? []), monthsWon: monthsWonBy(monthTables(everyone, new Map(), zone), userId, nowKey), zone, nowKey,
+  };
   const career = careerOf(lines);
   career.awards.series = seriesWins.get(userId) ?? 0;
   const tab: StatTab = STAT_TABS.some(([k]) => k === q.tab) ? (q.tab as StatTab) : "overview";
@@ -44,6 +54,7 @@ export async function loadPlayerView(communityId: string, userId: string, q: Pla
   if (from) keep.set("from", from);
   if (to) keep.set("to", to);
   return {
+    ...extras,
     lines, career, tab, linesFilter, metric, hasFilters, states, numbers, allCommunities,
     base: `${path}${keep.toString() ? `?${keep.toString()}` : ""}`,
     clearHref: `${path}?tab=${tab}`,

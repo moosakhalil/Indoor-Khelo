@@ -75,7 +75,7 @@ export default async function AccountPage({ searchParams }: { searchParams?: Pro
             <span className="dk-grow">
               <h2>{here ? <Link href={`/c/${here.id}/players/${user.id}`}>{user.name}</Link> : user.name}</h2>
               {here && <small>{`#${here.player_number} · ${here.role === "admin" ? "Admin" : "Member"} · you`}</small>}
-              {view && <AwardTags pom={view.career.awards.count} series={view.career.awards.series} />}
+              {view && <AwardTags pom={view.career.awards.count} series={view.career.awards.series} months={view.monthsWon} nowKey={view.nowKey} />}
             </span>
           </div>
           <div className="chips">{chips.map((c) => <span key={c} className="chip">{c}</span>)}</div>

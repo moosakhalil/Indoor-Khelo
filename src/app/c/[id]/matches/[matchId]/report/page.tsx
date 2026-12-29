@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { shareReportAction } from "@/app/actions6";
+import { NewBadges } from "@/components/Badges";
 import Frame from "@/components/Frame";
 import { HashFold, PdfToggle, ReportTabs, ShareSwitch } from "@/components/ReportClient";
 import { BallsTab, ChangesTab, OversTab, PdfCard, REPORT_TABS, ScoreHeader, ScorecardTab, StatsTab, SummaryTab, WinPanel, WormPanel, reportTab } from "@/components/ReportParts";
 import RpIcon from "@/components/RpIcons";
-import { requireMember } from "@/lib/community";
+import { newInMatch } from "@/lib/badges";
+import { listApprovedMembers, requireMember } from "@/lib/community";
 import { correctionsOf } from "@/lib/corrections";
 import { one } from "@/lib/db";
 import { buildState } from "@/lib/engine/engine";
 import { getMatch } from "@/lib/matches";
 import { formatWhen } from "@/lib/matchRules";
 import { getOrigin } from "@/lib/origin";
-import { shareTokenOf } from "@/lib/reports";
+import { communityLines, shareTokenOf } from "@/lib/reports";
 import { loadEvents, scorersOf } from "@/lib/scoring";
 import { requireAcceptedUser } from "@/lib/session";
 import { getZone } from "@/lib/zone";
@@ -54,6 +56,9 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       [id, matchId],
     ))?.n ?? null
     : null;
+  // who earned a badge in this match (Summary only)
+  const [matchLines, members] = tab === "summary" && match.status === "completed" ? await Promise.all([communityLines(id), listApprovedMembers(id)]) : [new Map(), []];
+  const newBadges = newInMatch(matchLines, new Map(members.map((x) => [x.user_id, { name: x.name, number: x.player_number }])), matchId);
   const day = match.scheduled_at ? new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(match.scheduled_at) : null;
   const shareFold = (suffix: string) => (
     <HashFold anchor={`share${suffix}`} title="Share this report">
@@ -77,6 +82,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       <div className="rp-report">
         <h2 className="rp-sr">{title}</h2>
         <ScoreHeader m={m} whenText={formatWhen(match.scheduled_at, tz)} venue={match.venue} overs={match.overs} mySide={mine?.side ?? null} />
+        <NewBadges communityId={id} rows={newBadges} members={new Set(members.map((x) => x.user_id))} />
         <ReportTabs tabs={REPORT_TABS} active={tab} base={base} />
         {corrected && (
           <div className="rp-banner" role="status">

@@ -62,7 +62,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
           communityId={id} name={p.name} number={p.player_number} compact
           subtitle={[`#${p.player_number}`, p.community_role === "admin" ? "Admin" : "", isMe ? "you" : "", role ?? ""].filter(Boolean).join(" · ")}
           {...chips}
-          awards={{ pom: view.career.awards.count, series: view.career.awards.series }}
+          awards={{ pom: view.career.awards.count, series: view.career.awards.series, months: view.monthsWon, nowKey: view.nowKey }}
           menu={<ActionMenu label={isAdminViewing ? "More about this member" : "More about this player"} items={menu} />}
         />
         <PfAbout communityId={id} open={view.hasFilters} {...chips}>

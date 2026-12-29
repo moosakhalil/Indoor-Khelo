@@ -53,7 +53,7 @@ export function PfPlayerCard({
   role: string | null; hand: string | null; position: string | null; bowling: string | null;
   teams: PfTeam[]; label?: string;
   /** Player of the Match and Player of the Series tags under the name. */
-  awards?: { pom: number; series: number };
+  awards?: { pom: number; series: number; months?: string[]; nowKey?: string };
   /** The three-dots menu on the right. */
   menu?: React.ReactNode;
   /** Chips and teams are drawn by PfAbout instead, so the tabs are higher up. */
@@ -66,7 +66,7 @@ export function PfPlayerCard({
         <div className="pf-card-id">
           <h2><span className="pl">{name}</span></h2>
           {subtitle && <p className="pf-sub">{subtitle}</p>}
-          {awards && <AwardTags pom={awards.pom} series={awards.series} />}
+          {awards && <AwardTags {...awards} />}
         </div>
         {menu}
       </div>

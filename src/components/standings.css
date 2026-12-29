@@ -19,6 +19,7 @@
 .aw-row { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .aw { display: inline-block; padding: 0 6px; border-radius: 99px; background: #6d3fd1; color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.55; white-space: nowrap; }
 .aw.series { background: #0b7275; }
+.aw.month { background: var(--gold); color: var(--on-gold); }
 /* "Rank by" and Filters on one line, your own place under it */
 .st-ctrl { display: flex; gap: 8px; align-items: flex-start; }
 .st-rankby { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }

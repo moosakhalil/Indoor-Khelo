@@ -3,13 +3,15 @@ import Frame from "@/components/Frame";
 import SectionTabs from "@/components/SectionTabs";
 import { FilterSheet } from "@/components/LeaderboardClient";
 import StandingsTable, { type StandingsPerson } from "@/components/StandingsTable";
+import { MonthSoFarCard } from "@/components/MonthParts";
+import { monthKey, monthTables } from "@/lib/monthAward";
 import { ActiveFilters, GroupTabs, OrderChip, RankCardView, RuleNote, StatChips } from "@/components/LeaderboardParts";
 import { GROUPS, STATS, TIE_TEXT, buildBoard, careerOf, fmt, type Career } from "@/lib/career";
 import { seriesAwardCounts } from "@/lib/seriesCounts";
 import { listApprovedMembers, requireMember } from "@/lib/community";
 import { monthStart, rangeLabel, rankCard, roleLabel, whenOf } from "@/lib/ldView";
 import { getZone } from "@/lib/zone";
-import { communityCareers } from "@/lib/reports";
+import { communityCareers, communityLines } from "@/lib/reports";
 import { requireAcceptedUser } from "@/lib/session";
 import { listSeries } from "@/lib/seriesDb";
 import { listTeams } from "@/lib/teams";
@@ -38,6 +40,10 @@ export default async function LeaderboardPage({ params, searchParams }: { params
   const since = from ?? (when === "month" ? monthStart(new Date(), await getZone()) : null);
 
   const [members, careers, seriesWins] = await Promise.all([listApprovedMembers(id), communityCareers(id, { teamId, seriesId, from: since, to, lastMatches: when === "last5" ? 5 : null }), seriesAwardCounts(id, seriesId)]);
+  // the month card ignores the filters below: it is always this calendar month, all teams
+  const zone = await getZone();
+  const nowKey = monthKey(new Date(), zone);
+  const months = monthTables(await communityLines(id), new Map(members.map((m) => [m.user_id, { name: m.name, number: m.player_number }])), zone);
   const empty = careerOf([]);
   const people = new Map<string, StandingsPerson>();
   const entrants = members.map((m) => {
@@ -62,6 +68,7 @@ export default async function LeaderboardPage({ params, searchParams }: { params
       <div className="stack ld-page">
         <SectionTabs communityId={id} section="stats" current="players" />
         <GroupTabs communityId={id} group={group} filters={filters} />
+        {months.length > 0 && <MonthSoFarCard communityId={id} table={months.find((t) => t.month === nowKey) ?? null} nowKey={nowKey} meId={user.id} hasHistory />}
         <div className="st-ctrl">
           <details className="st-rankby">
             <summary>Rank by: <b>{def.label}</b></summary>

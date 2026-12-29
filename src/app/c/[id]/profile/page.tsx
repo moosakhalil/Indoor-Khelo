@@ -66,7 +66,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           communityId={id} name={user.name} number={membership.player_number} compact
           subtitle={[`#${membership.player_number}`, isAdmin ? "Admin" : "", "you", role ?? ""].filter(Boolean).join(" · ")}
           {...chips}
-          awards={{ pom: view.career.awards.count, series: view.career.awards.series }}
+          awards={{ pom: view.career.awards.count, series: view.career.awards.series, months: view.monthsWon, nowKey: view.nowKey }}
           menu={<ActionMenu label="More about my profile" items={[{ label: "Edit profile", href: editHref }, { label: "Change my number", href: `/c/${id}/number` }, { label: "Compare me with someone", href: compareHref }]} />}
         />
         <nav className="ld-seg pf-views" aria-label="Profile sections">

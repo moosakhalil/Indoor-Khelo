@@ -7,7 +7,8 @@ import { CommunitySwitcherSlot } from "@/components/ShellParts";
 import { approvedCount, listApprovedMembers, listPending, requireMember } from "@/lib/community";
 import { listLineup, liveMatch, nextMatch, unreadAlertCount } from "@/lib/matches";
 import { rosterFor } from "@/lib/quickMatch";
-import { communityCareers, recentResults } from "@/lib/reports";
+import { careersFrom, communityLines, recentResults } from "@/lib/reports";
+import { monthKey, monthTables, previousMonth } from "@/lib/monthAward";
 import { careerOf } from "@/lib/career";
 import { myNumbers, topScorers } from "@/lib/standings";
 import { loadScoreLines } from "@/lib/scoreLine";
@@ -21,7 +22,7 @@ export default async function CommunityHome({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const user = await requireAcceptedUser();
   const { community, membership } = await requireMember(id, user.id);
-  const [members, pending, next, alerts, tz, live, results, roster, people, careers] = await Promise.all([
+  const [members, pending, next, alerts, tz, live, results, roster, people, matchLines] = await Promise.all([
     approvedCount(id),
     membership.role === "admin" ? listPending(id) : Promise.resolve([]),
     nextMatch(id, user.id),
@@ -31,8 +32,12 @@ export default async function CommunityHome({ params }: { params: Promise<{ id: 
     recentResults(id),
     rosterFor(id, user.id),
     listApprovedMembers(id),
-    communityCareers(id),
+    communityLines(id),
   ]);
+  const careers = careersFrom(matchLines);
+  // Player of the Month: last month's winner, when that month had a finished match
+  const nowKey = monthKey(new Date(), tz);
+  const lastMonth = monthTables(matchLines, new Map(people.map((m) => [m.user_id, { name: m.name, number: m.player_number }])), tz).find((t) => t.month === previousMonth(nowKey)) ?? null;
   // a match is "today" if it is on today's date in the viewer's own time zone
   const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   const today = next && next.scheduled_at && dayKey(next.scheduled_at) === dayKey(new Date()) ? next : null;
@@ -48,6 +53,7 @@ export default async function CommunityHome({ params }: { params: Promise<{ id: 
     id, tz, isAdmin: membership.role === "admin", pending: pending.length, alerts, members, cap: COMMUNITY_MEMBER_CAP,
     community: { name: community.name, location: community.location, description: community.description },
     number: membership.player_number,
+    month: lastMonth ? { table: lastMonth, nowKey } : null,
     live, liveLine: live ? lines.get(live.id) ?? null : null,
     next, today, todayLineup,
     mySide: todayLineup.find((l) => l.user_id === user.id)?.position ?? null,

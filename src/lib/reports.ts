@@ -105,6 +105,13 @@ export async function playerLines(communityId: string, userId: string, f: StatFi
 
 /** Every approved member's career in a community (members with no matches get an empty one, so nobody is hidden). */
 export async function communityCareers(communityId: string, f: StatFilters = {}): Promise<Map<string, Career>> {
+  return careersFrom(await communityLines(communityId, f));
+}
+
+export const careersFrom = (by: Map<string, MatchLine[]>): Map<string, Career> => new Map(Array.from(by.entries()).map(([u, lines]) => [u, careerOf(lines)]));
+
+/** Every member's match lines (guests are left out). */
+export async function communityLines(communityId: string, f: StatFilters = {}): Promise<Map<string, MatchLine[]>> {
   const params: unknown[] = [communityId];
   let where = "m.community_id = $1 and p.user_id is not null";
   if (f.teamId && isUuid(f.teamId)) { params.push(f.teamId); where += ` and ms.team_id = $${params.length}`; }
@@ -118,7 +125,7 @@ export async function communityCareers(communityId: string, f: StatFilters = {})
     if (!r.user_id) continue;
     (by.get(r.user_id) ?? by.set(r.user_id, []).get(r.user_id)!).push(toLine(r));
   }
-  return new Map(Array.from(by.entries()).map(([u, lines]) => [u, careerOf(lines)]));
+  return by;
 }
 
 export type TeamRecord = {

@@ -1,0 +1,54 @@
+/* Player of the Month and milestone badges (prefix mo- and bd-). */
+.mo-card { display: block; background: var(--card); border: 1px solid var(--gold); border-radius: var(--radius); padding: 11px; }
+.mo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mo-head small { color: var(--mute); }
+.mo-link { display: inline-flex; align-items: center; min-height: 32px; color: var(--gold-text); font-weight: 700; font-size: 0.9rem; }
+.mo-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-height: 52px; }
+.mo-row .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mo-row .t b, .mo-row .t small { display: block; }
+.mo-row .t small, .mo-foot { color: var(--mute); font-size: 0.83rem; }
+.mo-row .shirt { width: 52px; height: 52px; flex: 0 0 auto; }
+.mo-foot { margin: 8px 0 0; }
+.mo-plain { border-color: var(--line); }
+
+.mo-chips { display: flex; gap: 6px; overflow-x: auto; }
+.mo-chips a { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 9px; background: var(--card2); color: var(--mute); font-weight: 600; white-space: nowrap; }
+.mo-chips a.on { background: var(--gold); color: var(--on-gold); }
+
+.mo-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: var(--card); border: 1px solid var(--gold); border-radius: var(--radius); padding: 14px 11px; }
+.mo-hero .shirt.big { width: 96px; height: 96px; }
+.mo-hero h2 { font-size: 1.27rem; overflow-wrap: anywhere; }
+.mo-hero p { margin: 0 0 8px; color: var(--mute); font-size: 0.85rem; }
+.mo-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; margin: 0; }
+.mo-nums dd { margin: 0; font-family: var(--font-num); font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.mo-nums dt { font-size: 0.75rem; color: var(--mute); }
+
+.mo-box { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+.mo-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.mo-table th { text-transform: uppercase; color: var(--mute); background: var(--card2); font-size: 0.77rem; font-weight: 600; }
+.mo-table th, .mo-table td { text-align: right; border-bottom: 1px solid var(--line); padding: 6px 8px; white-space: nowrap; }
+.mo-table th:nth-child(2), .mo-table td:nth-child(2) { text-align: left; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mo-table tr:last-child td { border-bottom: 0; }
+.mo-table tr.me td { background: var(--me); }
+.mo-who { display: flex; align-items: center; gap: 7px; min-height: 32px; font-weight: 600; }
+.mo-who .shirt { width: 26px; height: 26px; flex: 0 0 auto; }
+
+.mo-sec { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 6px; }
+.mo-sec h2 { font-size: 14px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); }
+
+/* ---------- badges ---------- */
+.bd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 4px; font-size: 0.78rem; font-weight: 600; line-height: 1.25; min-width: 0; }
+.bd small { color: var(--mute); font-weight: 400; }
+.bd svg { width: 46px; height: 50px; margin-bottom: 4px; }
+.bd svg path { fill: var(--gold); }
+.bd svg text { font-family: var(--font-num); font-size: 17px; font-weight: 700; fill: var(--on-gold); }
+.bd.off svg path { fill: none; stroke: var(--mute); stroke-width: 2; stroke-dasharray: 4 3; }
+.bd.off svg text { fill: var(--mute); }
+.bd-bar { align-self: stretch; height: 6px; margin-top: 4px; border-radius: 9px; background: var(--card2); overflow: hidden; }
+.bd-bar i { display: block; height: 100%; background: var(--gold); }
+.bd-new { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 6px; }
+.bd-new .shirt { width: 36px; height: 36px; flex: 0 0 auto; }
+.bd-new .t b, .bd-new .t small { display: block; }
+.bd-new .t small { color: var(--mute); }
+.bd-block { display: flex; flex-direction: column; gap: 12px; }

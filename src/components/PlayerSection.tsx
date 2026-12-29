@@ -1,6 +1,7 @@
 // The statistics part of a player: career numbers on Overview, the eight tabs, or the empty state. Used by the player page
 // and by Profile, so both always show the same thing.
 import Link from "next/link";
+import { BadgeSummary } from "@/components/Badges";
 import { Fold, Sec, Strip } from "@/components/Dk";
 import FormCard from "@/components/FormCard";
 import PfIcon from "@/components/PfIcons";
@@ -55,9 +56,13 @@ function Analytics({ view, communityId, userId, name, number, viewerId }: { view
 
 export default function PlayerSection(p: { view: PlayerView; communityId: string; userId: string; name: string; number: number | null; emptyText?: string; /** The person looking: their row in the duel tables is marked. */ viewerId?: string }) {
   const { view, communityId } = p;
+  const badges = view.badges && view.tab === "overview"
+    ? <BadgeSummary badges={view.badges} zone={view.zone ?? "UTC"} href={`/c/${communityId}/players/${p.userId}/badges`} />
+    : null;
   if (view.career.matches === 0) {
     return (
       <>
+        {badges}
         <PfStatsStart
           title={view.hasFilters ? "No matches for these filters" : "Stats start here"}
           text={view.hasFilters ? "Try clearing a filter." : p.emptyText ?? STATS_START_TEXT}
@@ -69,6 +74,7 @@ export default function PlayerSection(p: { view: PlayerView; communityId: string
   }
   return (
     <>
+      {badges}
       <PlayerStats c={view.career} lines={view.lines} tab={view.tab} base={view.base} linesFilter={view.linesFilter} communityId={communityId} title={view.hasFilters ? "Career with these filters" : "Career in this community"} analytics={<Analytics {...p} />} />
     </>
   );
