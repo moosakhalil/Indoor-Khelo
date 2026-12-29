@@ -69,6 +69,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
     notes: s.notes, createdBy: s.created_by_name ?? "—", changedBy: s.changed_by_name ?? "—", changedAt: formatWhen(s.updated_at, tz),
     created: !!q.created, error: q.e ? (PAGE_ERRORS[q.e] ?? "That could not be done.") : null,
     award, canDelete,
+    shareHref: s.tally.counted > 0 ? `/c/${id}/series/${seriesId}/card` : null,
   };
 
   return (

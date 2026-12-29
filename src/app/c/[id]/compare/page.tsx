@@ -53,7 +53,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
           </section>
         )}
         {(a && !b) || (!a && b) ? <div className="ld-note" role="status"><IconInfo size={18} /><span>Choose the {a ? "second" : "first"} player too.</span></div> : null}
-        {both && a && b && <CompareBoard rows={compareCareers(both.ca, both.cb)} aName={a.name} bName={b.name} aMatches={both.ca.matches} bMatches={both.cb.matches} aHref={`/c/${id}/players/${a.user_id}`} bHref={`/c/${id}/players/${b.user_id}`} />}
+        {both && a && b && <CompareBoard rows={compareCareers(both.ca, both.cb)} aName={a.name} bName={b.name} aMatches={both.ca.matches} bMatches={both.cb.matches} aHref={`/c/${id}/players/${a.user_id}`} bHref={`/c/${id}/players/${b.user_id}`} shareHref={`/c/${id}/compare/card?a=${a.user_id}&b=${b.user_id}`} />}
       </div>
     </Frame>
   );

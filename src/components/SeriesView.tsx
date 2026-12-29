@@ -24,6 +24,8 @@ export type SeriesViewData = {
   created: boolean; error: string | null;
   /** Player of the Series (leading while open, final once closed). Null until a member has earned points in a finished match. */
   award?: AwardView | null;
+  /** The result card to share. Missing until a match of the series is finished. */
+  shareHref?: string | null;
   /** The viewer may delete this series: they added it, or they are an Admin (lib/ownerRule.ts). Missing means yes. */
   canDelete?: boolean;
 };
@@ -98,6 +100,7 @@ export default function SeriesView({ communityId, d }: { communityId: string; d:
 
       <SeriesHero d={d.hero} menu={<SeriesMenu communityId={communityId} series={ref} />} />
       {d.award && <AwardRow communityId={communityId} a={d.award} />}
+      {d.shareHref && <Link href={d.shareHref} className="btn gold">Share result card</Link>}
 
       {d.open && d.latestId && <Link href={`/c/${communityId}/matches/${d.latestId}/rematch`} className="btn gold sr-play"><IconPlus />Play another match in this series</Link>}
       {d.open && !d.latestId && (

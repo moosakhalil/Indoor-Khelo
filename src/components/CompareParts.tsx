@@ -26,7 +26,7 @@ export function QuickPicks({ communityId, picks }: { communityId: string; picks:
   );
 }
 
-export function CompareBoard({ rows, aName, bName, aMatches, bMatches, aHref, bHref }: { rows: CompareRow[]; aName: string; bName: string; aMatches: number; bMatches: number; aHref?: string; bHref?: string }) {
+export function CompareBoard({ rows, aName, bName, aMatches, bMatches, aHref, bHref, shareHref }: { rows: CompareRow[]; aName: string; bName: string; aMatches: number; bMatches: number; aHref?: string; bHref?: string; /** The comparison card to share. */ shareHref?: string }) {
   const short = shortNames([aName, bName]);
   const named = (name: string, href?: string) => (href
     ? <Link href={href} className="pl ld-score-name" {...(short(name) === name ? {} : { "aria-label": name, title: name })}>{short(name)}</Link>
@@ -41,6 +41,7 @@ export function CompareBoard({ rows, aName, bName, aMatches, bMatches, aHref, bH
         <Strip items={[[s.a, `${short(aName)} ahead`], [s.level, "Level"], [s.b, `${short(bName)} ahead`]]} />
         <p className="ld-sr">{aName} is ahead in {s.a} row{s.a === 1 ? "" : "s"}, {bName} in {s.b}; {s.level} {s.level === 1 ? "is" : "are"} level.</p>
       </section>
+      {shareHref && <Link href={shareHref} className="btn gold">Share comparison card</Link>}
       {none.length > 0 && (
         <div className="ld-note" role="note">
           <IconInfo size={18} />
