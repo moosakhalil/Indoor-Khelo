@@ -69,6 +69,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           awards={{ pom: view.career.awards.count, series: view.career.awards.series, months: view.monthsWon, nowKey: view.nowKey }}
           menu={<ActionMenu label="More about my profile" items={[{ label: "Edit profile", href: editHref }, { label: "Change my number", href: `/c/${id}/number` }, { label: "Compare me with someone", href: compareHref }]} />}
         />
+        {membership.player_number !== null && <Link href={`/c/${id}/players/${user.id}/card`} className="btn gold">My player card</Link>}
         <nav className="ld-seg pf-views" aria-label="Profile sections">
           <Link href={path} className={settings ? undefined : "on"} aria-current={settings ? undefined : "page"}>My stats</Link>
           <Link href={`${path}?view=settings`} className={settings ? "on" : undefined} aria-current={settings ? "page" : undefined}>Settings</Link>

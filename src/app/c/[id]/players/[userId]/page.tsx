@@ -65,6 +65,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
           awards={{ pom: view.career.awards.count, series: view.career.awards.series, months: view.monthsWon, nowKey: view.nowKey }}
           menu={<ActionMenu label={isAdminViewing ? "More about this member" : "More about this player"} items={menu} />}
         />
+        <Link href={`/c/${id}/players/${userId}/card`} className="btn gold">{isMe ? "My player card" : "Player card"}</Link>
         <PfAbout communityId={id} open={view.hasFilters} {...chips}>
           <PfFilterBar {...filters} />
           {isAdminViewing && <Link href={manageHref} className="pf-manage"><PfIcon name="shield" size={18} />Manage this member (Admin)</Link>}

@@ -8,6 +8,7 @@ import PfIcon from "@/components/PfIcons";
 import { PfStatsStart, STATS_START_TEXT } from "@/components/PfParts";
 import { BoundariesCard, DuelCard, HowOutCard, PartnershipCard, RunSourcesPanel, formViews } from "@/components/PlayerAnalyticsParts";
 import PlayerStats, { MatchTable, PfHelp } from "@/components/PlayerStats";
+import { TrophyCabinet } from "@/components/Trophy";
 import { batterVsBowler, bowlerVsBatters, formSeries, runSources } from "@/lib/analytics";
 import { f1 } from "@/lib/ldView";
 import type { PlayerView } from "@/lib/playerView";
@@ -56,9 +57,14 @@ function Analytics({ view, communityId, userId, name, number, viewerId }: { view
 
 export default function PlayerSection(p: { view: PlayerView; communityId: string; userId: string; name: string; number: number | null; emptyText?: string; /** The person looking: their row in the duel tables is marked. */ viewerId?: string }) {
   const { view, communityId } = p;
-  const badges = view.badges && view.tab === "overview"
-    ? <BadgeSummary badges={view.badges} zone={view.zone ?? "UTC"} href={`/c/${communityId}/players/${p.userId}/badges`} />
-    : null;
+  const player = `/c/${communityId}/players/${p.userId}`;
+  // the cabinet and the badges sit together above the figures, on Overview only
+  const badges = view.tab !== "overview" ? null : (
+    <>
+      {view.trophies && <TrophyCabinet counts={view.trophies} href={`${player}/trophies`} />}
+      {view.badges && <BadgeSummary badges={view.badges} zone={view.zone ?? "UTC"} href={`${player}/badges`} />}
+    </>
+  );
   if (view.career.matches === 0) {
     return (
       <>

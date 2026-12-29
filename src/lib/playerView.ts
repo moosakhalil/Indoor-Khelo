@@ -9,6 +9,7 @@ import { communityLines, playerLines } from "@/lib/reports";
 import { seriesAwardCounts } from "@/lib/seriesCounts";
 import { listSeries } from "@/lib/seriesDb";
 import { listTeams } from "@/lib/teams";
+import type { TrophyCounts } from "@/lib/trophies";
 import { STAT_TABS, type StatTab } from "@/components/PlayerStats";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,10 +30,14 @@ export async function loadPlayerView(communityId: string, userId: string, q: Pla
     communityLines(communityId),
     getZone(),
   ]);
-  // badges and monthly awards are for this community as a whole, so the filters do not change them
+  // badges, trophies and monthly awards are for this community as a whole, so the filters do not change them
   const nowKey = monthKey(new Date(), zone);
-  const extras: { badges?: Badge[]; monthsWon?: string[]; zone?: string; nowKey?: string } = {
-    badges: badgesOf(everyone.get(userId) ?? []), monthsWon: monthsWonBy(monthTables(everyone, new Map(), zone), userId, nowKey), zone, nowKey,
+  const own = everyone.get(userId) ?? [];
+  const monthsWon = monthsWonBy(monthTables(everyone, new Map(), zone), userId, nowKey);
+  const allSeriesWins = seriesId ? await seriesAwardCounts(communityId, null, allSeries) : seriesWins;
+  const extras: { badges?: Badge[]; trophies?: TrophyCounts; monthsWon?: string[]; zone?: string; nowKey?: string } = {
+    badges: badgesOf(own), monthsWon, zone, nowKey,
+    trophies: { match: own.filter((l) => l.pom).length, month: monthsWon.length, series: allSeriesWins.get(userId) ?? 0 },
   };
   const career = careerOf(lines);
   career.awards.series = seriesWins.get(userId) ?? 0;
