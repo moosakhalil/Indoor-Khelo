@@ -27,19 +27,23 @@ export const RESULTS_SHOWN = 5, TEAMS_SHOWN = 5;
 
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
-/** "Usman Tariq · 104", or "Usman Tariq +1 · 104" when the best figure is shared. Members only, like Player of the Series. */
-export function mostOf(lines: AwardLine[], what: "runs" | "wickets"): string | null {
-  const by = new Map<string, { name: string; total: number }>();
+/** Who has the most runs or wickets (the first by name when shared). Members only, like Player of the Series. */
+export function leaderOf(lines: AwardLine[], what: "runs" | "wickets"): { userId: string; name: string; total: number; others: number } | null {
+  const by = new Map<string, { userId: string; name: string; total: number }>();
   for (const l of lines) {
-    const e = by.get(l.userId) ?? { name: l.name, total: 0 };
+    const e = by.get(l.userId) ?? { userId: l.userId, name: l.name, total: 0 };
     e.name = l.name; e.total += l[what];
     by.set(l.userId, e);
   }
   const all = [...by.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const best = all[0]?.total ?? 0;
-  if (best <= 0) return null;
-  const level = all.filter((x) => x.total === best).length - 1;
-  return `${all[0]!.name}${level ? ` +${level}` : ""} · ${best}`;
+  return best > 0 ? { ...all[0]!, others: all.filter((x) => x.total === best).length - 1 } : null;
+}
+
+/** "Usman Tariq · 104", or "Usman Tariq +1 · 104" when the best figure is shared. */
+export function mostOf(lines: AwardLine[], what: "runs" | "wickets"): string | null {
+  const x = leaderOf(lines, what);
+  return x ? `${x.name}${x.others ? ` +${x.others}` : ""} · ${x.total}` : null;
 }
 
 function awardOf(a: SeriesAward | null, final: boolean): SeriesCardData["award"] {

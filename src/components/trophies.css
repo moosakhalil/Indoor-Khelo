@@ -38,3 +38,8 @@
 .pc-opt[aria-checked="true"] .pc-tog { background: var(--gold); border-color: var(--gold); }
 .pc-opt[aria-checked="true"] .pc-tog::after { left: auto; right: 2px; background: var(--on-gold); }
 .pc-note { margin: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); font-size: 0.88rem; }
+
+/* which picture to share */
+.pc-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pc-seg a { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; background: var(--card2); color: var(--mute); font-weight: 700; text-decoration: none; }
+.pc-seg a.on { background: var(--gold); color: #14120a; }

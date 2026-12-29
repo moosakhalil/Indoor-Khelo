@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import Frame from "@/components/Frame";
 import SeriesCard from "@/components/SeriesCard";
+import SeriesPlayersCard from "@/components/SeriesPlayersCard";
 import { requireMember } from "@/lib/community";
 import { query } from "@/lib/db";
+import { communityLines } from "@/lib/reports";
 import { loadScoreLines, scoreText } from "@/lib/scoreLine";
 import { sideIndex } from "@/lib/series";
 import { playerOfSeries } from "@/lib/seriesAward";
 import { seriesAwardLines } from "@/lib/seriesAwardDb";
 import { seriesCardOf } from "@/lib/seriesCard";
 import { getSeries } from "@/lib/seriesDb";
+import { seriesPlayers } from "@/lib/seriesPlayers";
 import { requireAcceptedUser } from "@/lib/session";
 import { colourFinder } from "@/lib/teamColors";
 import { getZone } from "@/lib/zone";
@@ -17,8 +21,9 @@ import { getZone } from "@/lib/zone";
 export const metadata: Metadata = { title: "Series result" };
 export const dynamic = "force-dynamic";
 
-export default async function SeriesCardPage({ params }: { params: Promise<{ id: string; seriesId: string }> }) {
+export default async function SeriesCardPage({ params, searchParams }: { params: Promise<{ id: string; seriesId: string }>; searchParams: Promise<{ view?: string }> }) {
   const { id, seriesId } = await params;
+  const { view } = await searchParams;
   const me = await requireAcceptedUser();
   const { community } = await requireMember(id, me.id);
   const s = await getSeries(id, seriesId);
@@ -37,8 +42,8 @@ export default async function SeriesCardPage({ params }: { params: Promise<{ id:
       </Frame>
     );
   }
-  const [lines, scores, teams, zone] = await Promise.all([
-    seriesAwardLines(id, seriesId), loadScoreLines(counted.map((x) => x.m.id)),
+  const [lines, matchLines, scores, teams, zone] = await Promise.all([
+    seriesAwardLines(id, seriesId), communityLines(id, { seriesId }), loadScoreLines(counted.map((x) => x.m.id)),
     // the same order as everywhere else, so each team keeps its colour
     query<{ name: string }>("select name from team where community_id = $1 order by created_at, id", [id]), getZone(),
   ]);
@@ -50,13 +55,24 @@ export default async function SeriesCardPage({ params }: { params: Promise<{ id:
     return { when: m.scheduled_at, scores: pair.map((p) => p.score), winner, tie: m.result!.kind === "tie" };
   });
 
+  const card = seriesCardOf({
+    community: community.name, title: s.name, format: s.format, bestOf: s.best_of, closed: s.status === "closed", status: s.status_view,
+    rows: s.tally.rows, table: s.table, matches, award: playerOfSeries(lines), lines, colorOf: colourFinder(teams.map((t) => t.name)), zone,
+  });
+  const players = seriesPlayers(matchLines);
+  const shown = view === "players" && players.length ? "players" : "result";
+
   return (
     <Frame communityId={id} title="Series result" back={back}>
       <div className="stack">
-        <SeriesCard card={seriesCardOf({
-          community: community.name, title: s.name, format: s.format, bestOf: s.best_of, closed: s.status === "closed", status: s.status_view,
-          rows: s.tally.rows, table: s.table, matches, award: playerOfSeries(lines), lines, colorOf: colourFinder(teams.map((t) => t.name)), zone,
-        })} />
+        {players.length > 0 && (
+          <nav className="pc-seg" aria-label="Choose the picture">
+            {([["result", "Result"], ["players", "All players"]] as const).map(([key, label]) => (
+              <Link key={key} replace href={`${back}/card?view=${key}`} className={key === shown ? "on" : undefined} aria-current={key === shown ? "true" : undefined}>{label}</Link>
+            ))}
+          </nav>
+        )}
+        {shown === "players" ? <SeriesPlayersCard card={card} players={players} /> : <SeriesCard card={card} />}
       </div>
     </Frame>
   );

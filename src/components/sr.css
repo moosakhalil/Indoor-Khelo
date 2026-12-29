@@ -276,3 +276,11 @@
 .sr-award-by li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--k81); }
 .sr-award-next { margin: 0; font-size: 0.88rem; overflow-wrap: anywhere; }
 .sr-award-note { margin: 0; line-height: 1.45; }
+
+/* every player of a series */
+.sr-players .board th, .sr-players .board td { padding: 8px 3px; border-bottom: 1px solid var(--line); text-align: center; font-size: 0.9rem; }
+.sr-players .board thead th { font-size: 0.78rem; color: var(--mute); }
+.sr-players .board th:first-child { text-align: left; }
+.sr-players .board tbody tr:last-child > * { border-bottom: 0; }
+.sr-players .board tr.me th { background: rgba(245, 200, 75, 0.1); }
+.sr-prow { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }

@@ -12,6 +12,8 @@ import SeriesMatches, { type SeriesRow } from "@/components/SeriesMatches";
 import { IconBars, IconCheck, IconChevron, IconInfo, IconPencil, IconPlus, IconWarn } from "@/components/SrIcons";
 import { PointsTable, SeriesHero, type HeroData, type TableItem } from "@/components/SrParts";
 
+export type Leader = { userId: string; name: string; total: number; others: number };
+
 export type SeriesViewData = {
   id: string; name: string; open: boolean; matchCount: number;
   hero: HeroData;
@@ -24,6 +26,8 @@ export type SeriesViewData = {
   created: boolean; error: string | null;
   /** Player of the Series (leading while open, final once closed). Null until a member has earned points in a finished match. */
   award?: AwardView | null;
+  /** The top run scorer and wicket-taker. Null or missing until a member has scored or taken a wicket. */
+  leaders?: { runs: Leader | null; wickets: Leader | null } | null;
   /** The result card to share. Missing until a match of the series is finished. */
   shareHref?: string | null;
   /** The viewer may delete this series: they added it, or they are an Admin (lib/ownerRule.ts). Missing means yes. */
@@ -50,21 +54,32 @@ export function SeriesSide({ communityId, d }: { communityId: string; d: SeriesV
   );
 }
 
-/** The award in one line, above the tabs (the full figures are on the Awards tab). */
-function AwardRow({ communityId, a }: { communityId: string; a: AwardView }) {
+/** The leading players above the tabs: the award, then most runs and most wickets. "See all" lists everyone. */
+function SeriesLeaders({ communityId, seriesId, a, leaders }: { communityId: string; seriesId: string; a: AwardView | null; leaders: SeriesViewData["leaders"] }) {
+  const player = (userId: string) => `/c/${communityId}/players/${userId}`;
   return (
-    <div className="card ts-awardrow">
-      {a.winners.map((w) => (
+    <section className="card ts-awardrow" aria-label="Series leaders">
+      <div className="ts-leadhead">
+        <b>Series leaders</b>
+        <Link href={`/c/${communityId}/series/${seriesId}/players`}>See all ›</Link>
+      </div>
+      {a?.winners.map((w) => (
         <div className="row" key={w.userId}>
           <Shirt number={w.number} size="small" />
           <span className="grow">
             <small className="muted">{a.final ? "Player of the Series · Final" : "Player of the Series · so far"}</small>
-            <span className="ts-awardname"><Link href={`/c/${communityId}/players/${w.userId}`}>{w.name}</Link> <i className="aw series" title="Player of the Series">PoS</i></span>
+            <span className="ts-awardname"><Link href={player(w.userId)}>{w.name}</Link> <i className="aw series" title="Player of the Series">PoS</i></span>
           </span>
           <strong>{w.points}<small> pts</small></strong>
         </div>
       ))}
-    </div>
+      {([["Most runs", leaders?.runs], ["Most wickets", leaders?.wickets]] as const).map(([label, x]) => x && (
+        <div className="ts-leadfig" key={label}>
+          <span>{label}</span>
+          <b><Link href={player(x.userId)}>{x.name}</Link>{x.others ? ` +${x.others}` : ""} · {x.total}</b>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -99,7 +114,7 @@ export default function SeriesView({ communityId, d }: { communityId: string; d:
       {d.error && <div className="banner red sr-banner" role="alert"><IconWarn /><span>{d.error}</span></div>}
 
       <SeriesHero d={d.hero} menu={<SeriesMenu communityId={communityId} series={ref} />} />
-      {d.award && <AwardRow communityId={communityId} a={d.award} />}
+      {(d.award || d.leaders?.runs || d.leaders?.wickets) && <SeriesLeaders communityId={communityId} seriesId={d.id} a={d.award ?? null} leaders={d.leaders} />}
       {d.shareHref && <Link href={d.shareHref} className="btn gold">Share result card</Link>}
 
       {d.open && d.latestId && <Link href={`/c/${communityId}/matches/${d.latestId}/rematch`} className="btn gold sr-play"><IconPlus />Play another match in this series</Link>}

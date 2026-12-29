@@ -8,6 +8,7 @@ import { formatWhen } from "@/lib/matchRules";
 import { mayManage } from "@/lib/ownerRule";
 import { playerOfSeries } from "@/lib/seriesAward";
 import { seriesAwardLines } from "@/lib/seriesAwardDb";
+import { leaderOf } from "@/lib/seriesCard";
 import { getSeries } from "@/lib/seriesDb";
 import { myTeamIds } from "@/lib/seriesMine";
 import { loadScoreLines, scoreText } from "@/lib/scoreLine";
@@ -69,6 +70,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
     notes: s.notes, createdBy: s.created_by_name ?? "—", changedBy: s.changed_by_name ?? "—", changedAt: formatWhen(s.updated_at, tz),
     created: !!q.created, error: q.e ? (PAGE_ERRORS[q.e] ?? "That could not be done.") : null,
     award, canDelete,
+    leaders: { runs: leaderOf(awardLines, "runs"), wickets: leaderOf(awardLines, "wickets") },
     shareHref: s.tally.counted > 0 ? `/c/${id}/series/${seriesId}/card` : null,
   };
 

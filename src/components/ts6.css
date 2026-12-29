@@ -128,3 +128,11 @@
 .dk-list .sr-slot.dk-row:last-child { border-bottom: 0; }
 .dk-list .sr-slot.dk-row.bad { background: var(--card2); box-shadow: inset 3px 0 0 var(--red-line); }
 .ts-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* series leaders: the award with the top run scorer and wicket-taker under it */
+.ts-leadhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ts-leadhead a { min-height: 44px; margin: -12px 0; display: inline-flex; align-items: center; color: var(--gold-text, #f5c542); font-weight: 700; font-size: 0.9rem; }
+.ts-leadfig { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ts-leadfig:first-of-type { border-top: 1px solid var(--line); padding-top: 8px; }
+.ts-leadfig span { color: var(--mute); font-size: 0.83rem; }
+.ts-leadfig b { text-align: right; overflow-wrap: anywhere; }
