@@ -12,6 +12,7 @@ import type { FormState } from "@/app/actions";
 import { IconInfo, IconLock, IconMinus, IconPlus, IconWarn } from "@/components/SrIcons";
 import { SideBadge } from "@/components/SrParts";
 import { Fold, Foot, Sec } from "@/components/Dk";
+import { VENUE_MAX } from "@/lib/matchRules";
 import { BEST_OF_MAX, BEST_OF_MIN, SERIES_NAME_MAX, SERIES_NOTES_MAX, SERIES_SIDES_MIN, validateSeries } from "@/lib/series";
 import { FORM_SLOTS, FORM_SLOTS_MAX, clampBestOf, duplicateRows, firstToText, previewLine, previewTeams, type Slot } from "@/lib/seriesView";
 
@@ -20,7 +21,7 @@ const FIX = "Please fix the highlighted fields.";
 
 type Team = { id: string; name: string };
 export type SeriesDefaults = {
-  name: string; format: "open" | "best_of"; bestOf: number | null; startsOn: string; endsOn: string; notes: string;
+  name: string; format: "open" | "best_of"; bestOf: number | null; startsOn: string; endsOn: string; notes: string; startTime?: string; ground?: string;
   sides: { teamId: string | null; name: string; locked?: boolean }[];
 };
 
@@ -54,6 +55,8 @@ export function SeriesForm({ mode, communityId, seriesId, teams, defaults, aside
   const [startsOn, setStartsOn] = useState(defaults?.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(defaults?.endsOn ?? "");
   const [notes, setNotes] = useState(defaults?.notes ?? "");
+  const [startTime, setStartTime] = useState(defaults?.startTime ?? "");
+  const [ground, setGround] = useState(defaults?.ground ?? "");
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | undefined>();
   const [adding, setAdding] = useState(false);
@@ -85,7 +88,7 @@ export function SeriesForm({ mode, communityId, seriesId, teams, defaults, aside
     const fd = new FormData(e.currentTarget);
     // the same checks the server makes, so the person sees every problem at once without waiting
     const sidesRaw = slots.map((s) => ({ teamId: s.teamId ?? "", name: s.teamId ? "" : s.name }));
-    const v = validateSeries({ name, format, bestOf, startsOn, endsOn, notes }, sidesRaw, new Map(teams.map((t) => [t.id, t.name])));
+    const v = validateSeries({ name, format, bestOf, startsOn, endsOn, notes, startTime, ground }, sidesRaw, new Map(teams.map((t) => [t.id, t.name])));
     if (!v.ok) { setErrs(v.errors); setBanner(FIX); return; }
     setErrs({}); setBanner(undefined);
     startTransition(() => action(fd));
@@ -197,18 +200,29 @@ export function SeriesForm({ mode, communityId, seriesId, teams, defaults, aside
         )}
         <Err text={errs.bestOf} />
 
-        <Fold title="Dates and notes" open={!!(errs.startsOn || errs.endsOn || errs.notes || defaults?.notes || defaults?.startsOn || defaults?.endsOn)}>
-          <div className="dk-two">
-            <div>
-              <label className="lb" htmlFor={`${uid}-from`}>Starts (optional)</label>
-              <input id={`${uid}-from`} type="date" name="startsOn" className={`field${errs.startsOn ? " bad" : ""}`} value={startsOn} onChange={(e) => { setStartsOn(e.target.value); setErrs((x) => ({ ...x, startsOn: "", endsOn: "" })); }} />
-              <Err text={errs.startsOn} />
-            </div>
-            <div>
-              <label className="lb" htmlFor={`${uid}-to`}>Ends (optional)</label>
+        <div className="dk-two">
+          <div>
+            <label className="lb" htmlFor={`${uid}-from`}>Starts (optional)</label>
+            <input id={`${uid}-from`} type="date" name="startsOn" className={`field${errs.startsOn ? " bad" : ""}`} value={startsOn} onChange={(e) => { setStartsOn(e.target.value); setErrs((x) => ({ ...x, startsOn: "", endsOn: "", startTime: "" })); }} />
+            <Err text={errs.startsOn} />
+          </div>
+          <div>
+            <label className="lb" htmlFor={`${uid}-time`}>Time (optional)</label>
+            <input id={`${uid}-time`} type="time" name="startTime" className={`field${errs.startTime ? " bad" : ""}`} value={startTime} onChange={(e) => { setStartTime(e.target.value); setErrs((x) => ({ ...x, startTime: "" })); }} />
+            <Err text={errs.startTime} />
+          </div>
+        </div>
+        <div>
+          <label className="lb" htmlFor={`${uid}-ground`}>Ground (optional)</label>
+          <input id={`${uid}-ground`} name="ground" className={`field${errs.ground ? " bad" : ""}`} value={ground} onChange={(e) => { setGround(e.target.value); setErrs((x) => ({ ...x, ground: "" })); }} maxLength={VENUE_MAX + 20} placeholder="Where the first match is played" autoComplete="off" />
+          <Err text={errs.ground} />
+        </div>
+
+        <Fold title="End date and notes" open={!!(errs.endsOn || errs.notes || defaults?.notes || defaults?.endsOn)}>
+          <div>
+            <label className="lb" htmlFor={`${uid}-to`}>Ends (optional)</label>
               <input id={`${uid}-to`} type="date" name="endsOn" className={`field${errs.endsOn ? " bad" : ""}`} value={endsOn} onChange={(e) => { setEndsOn(e.target.value); setErrs((x) => ({ ...x, endsOn: "" })); }} />
               <Err text={errs.endsOn} />
-            </div>
           </div>
           <p className="muted small sr-hint">The dates are shown on the series page. They do not stop a match from being added. The end cannot be before the start.</p>
           <div>

@@ -9,7 +9,7 @@ import { isAdminMember, mayManage } from "@/lib/ownerRule";
 import { SERIES_SIDES_MAX, pointsTable, seriesStatus, sidesFit, tally, type Row, type SeriesInput, type SeriesMatch, type SeriesSide, type Status, type Tally } from "@/lib/series";
 
 export type SeriesRow = {
-  id: string; community_id: string; name: string; format: "open" | "best_of"; best_of: number | null; starts_on: string | null; ends_on: string | null; notes: string;
+  id: string; community_id: string; name: string; format: "open" | "best_of"; best_of: number | null; starts_on: string | null; ends_on: string | null; notes: string; start_time: string | null; ground: string;
   status: "open" | "closed"; created_by: string | null; created_by_name: string | null; changed_by_name: string | null; created_at: Date; updated_at: Date; match_count: number;
 };
 export type SeriesMatchRow = {
@@ -29,7 +29,7 @@ async function audit(c: PoolClient, communityId: string, actor: string, action: 
 }
 
 const SERIES_SELECT = `
-  select s.id, s.community_id, s.name, s.format, s.best_of, to_char(s.starts_on, 'YYYY-MM-DD') as starts_on, to_char(s.ends_on, 'YYYY-MM-DD') as ends_on, s.notes, s.status, s.created_by,
+  select s.id, s.community_id, s.name, s.format, s.best_of, to_char(s.starts_on, 'YYYY-MM-DD') as starts_on, to_char(s.ends_on, 'YYYY-MM-DD') as ends_on, s.notes, to_char(s.start_time, 'HH24:MI') as start_time, s.ground, s.status, s.created_by,
          ab.name as created_by_name, cb.name as changed_by_name, s.created_at, s.updated_at,
          (select count(*)::int from series_match m where m.series_id = s.id) as match_count
     from series s left join app_user ab on ab.id = s.created_by left join app_user cb on cb.id = s.changed_by`;
@@ -110,8 +110,8 @@ async function writeSides(c: PoolClient, seriesId: string, sides: SeriesSide[]) 
 
 async function insertSeries(c: PoolClient, userId: string, communityId: string, i: SeriesInput): Promise<string> {
   const r = await c.query<{ id: string }>(
-    `insert into series (community_id, name, format, best_of, starts_on, ends_on, notes, created_by, changed_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $8) returning id`,
-    [communityId, i.name, i.format, i.bestOf, i.startsOn, i.endsOn, i.notes, userId]);
+    `insert into series (community_id, name, format, best_of, starts_on, ends_on, notes, created_by, changed_by, start_time, ground) values ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10) returning id`,
+    [communityId, i.name, i.format, i.bestOf, i.startsOn, i.endsOn, i.notes, userId, i.startTime ?? null, i.ground ?? ""]);
   await writeSides(c, r.rows[0]!.id, i.sides);
   await audit(c, communityId, userId, "series_created", { series: r.rows[0]!.id, name: i.name });
   return r.rows[0]!.id;
@@ -140,8 +140,8 @@ export async function updateSeries(userId: string, communityId: string, id: stri
         const fit = sidesFit(i.sides, m);
         if (!fit.ok) return { outcome: "side_in_use" as const, reason: `${fit.reason.replace(" Add the team to the series first.", "")} It already has matches in this series, so it cannot be taken out.` };
       }
-      await c.query("update series set name = $3, format = $4, best_of = $5, starts_on = $6, ends_on = $7, notes = $8, changed_by = $9, updated_at = now() where id = $1 and community_id = $2",
-        [id, communityId, i.name, i.format, i.bestOf, i.startsOn, i.endsOn, i.notes, userId]);
+      await c.query("update series set name = $3, format = $4, best_of = $5, starts_on = $6, ends_on = $7, notes = $8, changed_by = $9, start_time = $10, ground = $11, updated_at = now() where id = $1 and community_id = $2",
+        [id, communityId, i.name, i.format, i.bestOf, i.startsOn, i.endsOn, i.notes, userId, i.startTime ?? null, i.ground ?? ""]);
       await writeSides(c, id, i.sides);
       await audit(c, communityId, userId, "series_changed", { series: id });
       return { outcome: "ok" as const };

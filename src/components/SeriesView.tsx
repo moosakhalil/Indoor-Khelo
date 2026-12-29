@@ -30,6 +30,8 @@ export type SeriesViewData = {
   leaders?: { runs: Leader | null; wickets: Leader | null } | null;
   /** The result card to share. Missing until a match of the series is finished. */
   shareHref?: string | null;
+  /** The invite picture to share while no match is finished yet. */
+  inviteHref?: string | null;
   /** The viewer may delete this series: they added it, or they are an Admin (lib/ownerRule.ts). Missing means yes. */
   canDelete?: boolean;
 };
@@ -116,6 +118,7 @@ export default function SeriesView({ communityId, d }: { communityId: string; d:
       <SeriesHero d={d.hero} menu={<SeriesMenu communityId={communityId} series={ref} />} />
       {(d.award || d.leaders?.runs || d.leaders?.wickets) && <SeriesLeaders communityId={communityId} seriesId={d.id} a={d.award ?? null} leaders={d.leaders} />}
       {d.shareHref && <Link href={d.shareHref} className="btn gold">Share result card</Link>}
+      {d.inviteHref && <Link href={d.inviteHref} className="btn gold">Share on WhatsApp</Link>}
 
       {d.open && d.latestId && <Link href={`/c/${communityId}/matches/${d.latestId}/rematch`} className="btn gold sr-play"><IconPlus />Play another match in this series</Link>}
       {d.open && !d.latestId && (

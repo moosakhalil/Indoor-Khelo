@@ -38,7 +38,7 @@ export default async function EditSeriesPage({ params }: { params: Promise<{ id:
             <DeleteCard communityId={id} series={ref} />
           </Fold>
         }
-        defaults={{ name: s.name, format: s.format, bestOf: s.best_of, startsOn: s.starts_on ?? "", endsOn: s.ends_on ?? "", notes: s.notes, sides: s.sides.map((x, i) => ({ teamId: x.teamId, name: x.name, locked: locked[i] })) }}
+        defaults={{ name: s.name, format: s.format, bestOf: s.best_of, startsOn: s.starts_on ?? "", endsOn: s.ends_on ?? "", notes: s.notes, startTime: s.start_time ?? "", ground: s.ground, sides: s.sides.map((x, i) => ({ teamId: x.teamId, name: x.name, locked: locked[i] })) }}
       />
     </Frame>
   );

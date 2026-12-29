@@ -10,6 +10,7 @@ import { playerOfSeries } from "@/lib/seriesAward";
 import { seriesAwardLines } from "@/lib/seriesAwardDb";
 import { leaderOf } from "@/lib/seriesCard";
 import { getSeries } from "@/lib/seriesDb";
+import { whenLine } from "@/lib/seriesInvite";
 import { myTeamIds } from "@/lib/seriesMine";
 import { loadScoreLines, scoreText } from "@/lib/scoreLine";
 import { matchPoms } from "@/lib/reports";
@@ -41,7 +42,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
   // Player of the Series: leading while the series is open, final once it is closed
   const won = playerOfSeries(awardLines);
   const award = won ? { ...won, final: !open } : null;
-  const dates = s.starts_on || s.ends_on ? `${s.starts_on ?? "…"} to ${s.ends_on ?? "…"}` : null;
+  const dates = whenLine(s);
   // scores come from the scoring engine (read only); the Player of the Match from the saved match lines
   const done = results.filter((m) => m.status === "completed").map((m) => m.id);
   const [lines, poms] = await Promise.all([loadScoreLines(done), matchPoms(done)]);
@@ -72,6 +73,8 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
     award, canDelete,
     leaders: { runs: leaderOf(awardLines, "runs"), wickets: leaderOf(awardLines, "wickets") },
     shareHref: s.tally.counted > 0 ? `/c/${id}/series/${seriesId}/card` : null,
+    // before any finished match, an open series can be announced to the players
+    inviteHref: open && s.tally.counted === 0 ? `/c/${id}/series/${seriesId}/card` : null,
   };
 
   return (

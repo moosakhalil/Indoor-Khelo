@@ -1,5 +1,6 @@
 // Phase 8: series and tournaments. Pure rules, no database: the tally, the status in words, the points table and the form checks.
 // A drawn series stays drawn: there is no tie-break and no manual winner.
+import { VENUE_MAX } from "@/lib/matchRules";
 import { clean } from "@/lib/validation";
 
 export const SERIES_NAME_MIN = 2;
@@ -17,11 +18,12 @@ export type SeriesFormat = "open" | "best_of";
 export type SeriesSide = { id?: string; name: string; teamId: string | null };
 
 /* ---------- form rules ---------- */
-export type SeriesInput = { name: string; format: SeriesFormat; bestOf: number | null; startsOn: string | null; endsOn: string | null; notes: string; sides: SeriesSide[] };
+export type SeriesInput = { name: string; format: SeriesFormat; bestOf: number | null; startsOn: string | null; endsOn: string | null; notes: string; sides: SeriesSide[]; /** "21:00", when the first match starts. */ startTime?: string | null; ground?: string };
 type Errors = Record<string, string>;
 type Result<T> = { ok: true; value: T } | { ok: false; errors: Errors };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function realDate(s: string): boolean {
   if (!DATE.test(s)) return false;
   const [y, m, d] = s.split("-").map(Number) as [number, number, number];
@@ -32,7 +34,7 @@ export function realDate(s: string): boolean {
 export type SideRaw = { teamId?: unknown; name?: unknown };
 
 export function validateSeries(
-  raw: { name?: unknown; format?: unknown; bestOf?: unknown; startsOn?: unknown; endsOn?: unknown; notes?: unknown },
+  raw: { name?: unknown; format?: unknown; bestOf?: unknown; startsOn?: unknown; endsOn?: unknown; notes?: unknown; startTime?: unknown; ground?: unknown },
   sidesRaw: SideRaw[],
   teamNames: Map<string, string>,
 ): Result<SeriesInput> {
@@ -56,6 +58,12 @@ export function validateSeries(
   if (startsOn && !realDate(startsOn)) errors.startsOn = "Choose a real start date.";
   if (endsOn && !realDate(endsOn)) errors.endsOn = "Choose a real end date.";
   if (startsOn && endsOn && !errors.startsOn && !errors.endsOn && endsOn < startsOn) errors.endsOn = "The end date cannot be before the start date.";
+
+  const startTime = clean(raw.startTime) || null;
+  if (startTime && !TIME.test(startTime)) errors.startTime = "Choose a real time.";
+  else if (startTime && !startsOn) errors.startTime = "Choose the start date for this time.";
+  const ground = clean(raw.ground);
+  if (ground.length > VENUE_MAX) errors.ground = `The ground can be at most ${VENUE_MAX} characters.`;
 
   const notes = clean(raw.notes);
   if (notes.length > SERIES_NOTES_MAX) errors.notes = `Notes can be at most ${SERIES_NOTES_MAX} characters.`;
@@ -84,7 +92,7 @@ export function validateSeries(
     if (s.teamId) { if (teams.has(s.teamId)) errors.sides = "Each team can be in the series only once."; teams.add(s.teamId); }
   }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { name, format, bestOf, startsOn, endsOn, notes, sides } };
+  return { ok: true, value: { name, format, bestOf, startsOn, endsOn, notes, sides, startTime, ground } };
 }
 
 /* ---------- the tally ---------- */

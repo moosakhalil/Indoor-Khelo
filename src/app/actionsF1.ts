@@ -20,7 +20,7 @@ const SLOTS = 8;
 
 async function fields(fd: FormData, communityId: string) {
   const sides: SideRaw[] = Array.from({ length: SLOTS }, (_, i) => ({ teamId: fd.get(`side${i}Team`), name: fd.get(`side${i}Name`) }));
-  return validateSeries({ name: fd.get("name"), format: fd.get("format"), bestOf: fd.get("bestOf"), startsOn: fd.get("startsOn"), endsOn: fd.get("endsOn"), notes: fd.get("notes") }, sides, await teamNames(communityId));
+  return validateSeries({ name: fd.get("name"), format: fd.get("format"), bestOf: fd.get("bestOf"), startsOn: fd.get("startsOn"), endsOn: fd.get("endsOn"), notes: fd.get("notes"), startTime: fd.get("startTime"), ground: fd.get("ground") }, sides, await teamNames(communityId));
 }
 
 /* ---------- create and change (same answers as createSeriesAction / updateSeriesAction, with 8 team rows) ---------- */

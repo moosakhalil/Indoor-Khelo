@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Frame from "@/components/Frame";
 import SeriesCard from "@/components/SeriesCard";
+import SeriesInviteCard from "@/components/SeriesInviteCard";
 import SeriesPlayersCard from "@/components/SeriesPlayersCard";
 import { requireMember } from "@/lib/community";
 import { query } from "@/lib/db";
@@ -13,12 +14,13 @@ import { playerOfSeries } from "@/lib/seriesAward";
 import { seriesAwardLines } from "@/lib/seriesAwardDb";
 import { seriesCardOf } from "@/lib/seriesCard";
 import { getSeries } from "@/lib/seriesDb";
+import { seriesInviteOf } from "@/lib/seriesInvite";
 import { seriesPlayers } from "@/lib/seriesPlayers";
 import { requireAcceptedUser } from "@/lib/session";
 import { colourFinder } from "@/lib/teamColors";
 import { getZone } from "@/lib/zone";
 
-export const metadata: Metadata = { title: "Series result" };
+export const metadata: Metadata = { title: "Share series" };
 export const dynamic = "force-dynamic";
 
 export default async function SeriesCardPage({ params, searchParams }: { params: Promise<{ id: string; seriesId: string }>; searchParams: Promise<{ view?: string }> }) {
@@ -35,10 +37,21 @@ export default async function SeriesCardPage({ params, searchParams }: { params:
     return a < 0 || b < 0 || a === b ? [] : [{ m, a, b }];
   });
   const back = `/c/${id}/series/${seriesId}`;
+  if (!counted.length && s.status === "open") {
+    const [teams, zone] = await Promise.all([
+      query<{ name: string }>("select name from team where community_id = $1 order by created_at, id", [id]), getZone(),
+    ]);
+    const invite = seriesInviteOf({ community: community.name, series: s, colorOf: colourFinder(teams.map((t) => t.name)), zone });
+    return (
+      <Frame communityId={id} title="Share series" back={back}>
+        <div className="stack"><SeriesInviteCard card={invite} href={back} /></div>
+      </Frame>
+    );
+  }
   if (!counted.length) {
     return (
       <Frame communityId={id} title="Series result" back={back}>
-        <div className="card"><b>Nothing to share yet</b><p className="muted small" style={{ margin: "4px 0 0" }}>The card appears after the first finished match of the series.</p></div>
+        <div className="card"><b>Nothing to share yet</b><p className="muted small" style={{ margin: "4px 0 0" }}>This series is closed and has no finished match.</p></div>
       </Frame>
     );
   }

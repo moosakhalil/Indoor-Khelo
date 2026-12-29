@@ -409,7 +409,7 @@ describe("New series: Start a series", () => {
     expect(createSeriesF1Action).toHaveBeenCalledTimes(1);
     const fd = vi.mocked(createSeriesF1Action).mock.calls[0]![1] as FormData;
     expect(Object.fromEntries(Array.from(fd.entries()).map(([k, v]) => [k, String(v)]))).toMatchObject({
-      communityId: "c1", name: "Winter Cup 2026", side0Team: "t-ts", side0Name: "", side1Team: "t-rp", side1Name: "", format: "best_of", bestOf: "3", notes: "Prize: a trophy", startsOn: "", endsOn: "",
+      communityId: "c1", name: "Winter Cup 2026", side0Team: "t-ts", side0Name: "", side1Team: "t-rp", side1Name: "", format: "best_of", bestOf: "3", notes: "Prize: a trophy", startsOn: "", endsOn: "", startTime: "", ground: "",
     });
   });
   it("a typed match-only team is posted as a name with no team id", async () => {

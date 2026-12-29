@@ -17,7 +17,7 @@ async function cardFonts(): Promise<CardFonts> {
   return fonts;
 }
 
-export default function PictureShare({ height, draw, label, fileName, title, numbers, before }: {
+export default function PictureShare({ height, draw, label, fileName, title, message, numbers, before }: {
   /** The picture's height in drawing units; every picture is CARD_W wide. */
   height: number;
   /** Must stay the same function until what it draws changes (useCallback). */
@@ -25,6 +25,8 @@ export default function PictureShare({ height, draw, label, fileName, title, num
   /** What the picture says, for a screen reader. */
   label: (showNumber: boolean) => string;
   fileName: string; title: string;
+  /** Words sent with the picture. Asked for when Share is tapped, so it can hold this site's address. */
+  message?: () => string;
   /** The switch, when the picture has shirt numbers that can be left off. */
   numbers?: { name: string; on: string; off: string };
   /** Another choice about the picture, shown above the number switch. */
@@ -73,12 +75,13 @@ export default function PictureShare({ height, draw, label, fileName, title, num
     if (!picture.current) return;
     setNote("");
     const file = new File([picture.current], fileName, { type: "image/png" });
+    const data: ShareData = { files: [file], title, ...(message ? { text: message() } : {}) };
     if (typeof navigator.canShare !== "function" || !navigator.canShare({ files: [file] })) {
       save(file, "This browser cannot share a picture directly, so it was saved. Attach it in WhatsApp.");
       return;
     }
     try {
-      await navigator.share({ files: [file], title });
+      await navigator.share(data);
     } catch (e) {
       if ((e as { name?: string })?.name === "AbortError") return;   // the person closed the share sheet: nothing to say
       save(file, "Sharing did not work, so the picture was saved. Attach it in WhatsApp.");
