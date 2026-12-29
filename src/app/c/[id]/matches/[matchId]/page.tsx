@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import AutoRefresh from "@/components/AutoRefresh";
 import { Foot } from "@/components/Dk";
@@ -146,6 +147,7 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
           : <MatchHero communityId={id} matchId={matchId} m={m} tz={tz} series={series} mine={mine} menu={finished || isLive ? undefined : menu} />}
         {isLive && <MdScoring scorer={lock?.scorer_name ? { name: lock.scorer_name, href: `/c/${id}/players/${lock.scorer_id}` } : null} sub={[rrr, scoredBy ? `Scored by ${scoredBy}` : ""].filter(Boolean).join(" · ")} menu={menu} />}
         {state && m.status === "completed" && <PomCard m={state} communityId={id} matchId={matchId} compact />}
+        {state && m.status === "completed" && <Link href={`${base}/card`} className="btn gold">Share match card</Link>}
         {finished && (
           <div className="ms-row">
             <RematchSheet

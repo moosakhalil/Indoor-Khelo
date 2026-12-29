@@ -69,6 +69,21 @@ export function spaced(ctx: Ctx, text: string, x: number, y: number, align: "lef
   else for (const c of letters) { ctx.fillText(c, at, y); at += ctx.measureText(c).width + gap; }
 }
 
+/** One line in one colour and font, with no shrinking. */
+export function text(ctx: Ctx, value: string, x: number, y: number, align: "left" | "center" | "right", colour: string, font: string) {
+  ctx.textAlign = align; ctx.fillStyle = colour; ctx.font = font;
+  ctx.fillText(value, x, y);
+}
+
+/** The team's initials on its colour, as everywhere in the app. */
+export function badge(ctx: Ctx, team: { name: string; bg: string; fg: string }, x: number, y: number, size: number, fonts: CardFonts) {
+  box(ctx, x, y, size, size, size * 0.3);
+  ctx.fillStyle = team.bg; ctx.fill();
+  ctx.fillStyle = team.fg; ctx.textAlign = "center";
+  ctx.font = `700 ${Math.round(size * 0.4)}px ${fonts.score}`;
+  ctx.fillText(initials(team.name), x + size / 2, y + size * 0.64);
+}
+
 /** The background: dark, two soft lights. Call `finish` after everything else. */
 export function begin(ctx: Ctx, height: number) {
   ctx.setTransform(CARD_SCALE, 0, 0, CARD_SCALE, 0, 0);

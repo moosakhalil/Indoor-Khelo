@@ -94,7 +94,10 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           </div>
         )}
         <div className={tab === "summary" ? undefined : "rp-cq"}>
-          {tab === "summary" && <SummaryTab m={m} communityId={id} matchId={matchId} meId={mine?.id ?? null} scorers={scorers} createdBy={match.created_by_name} showResult={false} after={<div className="rp-inpage-cards">{shareFold("")}</div>} />}
+          {tab === "summary" && <SummaryTab m={m} communityId={id} matchId={matchId} meId={mine?.id ?? null} scorers={scorers} createdBy={match.created_by_name} showResult={false} after={<>
+            {match.status === "completed" && <Link href={`/c/${id}/matches/${matchId}/card`} className="btn gold">Share match card</Link>}
+            <div className="rp-inpage-cards">{shareFold("")}</div>
+          </>} />}
           {tab === "scorecard" && <ScorecardTab m={m} communityId={id} matchId={matchId} meId={mine?.id ?? null} />}
           {tab === "balls" && <BallsTab m={m} communityId={id} matchId={matchId} />}
           {tab === "overs" && <OversTab m={m} communityId={id} matchId={matchId} />}

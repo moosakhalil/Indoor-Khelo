@@ -1,7 +1,6 @@
 // The series result card as one picture. Its height depends on what there is to show.
-import { CARD_W, GOLD_TEXT, INK, begin, box, finish, fitted, header, panel, ribbon, rule, shirt, spaced, white, type CardFonts, type Ctx, type MakePath } from "@/lib/pictureKit";
-import type { CardTeam, SeriesCardData } from "@/lib/seriesCard";
-import { initials } from "@/lib/validation";
+import { CARD_W, GOLD_TEXT, INK, badge, begin, finish, fitted, header, panel, ribbon, rule, shirt, spaced, text, white, type CardFonts, type MakePath } from "@/lib/pictureKit";
+import type { SeriesCardData } from "@/lib/seriesCard";
 
 /** Where each block starts, worked out before drawing so the canvas can be made the right size. */
 export function seriesLayout(d: SeriesCardData) {
@@ -24,20 +23,6 @@ export function seriesLabel(d: SeriesCardData): string {
     d.mostRuns ? `Most runs: ${d.mostRuns}` : "", d.mostWickets ? `Most wickets: ${d.mostWickets}` : "",
   ].filter(Boolean).join(". ");
 }
-
-/** The team's initials on its colour, as everywhere in the app. */
-function badge(ctx: Ctx, t: CardTeam, x: number, y: number, size: number, fonts: CardFonts) {
-  box(ctx, x, y, size, size, size * 0.3);
-  ctx.fillStyle = t.bg; ctx.fill();
-  ctx.fillStyle = t.fg; ctx.textAlign = "center";
-  ctx.font = `700 ${Math.round(size * 0.4)}px ${fonts.score}`;
-  ctx.fillText(initials(t.name), x + size / 2, y + size * 0.64);
-}
-
-const text = (ctx: Ctx, value: string, x: number, y: number, align: "left" | "center" | "right", colour: string, font: string) => {
-  ctx.textAlign = align; ctx.fillStyle = colour; ctx.font = font;
-  ctx.fillText(value, x, y);
-};
 
 export function drawSeriesCard(ctx: CanvasRenderingContext2D, d: SeriesCardData, fonts: CardFonts, path: MakePath = (s) => new Path2D(s)) {
   const at = seriesLayout(d);
