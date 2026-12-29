@@ -1,6 +1,8 @@
 // Player of the Month on screen: the Home card, the Stats card and the parts of the month page. Plain server markup.
 import Link from "next/link";
+import PlayerCard from "@/components/PlayerCard";
 import Shirt from "@/components/Shirt";
+import type { CardData } from "@/lib/cardPicture";
 import { monthLabel, myStanding, type MonthEntry, type MonthTable } from "@/lib/monthAward";
 import "./month.css";
 
@@ -53,11 +55,13 @@ export function MonthSoFarCard({ communityId, table, nowKey, meId, hasHistory }:
   );
 }
 
-/** The month page: one chip per month, the winner, the top five and the earlier winners. */
-export function MonthPageView({ communityId, tables, selected, nowKey, meId, members }: {
+/** The month page: one chip per month, the winner's card to share, the top five and the earlier winners. */
+export function MonthPageView({ communityId, tables, selected, nowKey, meId, members, cards }: {
   communityId: string; tables: MonthTable[]; selected: MonthTable | null; nowKey: string; meId: string;
   /** Only these have a player page to open. */
   members: ReadonlySet<string>;
+  /** The winners' cards with this month's figures. A winner who has left the community has none. */
+  cards?: ReadonlyMap<string, CardData>;
 }) {
   if (!selected) {
     return <div className="mo-card mo-plain"><b>No finished match yet</b><p className="mo-foot">The first Player of the Month appears after a match is finished.</p></div>;
@@ -74,19 +78,31 @@ export function MonthPageView({ communityId, tables, selected, nowKey, meId, mem
         ))}
       </nav>
 
-      {selected.winners.map((w) => (
-        <section key={w.userId} className="mo-hero" aria-label={`${open ? "Leading so far" : "Winner"}, ${label}`}>
-          <Shirt number={w.number} size="big" name={w.name} />
-          <h2>{name(w)}</h2>
-          <p>{open ? "Leading so far · " : ""}{plural(w.points, "point", "points")} from {plural(w.matches, "match", "matches")}</p>
-          <dl className="mo-nums">
-            <div><dd>{w.runs}</dd><dt>Runs</dt></div>
-            <div><dd>{w.wickets}</dd><dt>Wickets</dt></div>
-            <div><dd>{w.catches}</dd><dt>Catches</dt></div>
-            <div><dd>{w.pom}</dd><dt>★ PoM</dt></div>
-          </dl>
-        </section>
-      ))}
+      {selected.winners.map((w) => {
+        const card = cards?.get(w.userId);
+        const about = `${open ? "Leading so far" : "Winner"}, ${label}`;
+        if (card) {
+          return (
+            <section key={w.userId} className="mo-win" aria-label={about}>
+              <PlayerCard card={card} />
+              <Link href={`/c/${communityId}/players/${w.userId}`} className="mo-link">See {w.name}’s profile</Link>
+            </section>
+          );
+        }
+        return (
+          <section key={w.userId} className="mo-hero" aria-label={about}>
+            <Shirt number={w.number} size="big" name={w.name} />
+            <h2>{name(w)}</h2>
+            <p>{open ? "Leading so far · " : ""}{plural(w.points, "point", "points")} from {plural(w.matches, "match", "matches")}</p>
+            <dl className="mo-nums">
+              <div><dd>{w.runs}</dd><dt>Runs</dt></div>
+              <div><dd>{w.wickets}</dd><dt>Wickets</dt></div>
+              <div><dd>{w.catches}</dd><dt>Catches</dt></div>
+              <div><dd>{w.pom}</dd><dt>★ PoM</dt></div>
+            </dl>
+          </section>
+        );
+      })}
 
       <div className="mo-box">
         <table className="mo-table" aria-label={`Top five, ${label}`}>

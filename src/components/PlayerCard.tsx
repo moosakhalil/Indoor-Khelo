@@ -13,7 +13,7 @@ async function cardFonts(): Promise<CardFonts> {
   const family = (name: string) => root.getPropertyValue(name).trim() || "sans-serif";
   const fonts = { body: family("--font-body"), score: family("--font-score") };
   // the app's own fonts must be in before anything is drawn; without them the phone's font is used
-  try { await Promise.all([`700 25px ${fonts.score}`, `700 12px ${fonts.body}`, `600 10px ${fonts.body}`].map((f) => document.fonts?.load(f))); } catch { /* draw anyway */ }
+  try { await Promise.all([`700 25px ${fonts.score}`, `800 10px ${fonts.body}`, `700 12px ${fonts.body}`, `600 10px ${fonts.body}`].map((f) => document.fonts?.load(f))); } catch { /* draw anyway */ }
   return fonts;
 }
 

@@ -17,7 +17,15 @@ Drawings: ../Indoor_Khelo_Trophies_Card.html. No database change.
 | Share picture; saved to the phone when the browser cannot share files | PlayerCard |
 | Figures by playing role | trophies.ts cardFigures |
 
-The card is not on the match report, Compare or the month page (the user removed those).
+Added the same day (user asked):
+
+| Item | Where |
+|---|---|
+| Player of the Month page shows each winner as a card, with that month's figures, Show number and Share | leaderboard/month, MonthParts, cardData |
+| Running month: the leader's card says "Leading so far", not "Player of the Month" | cardData |
+| Everyday player card carries a gold "Player of the Month · month" ribbon (latest month won) | cardData, cardPicture |
+
+The card is not on the match report or Compare (the user removed those).
 The bottom bar marks Stats on these pages, as on other player pages (the drawing marks Profile on my own card).
 
 Tests: src/lib/trophies.test.ts, src/components/Trophies.test.tsx.

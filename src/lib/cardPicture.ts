@@ -7,6 +7,8 @@ import { initials } from "@/lib/validation";
 
 export type CardData = {
   community: string; name: string; role: string; number: number | null;
+  /** The gold ribbon: "Player of the Month · December 2026". */
+  award?: string;
   figures: CardFigure[]; trophies: TrophyCounts; badges: { earned: number; total: number };
 };
 export type CardFonts = { body: string; score: string };
@@ -23,6 +25,7 @@ const numberShown = (d: CardData, showNumber: boolean) => showNumber && d.number
 export function cardLabel(d: CardData, showNumber: boolean): string {
   return [
     `Player card: ${d.name}, ${d.role}${numberShown(d, showNumber) ? `, number ${d.number}` : ""}`,
+    ...(d.award ? [d.award] : []),
     d.figures.map(([v, l]) => `${l} ${v}`).join(", "),
     `Player of the Match ${d.trophies.match}, Month ${d.trophies.month}, Series ${d.trophies.series}`,
     `${d.badges.earned} of ${d.badges.total} badges`,
@@ -178,6 +181,16 @@ export function drawCard(ctx: CanvasRenderingContext2D, d: CardData, showNumber:
   spaced(ctx, d.community.toUpperCase(), 18, 24, "left", 1.6, 188);
   spaced(ctx, "INDOOR KHELO", CARD_W - 18, 24, "right", 1.6, 100);
 
+  if (d.award) {
+    const text = d.award.toUpperCase();
+    ctx.font = `800 10.5px ${fonts.body}`;
+    const width = Math.min(292, ctx.measureText(text).width + 26);
+    box(ctx, (CARD_W - width) / 2, 36, width, 22, 11);
+    ctx.fillStyle = GOLD; ctx.fill();
+    ctx.fillStyle = "#14120a"; ctx.textAlign = "center";
+    fitted(ctx, text, CARD_W / 2, 50.5, 800, 10.5, 8, fonts.body, width - 20);
+  }
+
   // one glass diamond behind the shirt
   ctx.save();
   ctx.translate(CARD_W / 2, 131);
@@ -222,6 +235,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, d: CardData, showNumber:
   ctx.fillStyle = angled(ctx, 118, CARD_W, CARD_H, [[0, white(0.11)], [0.32, white(0.035)], [0.323, white(0)], [1, white(0)]]);
   ctx.fillRect(0, 0, CARD_W, CARD_H);
   ctx.restore();
-  box(ctx, 0.5, 0.5, CARD_W - 1, CARD_H - 1, 26);
-  ctx.strokeStyle = white(0.16); ctx.lineWidth = 1; ctx.stroke();
+  box(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, 26);
+  // an award card has a gold edge
+  ctx.strokeStyle = d.award ? "rgba(245,200,75,0.75)" : white(0.16); ctx.lineWidth = d.award ? 1.5 : 1; ctx.stroke();
 }

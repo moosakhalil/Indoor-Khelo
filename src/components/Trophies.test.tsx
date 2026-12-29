@@ -5,9 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
+import { MonthPageView } from "@/components/MonthParts";
 import PlayerCard from "@/components/PlayerCard";
 import { TrophyCabinet, TrophyHistory } from "@/components/Trophy";
+import { cardOf } from "@/lib/cardData";
 import { drawCard, type CardData } from "@/lib/cardPicture";
+import type { MonthEntry, MonthTable } from "@/lib/monthAward";
 
 afterEach(cleanup);
 
@@ -144,5 +147,42 @@ describe("player card screen", () => {
     render(<PlayerCard card={{ ...card, number: null }} />);
     await ready();
     expect(screen.queryByRole("switch")).toBeNull();
+  });
+});
+
+describe("Player of the Month card", () => {
+  const entry: MonthEntry = { userId: "h", name: "Hamza Khan", number: 7, points: 214, matches: 6, runs: 128, wickets: 7, catches: 1, pom: 2, rank: 1 };
+  const base = { community: "Sample Indoor", player: { name: "Hamza Khan", number: 7, playingRole: "all_rounder" }, lines: [], series: 0 };
+  const month = (running: boolean) => cardOf({ ...base, monthsWon: [], month: { key: "2026-12", entry, running } });
+
+  it("shows that month's figures, and names the month with its year", () => {
+    expect(month(false).award).toBe("Player of the Month · December 2026");
+    expect(month(false).figures.map((f) => f.join(" "))).toEqual(["214 Points", "6 Matches", "128 Runs", "7 Wickets", "1 Catches", "2 Best player"]);
+  });
+
+  it("a month that is not over is not called an award", () => {
+    expect(month(true).award).toBe("Leading so far · December 2026");
+  });
+
+  it("the everyday card names the latest month won, and has no ribbon without one", () => {
+    expect(cardOf({ ...base, monthsWon: ["2026-11", "2026-09"] }).award).toBe("Player of the Month · November 2026");
+    expect(cardOf({ ...base, monthsWon: [] }).award).toBeUndefined();
+  });
+
+  it("the ribbon is written on the picture", () => {
+    written.length = 0;
+    drawCard(context() as unknown as CanvasRenderingContext2D, month(false), true, { body: "a", score: "b" }, () => ({}) as Path2D);
+    expect(written).toContain("PLAYER OF THE MONTH · DECEMBER 2026");
+  });
+
+  it("the month page shows the winner as a card to share", () => {
+    HTMLCanvasElement.prototype.getContext = (() => context()) as never;
+    HTMLCanvasElement.prototype.toBlob = function (done: BlobCallback) { done(new Blob(["png"])); };
+    const table: MonthTable = { month: "2026-12", entries: [entry], winners: [entry], matchCount: 6 };
+    render(<MonthPageView communityId="c1" tables={[table]} selected={table} nowKey="2027-01" meId="h" members={new Set(["h"])} cards={new Map([["h", month(false)]])} />);
+    const winner = screen.getByRole("region", { name: "Winner, December 2026" });
+    expect(winner.querySelector("canvas")!.getAttribute("aria-label")).toContain("Player of the Month · December 2026");
+    expect(winner.textContent).toContain("See Hamza Khan’s profile");
+    expect(winner.querySelector('button[role="switch"]')).toBeTruthy();
   });
 });

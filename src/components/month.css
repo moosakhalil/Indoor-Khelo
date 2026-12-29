@@ -23,6 +23,8 @@
 .mo-nums dd { margin: 0; font-family: var(--font-num); font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
 .mo-nums dt { font-size: 0.75rem; color: var(--mute); }
 
+.mo-win { display: flex; flex-direction: column; gap: 12px; }
+.mo-win .mo-link { align-self: center; }
 .mo-box { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
 .mo-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .mo-table th { text-transform: uppercase; color: var(--mute); background: var(--card2); font-size: 0.77rem; font-weight: 600; }
