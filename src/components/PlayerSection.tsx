@@ -46,11 +46,12 @@ function Analytics({ view, communityId, userId, name, number, viewerId }: { view
   }
   const numbers = new Map(view.numbers);
   const numberOf = (uid: string) => numbers.get(uid) ?? null;
+  const share = (side: "bat" | "bowl") => `/c/${communityId}/duels/card?u=${userId}&side=${side}&from=player`;
   return (
     <>
       {note}
-      <DuelCard rows={batterVsBowler(view.states, userId)} kind="bat" communityId={communityId} title={`${name} batting against…`} numberOf={numberOf} meId={viewerId} help={false} />
-      <DuelCard rows={bowlerVsBatters(view.states, userId)} kind="bowl" communityId={communityId} title={`${name} bowling to…`} numberOf={numberOf} meId={viewerId} />
+      <DuelCard rows={batterVsBowler(view.states, userId)} kind="bat" communityId={communityId} title={`${name} batting against…`} numberOf={numberOf} meId={viewerId} help={false} shareHref={share("bat")} />
+      <DuelCard rows={bowlerVsBatters(view.states, userId)} kind="bowl" communityId={communityId} title={`${name} bowling to…`} numberOf={numberOf} meId={viewerId} shareHref={share("bowl")} />
     </>
   );
 }

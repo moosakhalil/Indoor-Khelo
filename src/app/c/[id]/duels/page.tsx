@@ -40,8 +40,8 @@ export default async function DuelsPage({ params, searchParams }: { params: Prom
             </nav>
           </div>
         </details>
-        <DuelCard rows={batterVsBowler(states, chosen.user_id)} kind="bat" communityId={id} title={`${chosen.name} batting against…`} numberOf={numberOf} meId={user.id} help={false} />
-        <DuelCard rows={bowlerVsBatters(states, chosen.user_id)} kind="bowl" communityId={id} title={`${chosen.name} bowling to…`} numberOf={numberOf} meId={user.id} />
+        <DuelCard rows={batterVsBowler(states, chosen.user_id)} kind="bat" communityId={id} title={`${chosen.name} batting against…`} numberOf={numberOf} meId={user.id} help={false} shareHref={`/c/${id}/duels/card?u=${chosen.user_id}&side=bat`} />
+        <DuelCard rows={bowlerVsBatters(states, chosen.user_id)} kind="bowl" communityId={id} title={`${chosen.name} bowling to…`} numberOf={numberOf} meId={user.id} shareHref={`/c/${id}/duels/card?u=${chosen.user_id}&side=bowl`} />
       </div>
     </Frame>
   );

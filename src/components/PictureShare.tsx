@@ -17,7 +17,7 @@ async function cardFonts(): Promise<CardFonts> {
   return fonts;
 }
 
-export default function PictureShare({ height, draw, label, fileName, title, numbers }: {
+export default function PictureShare({ height, draw, label, fileName, title, numbers, before }: {
   /** The picture's height in drawing units; every picture is CARD_W wide. */
   height: number;
   /** Must stay the same function until what it draws changes (useCallback). */
@@ -27,6 +27,8 @@ export default function PictureShare({ height, draw, label, fileName, title, num
   fileName: string; title: string;
   /** The switch, when the picture has shirt numbers that can be left off. */
   numbers?: { name: string; on: string; off: string };
+  /** Another choice about the picture, shown above the number switch. */
+  before?: React.ReactNode;
 }) {
   const [showNumber, setShowNumber] = useState(true);
   const [ready, setReady] = useState(false);
@@ -86,6 +88,7 @@ export default function PictureShare({ height, draw, label, fileName, title, num
   return (
     <>
       <canvas ref={canvas} className="pc-pic" style={{ aspectRatio: `${CARD_W} / ${height}` }} width={CARD_W * CARD_SCALE} height={height * CARD_SCALE} role="img" aria-label={label(showNumber)} />
+      {before}
       {numbers && (
         <button type="button" role="switch" aria-checked={showNumber} className="pc-opt" onClick={() => setShowNumber((v) => !v)}>
           <span><b>{numbers.name}</b><small>{showNumber ? numbers.on : numbers.off}</small></span>

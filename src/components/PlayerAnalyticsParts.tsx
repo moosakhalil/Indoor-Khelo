@@ -1,6 +1,7 @@
 // Player analytics screen parts (server drawn). The numbers are formSeries/formSummary, runSources, batterVsBowler/bowlerVsBatters
 // from analytics.ts and the career figures from career.ts; this file lays them out and says in words what each colour means.
 import "./ld.css";
+import Link from "next/link";
 import type { FormView } from "@/components/FormCard";
 import { FormBars } from "@/components/AnalyticsParts";
 import { IconChart, IconDown, IconInfo, IconMinus, IconUp } from "@/components/LdIcons";
@@ -10,6 +11,7 @@ import WideTable from "@/components/WideTable";
 import "./standings.css";
 import "./r6.css";
 import { formSummary, type DuelRow, type FormPoint, type RunSources } from "@/lib/analytics";
+import { DUEL_MIN_BALLS, duelOptions } from "@/lib/duelCard";
 import type { Career } from "@/lib/career";
 import { STRIKE_RATE_HIGHLIGHT, bestText, f1, howOutRows, trendBadge } from "@/lib/ldView";
 
@@ -180,12 +182,14 @@ export function PartnershipCard({ c, name, number }: { c: Career; name: string; 
 }
 
 /* ---------- batter v bowler ---------- */
-export function DuelCard({ rows, kind, communityId, title, numberOf, meId, help = true }: {
+export function DuelCard({ rows, kind, communityId, title, numberOf, meId, help = true, shareHref }: {
   rows: DuelRow[]; kind: "bat" | "bowl"; communityId: string; title: string; numberOf: (userId: string) => number | null;
   /** The person looking: their row is marked. */
   meId?: string;
   /** The "What the letters mean" fold: shown once under a pair of tables. */
   help?: boolean;
+  /** The duel card for this table; the button appears once some duel has had enough balls. */
+  shareHref?: string;
 }) {
   const short = shortNames(rows.map((d) => d.name));
   return (
@@ -214,6 +218,9 @@ export function DuelCard({ rows, kind, communityId, title, numberOf, meId, help 
           </table>
         </WideTable>
       )}
+      {shareHref && rows.length > 0 && (duelOptions(rows).length
+        ? <Link href={shareHref} className="btn gold">Share a duel</Link>
+        : <p className="muted small" style={{ margin: 0 }}>A duel can be shared once the two have had {DUEL_MIN_BALLS} balls.</p>)}
       {help && (
         <details className="st-help">
           <summary>What the letters mean</summary>
