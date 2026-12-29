@@ -39,9 +39,9 @@ export function drawSeriesPlayers(ctx: CanvasRenderingContext2D, card: SeriesCar
   begin(ctx, at.height);
   header(ctx, card.community, fonts);
   ctx.textAlign = "center"; ctx.fillStyle = INK;
-  fitted(ctx, card.title, CARD_W / 2, 43, 700, 21, 14, fonts.score, 290);
+  fitted(ctx, card.title, CARD_W / 2, 43, 700, 21, 14, fonts.score, 196);
   ctx.fillStyle = GOLD_TEXT;
-  fitted(ctx, scoreLineOf(card), CARD_W / 2, 58, 800, 14, 9, fonts.score, 296);
+  fitted(ctx, scoreLineOf(card), CARD_W / 2, 58, 800, 14, 9, fonts.score, 196);
 
   panel(ctx, PANEL_Y, at.panelH);
   const head = `700 8.5px ${fonts.body}`;

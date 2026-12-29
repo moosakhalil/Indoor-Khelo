@@ -51,18 +51,14 @@ describe("series invite", () => {
       for (const s of spots) { expect(s.y - s.r).toBeGreaterThanOrEqual(66); expect(s.y + s.r).toBeLessThanOrEqual(214); }
     }
   });
-  it("draws the teams and details, with and without the icon", () => {
+  it("draws the teams and details", () => {
     const words: string[] = [];
-    let images = 0;
     const ctx = new Proxy({} as Record<string, unknown>, {
-      get: (t, k: string) => t[k] ?? (k === "fillText" ? (s: string) => words.push(s) : k === "measureText" ? (s: string) => ({ width: s.length * 5 }) : k === "drawImage" ? () => images++ : () => {}),
+      get: (t, k: string) => t[k] ?? (k === "fillText" ? (s: string) => words.push(s) : k === "measureText" ? (s: string) => ({ width: s.length * 5 }) : () => {}),
       set: (t, k: string, v) => { t[k] = v; return true; },
     }) as unknown as CanvasRenderingContext2D;
     const fonts = { body: "sans-serif", score: "sans-serif" };
-    drawInvite(ctx, invite(), fonts, null);
-    expect(images).toBe(0);
-    drawInvite(ctx, invite(), fonts, {} as CanvasImageSource);
-    expect(images).toBe(1);
+    drawInvite(ctx, invite(), fonts);
     for (const w of ["FALCONS", "STRIKERS", "FRIDAY SHOWDOWN", "9:00 PM", "City Arena", "Fri 1 Jan"]) expect(words.join("|").replace(/\|(?=.\||.$)/g, "")).toContain(w);
   });
 });

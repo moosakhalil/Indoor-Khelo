@@ -8,6 +8,7 @@ import { ShortLink, shortNames } from "@/components/R6Names";
 import TeamBadge from "@/components/TeamBadge";
 import WideTable from "@/components/WideTable";
 import PairMore from "@/components/PairMore";
+import { RECORD_KEY_OF } from "@/lib/shareCardData";
 import { shortDate } from "@/lib/communityUi";
 import "./standings.css";
 import { BOWL_BY_OVER_MIN_BALLS, type OverBowlRow, type PairRow, type RecordLine } from "@/lib/analytics";
@@ -36,29 +37,30 @@ export function EmptyState({ icon, title, children }: { icon: React.ReactNode; t
 
 const Name = ({ communityId, userId, name, short }: { communityId: string; userId: string; name: string; short?: string }) => <ShortLink href={`/c/${communityId}/players/${userId}`} className="st-name" name={name} short={short ?? name} />;
 
+// One card for each record, with a Share button under it (cards in place of the old table, so no button is off the screen).
 export function RecordTable({ lines, communityId, numberOf }: { lines: RecordLine[]; communityId: string; numberOf: NumberOf }) {
-  const short = shortNames(lines.filter((r) => r.holder && r.userId).map((r) => r.holder!));
   return (
-    <WideTable className="rec">
-      <table aria-label="Community records">
-        <thead><tr><th scope="col">Record</th><th scope="col">Player or team</th><th scope="col">Figure</th><th scope="col">Detail</th><th scope="col">Match</th></tr></thead>
-        <tbody>
-          {lines.map((r) => (
-            <tr key={r.title} className={r.holder ? undefined : "dim"}>
-              <th scope="row">{r.title}</th>
-              <td>
-                {!r.holder ? "Nobody yet" : r.userId
-                  ? <span className="st-who"><Shirt number={numberOf(r.userId)} size="small" /><Name communityId={communityId} userId={r.userId} name={r.holder} short={short(r.holder)} /></span>
-                  : <span className="st-who"><TeamBadge name={r.holder} size="sm" />{r.holder}</span>}
-              </td>
-              <td className="st-main">{r.figure}</td>
-              <td>{r.detail}</td>
-              <td>{r.matchId ? <Link href={`/c/${communityId}/matches/${r.matchId}/report`} className="rec-go">See the match</Link> : "–"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </WideTable>
+    <ul className="rec-list" aria-label="Community records">
+      {lines.map((r) => (
+        <li key={r.title} className={`rec-card${r.holder ? "" : " dim"}`}>
+          <div className="rec-top">
+            {r.holder && (r.userId ? <Shirt number={numberOf(r.userId)} size="small" /> : <TeamBadge name={r.holder} size="sm" />)}
+            <div className="rec-who">
+              <small>{r.title}</small>
+              {!r.holder ? <b>Nobody yet</b> : r.userId ? <span><Name communityId={communityId} userId={r.userId} name={r.holder} /></span> : <b>{r.holder}</b>}
+              <em>{r.detail}</em>
+            </div>
+            <b className="rec-fig">{r.figure}</b>
+          </div>
+          {r.holder && (
+            <div className="rec-acts">
+              {r.matchId && <Link href={`/c/${communityId}/matches/${r.matchId}/report`} className="rec-act">See the match</Link>}
+              <Link href={`/c/${communityId}/insights/record?r=${RECORD_KEY_OF[r.title]}`} className="rec-act share" aria-label={`Share ${r.title}`}>Share</Link>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -96,10 +98,13 @@ export function PairTable({ rows, communityId, numberOf, zone = "UTC" }: { rows:
             ))}
           </span>
           <span className="pair-fig"><b>{p.runs}</b><small>off {p.balls}</small></span>
-          <PairMore
-            communityId={communityId} pair={p} shortA={short(p.nameA)} shortB={short(p.nameB)} numberA={numberOf(p.userIdA)} numberB={numberOf(p.userIdB)}
-            dates={p.stands.map((s) => (s.when ? shortDate(new Date(s.when), zone) : ""))}
-          />
+          <span className="pair-acts">
+            <PairMore
+              communityId={communityId} pair={p} shortA={short(p.nameA)} shortB={short(p.nameB)} numberA={numberOf(p.userIdA)} numberB={numberOf(p.userIdB)}
+              dates={p.stands.map((s) => (s.when ? shortDate(new Date(s.when), zone) : ""))}
+            />
+            <Link href={`/c/${communityId}/insights/pair?a=${p.userIdA}&b=${p.userIdB}`} className="pair-btn share" aria-label={`Share ${short(p.nameA)} and ${short(p.nameB)} partnership`}>Share</Link>
+          </span>
         </li>
       ))}
     </ol>

@@ -34,14 +34,14 @@ export default async function InsightsPage({ params, searchParams }: { params: P
         )}
         {tab === "records" && (() => { const r = communityRecords(states); return (
           <>
-            <p className="muted small" style={{ margin: 0 }}>Tap See the match for the report, or a name for the player. Worked out from finished matches.</p>
+            <p className="muted small" style={{ margin: 0 }}>Share sends a record as a picture. Tap a name for the player. Worked out from finished matches.</p>
             <RecordTable lines={r.lines} communityId={id} numberOf={numberOf} />
             <StreakTable streaks={r.streaks} />
           </>
         ); })()}
         {tab === "partnerships" && (
           <>
-            <p className="muted small" style={{ margin: 0 }}>Which two batters have scored the most together, across all finished matches. Extras count towards the pair. Guests are left out.</p>
+            <p className="muted small" style={{ margin: 0 }}>Which two batters have scored the most together, across all finished matches. Extras count towards the pair. Guests are left out. Share sends one pair as a picture.</p>
             <PairTable rows={partnershipPairs(states)} communityId={id} numberOf={numberOf} zone={zone} />
           </>
         )}

@@ -70,7 +70,7 @@ describe("player card picture", () => {
 
   it("writes the name, role, figures, trophies and badges", () => {
     draw(card, true);
-    for (const w of ["SAMPLE INDOOR", "INDOOR KHELO", "Hamza Khan", "ALL-ROUNDER", "412", "Strike rate", "×5", "×1", "7/14 badges"]) expect(words()).toContain(w);
+    for (const w of ["SAMPLE INDOOR", "Hamza Khan", "ALL-ROUNDER", "412", "Strike rate", "×5", "×1", "7/14 badges"]) expect(words()).toContain(w);
     expect(written).toContain("7");
     expect(words()).not.toContain("×0");   // Series appears once it has been won
   });

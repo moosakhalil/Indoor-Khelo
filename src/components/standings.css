@@ -43,6 +43,20 @@
 .rec tr.dim td, .rec tr.dim th { color: var(--mute); }
 .rec-go { display: inline-flex; align-items: center; min-height: 32px; color: var(--gold-text); font-weight: 700; }
 .rec-h { margin: 0; font-size: 0.87rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); }
+.rec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rec-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 10px 11px; }
+.rec-card.dim { color: var(--mute); }
+.rec-top { display: flex; align-items: center; gap: 10px; }
+.rec-top > .shirt { flex: 0 0 auto; }
+.rec-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rec-who small { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-text); }
+.rec-who .st-name { max-width: 100%; }
+.rec-who > b { overflow-wrap: anywhere; }
+.rec-who em { font-style: normal; font-size: 0.8rem; color: var(--mute); }
+.rec-fig { flex: 0 0 auto; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.5rem; line-height: 1.1; text-align: right; }
+.rec-acts { display: flex; gap: 8px; margin-top: 9px; }
+.ld-page a.rec-act { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--card2); color: var(--white); font-size: 0.87rem; font-weight: 700; }
+.ld-page a.rec-act.share { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 /* partnerships: a list that fits a phone, with the split in a pop-up */
 .pair-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .pair-row { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 10px; }
@@ -56,6 +70,9 @@
 .pair-fig b { display: block; font-size: 1.15rem; }
 .pair-fig small { display: block; color: var(--mute); font-size: 0.75rem; white-space: nowrap; }
 .pair-btn { flex: 0 0 auto; min-height: 40px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--gold-text); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.pair-acts { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.pair-acts .pair-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; min-width: 66px; }
+.ld-page a.pair-btn.share { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 /* the pop-up: total, then one bar for each stand */
 .pair-total { text-align: center; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
 .pair-total b { font-size: 2rem; }

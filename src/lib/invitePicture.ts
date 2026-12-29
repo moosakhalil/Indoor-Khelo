@@ -1,5 +1,5 @@
 // The series invite as one picture, in flat geometric shapes (design accepted 2026-12-29): hexagons, team stripes, a faceted cup,
-// a cut-corner box for date, time and ground, and the app's icon. No glow and no reflection.
+// a cut-corner box for date, time and ground. No glow and no reflection.
 import { CARD_SCALE, CARD_W, GOLD_TEXT, INK, ON_GOLD, box, fitted, spaced, text, white, type CardFonts, type Ctx } from "@/lib/pictureKit";
 import type { CardTeam } from "@/lib/seriesCard";
 import type { SeriesInviteData } from "@/lib/seriesInvite";
@@ -81,7 +81,7 @@ function cup(ctx: Ctx) {
   ctx.restore();
 }
 
-export function drawInvite(ctx: CanvasRenderingContext2D, d: SeriesInviteData, fonts: CardFonts, logo: CanvasImageSource | null) {
+export function drawInvite(ctx: CanvasRenderingContext2D, d: SeriesInviteData, fonts: CardFonts) {
   ctx.setTransform(CARD_SCALE, 0, 0, CARD_SCALE, 0, 0);
   ctx.textBaseline = "alphabetic";
   // the corners are filled too, so no app shows them white
@@ -103,13 +103,6 @@ export function drawInvite(ctx: CanvasRenderingContext2D, d: SeriesInviteData, f
 
   ctx.fillStyle = white(0.72); ctx.font = `700 10px ${fonts.body}`;
   spaced(ctx, d.community.toUpperCase(), 18, 34, "left", 1.6, 168);
-  if (logo) {
-    ctx.save();
-    box(ctx, 262, 10, 42, 42, 11);
-    ctx.clip();
-    ctx.drawImage(logo, 262, 10, 42, 42);
-    ctx.restore();
-  }
   fill(ctx, [[116, 40], [204, 40], [212, 51], [204, 62], [116, 62], [108, 51]], GOLD);
   text(ctx, "NEW SERIES", CARD_W / 2, 55, "center", ON_GOLD, `800 10.5px ${fonts.body}`);
 

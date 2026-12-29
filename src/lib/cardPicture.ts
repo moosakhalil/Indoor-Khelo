@@ -74,10 +74,10 @@ function honours(ctx: CanvasRenderingContext2D, path: MakePath, d: CardData, fon
 export function drawCard(ctx: CanvasRenderingContext2D, d: CardData, showNumber: boolean, fonts: CardFonts, path: MakePath = (s) => new Path2D(s)) {
   begin(ctx, CARD_H);
   header(ctx, d.community, fonts);
-  if (d.award) ribbon(ctx, d.award, fonts);
+  const down = d.award && ribbon(ctx, d.award, fonts) ? 8 : 0;
 
-  diamond(ctx, CARD_W / 2, 131, 134);
-  shirt(ctx, path, d, showNumber, fonts, 85, 52, 150);
+  diamond(ctx, CARD_W / 2, 131 + down, 134);
+  shirt(ctx, path, d, showNumber, fonts, 85, 52 + down, 150);
   panel(ctx, 220, 214);
 
   ctx.textAlign = "center";

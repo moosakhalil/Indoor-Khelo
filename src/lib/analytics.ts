@@ -216,10 +216,20 @@ export function ballsToFifty(inn: InningsState, entryId: string): number | null 
   return null;
 }
 
-export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; streaks: { team: string; length: number; now: number }[] } {
-  let high: { runs: number; balls: number; notOut: boolean; name: string; userId: string; matchId: string; opp: string } | null = null;
-  let bowl: { wickets: number; runs: number; balls: number; name: string; userId: string; matchId: string } | null = null;
-  let fifty: { balls: number; runs: number; name: string; userId: string; matchId: string } | null = null;
+/** Where each record came from, so its share picture is drawn from the very same innings as the line on screen. */
+export type RecordBest = {
+  high: { matchId: string; entryId: string; innings: number } | null;
+  bowl: { matchId: string; entryId: string; innings: number } | null;
+  fifty: { matchId: string; entryId: string; innings: number } | null;
+  sixes: { matchId: string; userId: string } | null;
+  /** The longest unbeaten run: its results oldest first, and whether it is still going. */
+  run: { team: string; results: ("win" | "tie")[]; now: boolean } | null;
+};
+
+export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; streaks: { team: string; length: number; now: number }[]; best: RecordBest } {
+  let high: { runs: number; balls: number; notOut: boolean; name: string; userId: string; matchId: string; opp: string; entryId: string; innings: number } | null = null;
+  let bowl: { wickets: number; runs: number; balls: number; perOver: number; name: string; userId: string; matchId: string; entryId: string; innings: number } | null = null;
+  let fifty: { balls: number; runs: number; name: string; userId: string; matchId: string; entryId: string; innings: number } | null = null;
   let sixes: { n: number; name: string; userId: string; matchId: string } | null = null;
   const results = new Map<string, { name: string; list: ("win" | "loss" | "tie")[] }>();
 
@@ -232,15 +242,15 @@ export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; strea
         if (!uid) continue;
         const name = s.players[b.id]!.name;
         const opp = s.sides[inn.bowling - 1];
-        if (!high || b.runs > high.runs || (b.runs === high.runs && b.balls < high.balls)) high = { runs: b.runs, balls: b.balls, notOut: b.status !== "out", name, userId: uid, matchId: row.matchId, opp };
+        if (!high || b.runs > high.runs || (b.runs === high.runs && b.balls < high.balls)) high = { runs: b.runs, balls: b.balls, notOut: b.status !== "out", name, userId: uid, matchId: row.matchId, opp, entryId: b.id, innings: inn.index };
         const f = ballsToFifty(inn, b.id);
-        if (f !== null && (!fifty || f < fifty.balls)) fifty = { balls: f, runs: b.runs, name, userId: uid, matchId: row.matchId };
+        if (f !== null && (!fifty || f < fifty.balls)) fifty = { balls: f, runs: b.runs, name, userId: uid, matchId: row.matchId, entryId: b.id, innings: inn.index };
         sixesIn.set(uid, (sixesIn.get(uid) ?? 0) + b.sixes);
       }
       for (const w of Object.values(inn.bowlers)) {
         const uid = userOf(s, w.id);
         if (!uid || w.legalBalls === 0) continue;
-        if (!bowl || w.wickets > bowl.wickets || (w.wickets === bowl.wickets && w.runs < bowl.runs)) bowl = { wickets: w.wickets, runs: w.runs, balls: w.legalBalls, name: s.players[w.id]!.name, userId: uid, matchId: row.matchId };
+        if (!bowl || w.wickets > bowl.wickets || (w.wickets === bowl.wickets && w.runs < bowl.runs)) bowl = { wickets: w.wickets, runs: w.runs, balls: w.legalBalls, perOver: s.rules.ballsPerOver, name: s.players[w.id]!.name, userId: uid, matchId: row.matchId, entryId: w.id, innings: inn.index };
       }
     }
     for (const [uid, n] of sixesIn) {
@@ -261,20 +271,30 @@ export function communityRecords(rows: StateRow[]): { lines: RecordLine[]; strea
       }
     }
   }
-  const streaks = Array.from(results.values()).map((e) => {
-    let best = 0, cur = 0;
-    for (const r of e.list) { cur = r === "loss" ? 0 : cur + 1; best = Math.max(best, cur); }
-    return { team: e.name, length: best, now: cur };
+  const runs = Array.from(results.values()).map((e) => {
+    let best = 0, cur = 0, end = 0;
+    e.list.forEach((r, i) => {
+      cur = r === "loss" ? 0 : cur + 1;
+      if (cur && cur >= best) { best = cur; end = i + 1; }          // of two equal runs, the later one is shown
+    });
+    return { team: e.name, length: best, now: cur, results: e.list.slice(end - best, end) as ("win" | "tie")[], going: end === e.list.length };
   }).filter((x) => x.length > 0).sort((a, b) => b.length - a.length || a.team.localeCompare(b.team));
+  const streaks = runs.map(({ team, length, now }) => ({ team, length, now }));
 
   const lines: RecordLine[] = [
     high ? { title: "Highest score", holder: high.name, userId: high.userId, figure: `${high.runs}${high.notOut ? "*" : ""}`, detail: `off ${high.balls} balls against ${high.opp}`, matchId: high.matchId } : { title: "Highest score", holder: null, userId: null, figure: "–", detail: "No finished matches yet", matchId: null },
-    bowl ? { title: "Best bowling", holder: bowl.name, userId: bowl.userId, figure: `${bowl.wickets}/${bowl.runs}`, detail: `in ${Math.floor(bowl.balls / 6)}.${bowl.balls % 6} overs`, matchId: bowl.matchId } : { title: "Best bowling", holder: null, userId: null, figure: "–", detail: "No finished matches yet", matchId: null },
+    bowl ? { title: "Best bowling", holder: bowl.name, userId: bowl.userId, figure: `${bowl.wickets}/${bowl.runs}`, detail: `in ${Math.floor(bowl.balls / bowl.perOver)}.${bowl.balls % bowl.perOver} overs`, matchId: bowl.matchId } : { title: "Best bowling", holder: null, userId: null, figure: "–", detail: "No finished matches yet", matchId: null },
     fifty ? { title: "Fastest fifty", holder: fifty.name, userId: fifty.userId, figure: `${fifty.balls} balls`, detail: `went on to ${fifty.runs}`, matchId: fifty.matchId } : { title: "Fastest fifty", holder: null, userId: null, figure: "–", detail: "No fifty yet", matchId: null },
     sixes ? { title: "Most sixes in a match", holder: sixes.name, userId: sixes.userId, figure: String(sixes.n), detail: "sixes in one match", matchId: sixes.matchId } : { title: "Most sixes in a match", holder: null, userId: null, figure: "–", detail: "No sixes yet", matchId: null },
     streaks[0] ? { title: "Longest unbeaten run", holder: streaks[0].team, userId: null, figure: `${streaks[0].length} match${streaks[0].length === 1 ? "" : "es"}`, detail: "wins and ties in a row", matchId: null } : { title: "Longest unbeaten run", holder: null, userId: null, figure: "–", detail: "No results yet", matchId: null },
   ];
-  return { lines, streaks };
+  const at = (x: { matchId: string; entryId: string; innings: number } | null) => x && { matchId: x.matchId, entryId: x.entryId, innings: x.innings };
+  const best: RecordBest = {
+    high: at(high), bowl: at(bowl), fifty: at(fifty),
+    sixes: sixes && { matchId: (sixes as { matchId: string }).matchId, userId: (sixes as { userId: string }).userId },
+    run: runs[0] ? { team: runs[0].team, results: runs[0].results, now: runs[0].going } : null,
+  };
+  return { lines, streaks, best };
 }
 
 /* ---------- 11. bowling by over ---------- */

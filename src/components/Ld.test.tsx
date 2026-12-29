@@ -253,9 +253,9 @@ describe("compare result", () => {
 /* ---------------- insights ---------------- */
 const line = (title: string, o: Partial<RecordLine> = {}): RecordLine => ({ title, holder: "Hamza Khan", userId: "u2", figure: "96", detail: "off 48 balls against Desert Falcons", matchId: "m1", ...o });
 describe("records", () => {
-  it("one row per record: figure, holder with a shirt and a link, 'See the match'; a team record uses a team badge", () => {
+  it("one card per record: figure, holder with a shirt and a link, 'See the match'; a team record uses a team badge", () => {
     const html = renderToStaticMarkup(<RecordTable communityId="c1" numberOf={(u: string) => (u === "u2" ? 10 : null)} lines={[line("Highest score"), line("Longest unbeaten run", { holder: "Thunder Strikers", userId: null, figure: "6 matches", detail: "wins and ties in a row", matchId: null })]} />);
-    for (const t of ["Record", "Player or team", "Figure", "Detail", "Highest score"]) expect(html).toContain(t);
+    for (const t of ["Highest score", "Longest unbeaten run", "/c/c1/insights/record?r=high", "/c/c1/insights/record?r=run"]) expect(html).toContain(t);
     expect(html).toContain("Player number 10");
     expect(html).toContain("/c/c1/players/u2");
     expect(html).toContain("/c/c1/matches/m1/report");
@@ -264,8 +264,9 @@ describe("records", () => {
   });
   it("calm row when there is nothing yet: dash, nobody yet, the reason, no link", () => {
     const html = renderToStaticMarkup(<RecordTable communityId="c1" numberOf={() => null} lines={[line("Fastest fifty", { holder: null, userId: null, figure: "–", detail: "No fifty yet", matchId: null })]} />);
-    expect(html).toContain('class="dim"');
+    expect(html).toContain('class="rec-card dim"');
     expect(html).toContain("Nobody yet");
+    expect(html).not.toContain(">Share</a>");
     expect(html).toContain("No fifty yet");
     expect(html).not.toContain("See the match");
   });
@@ -278,7 +279,7 @@ describe("records", () => {
   });
   it("partnerships: both names as links, runs off balls and a View button; empty state says why", () => {
     const html = renderToStaticMarkup(<PairTable communityId="c1" numberOf={(u: string) => (u === "a" ? 7 : 3)} rows={[{ userIdA: "a", nameA: "Ali Raza", userIdB: "b", nameB: "Zain Malik", runs: 214, balls: 160, partnerships: 9, best: 58, bestMatchId: "m9", aRuns: 120, aBalls: 90, bRuns: 80, bBalls: 70, stands: [] }]} />);
-    for (const t of ["Ali Raza", "Zain Malik", ">214<", "160", ">View<", "/c/c1/players/b"]) expect(html).toContain(t);
+    for (const t of ["Ali Raza", "Zain Malik", ">214<", "160", ">View<", "/c/c1/players/b", "/c/c1/insights/pair?a=a&amp;b=b", ">Share<"]) expect(html).toContain(t);
     expect(renderToStaticMarkup(<PairTable communityId="c1" numberOf={() => null} rows={[]} />)).toContain("No partnerships between members yet.");
   });
   it("bowling by phase: economy first, unranked rows dimmed with the reason, empty line kept", () => {

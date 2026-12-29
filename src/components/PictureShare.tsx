@@ -3,7 +3,7 @@
 // The canvas on screen is the picture that is shared. It is made ready before Share is tapped, because phones only open the
 // share sheet straight from a tap.
 import { useEffect, useRef, useState } from "react";
-import { CARD_SCALE, CARD_W, type CardFonts } from "@/lib/pictureKit";
+import { CARD_SCALE, CARD_W, LOGO_SRC, logoMark, type CardFonts } from "@/lib/pictureKit";
 import "./trophies.css";
 
 export const pictureName = (name: string) => `${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "card"}.png`;
@@ -15,6 +15,15 @@ async function cardFonts(): Promise<CardFonts> {
   // the app's own fonts must be in before anything is drawn; without them the phone's font is used
   try { await Promise.all([`700 25px ${fonts.score}`, `800 10px ${fonts.body}`, `700 12px ${fonts.body}`, `600 10px ${fonts.body}`].map((f) => document.fonts?.load(f))); } catch { /* draw anyway */ }
   return fonts;
+}
+
+/** The app's icon, or null when it cannot be had within a few seconds: the picture is never held up by it. */
+function loadLogo(): Promise<HTMLImageElement | null> {
+  const img = new Image();
+  img.src = LOGO_SRC;
+  if (typeof img.decode !== "function") return Promise.resolve(null);
+  const late = new Promise<null>((done) => setTimeout(() => done(null), 4000));
+  return Promise.race([img.decode().then(() => img, () => null), late]);
 }
 
 export default function PictureShare({ height, draw, label, fileName, title, message, numbers, before }: {
@@ -45,12 +54,13 @@ export default function PictureShare({ height, draw, label, fileName, title, mes
     setReady(false);
     setNote("");
     (async () => {
-      const fonts = await cardFonts();
+      const [fonts, logo] = await Promise.all([cardFonts(), loadLogo()]);
       const el = canvas.current;
       if (stale || !el) return;
       const ctx = el.getContext("2d");
       if (!ctx) { setNote("The card could not be drawn on this phone."); return; }
       draw(ctx, showNumber, fonts);
+      logoMark(ctx, logo, fonts);
       el.toBlob((blob) => {
         if (stale) return;
         if (!blob) { setNote("The picture could not be made on this phone."); return; }

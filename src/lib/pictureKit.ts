@@ -109,23 +109,44 @@ export function finish(ctx: Ctx, height: number, gold: boolean) {
   ctx.strokeStyle = gold ? "rgba(245,200,75,0.75)" : white(0.16); ctx.lineWidth = gold ? 1.5 : 1; ctx.stroke();
 }
 
-/** The community on the left, the app on the right. */
+/** The community on the left. The app's logo goes on the right, added to every picture by `logoMark`. */
 export function header(ctx: Ctx, community: string, fonts: CardFonts) {
   ctx.fillStyle = white(0.72);
   ctx.font = `700 10px ${fonts.body}`;
   spaced(ctx, community.toUpperCase(), 18, 24, "left", 1.6, 188);
-  spaced(ctx, "INDOOR KHELO", CARD_W - 18, 24, "right", 1.6, 100);
 }
 
-/** The gold label under the header. */
-export function ribbon(ctx: Ctx, label: string, fonts: CardFonts) {
+/** The app's icon and its place, top right of every shared picture (decided 2026-12-29). */
+export const LOGO_SRC = "/icons/icon-192.png";
+export const LOGO_X = 262, LOGO_Y = 10, LOGO_SIZE = 42;
+
+/** Drawn last, over the finished picture. If the icon could not be loaded, the app's name is written there instead. */
+export function logoMark(ctx: Ctx, logo: CanvasImageSource | null, fonts: CardFonts) {
+  ctx.setTransform(CARD_SCALE, 0, 0, CARD_SCALE, 0, 0);
+  if (!logo) {
+    ctx.fillStyle = white(0.72);
+    ctx.font = `700 10px ${fonts.body}`;
+    spaced(ctx, "INDOOR KHELO", CARD_W - 18, 24, "right", 1.6, 100);
+    return;
+  }
+  ctx.save();
+  box(ctx, LOGO_X, LOGO_Y, LOGO_SIZE, LOGO_SIZE, 11);
+  ctx.clip();
+  ctx.drawImage(logo, LOGO_X, LOGO_Y, LOGO_SIZE, LOGO_SIZE);
+  ctx.restore();
+}
+
+/** The gold label under the header. A label so long that it would reach the logo sits lower; returns how far down it moved. */
+export function ribbon(ctx: Ctx, label: string, fonts: CardFonts): number {
   const text = label.toUpperCase();
   ctx.font = `800 10.5px ${fonts.body}`;
   const width = Math.min(292, ctx.measureText(text).width + 26);
-  box(ctx, (CARD_W - width) / 2, 36, width, 22, 11);
+  const down = (CARD_W + width) / 2 > LOGO_X - 4 ? 18 : 0;
+  box(ctx, (CARD_W - width) / 2, 36 + down, width, 22, 11);
   ctx.fillStyle = GOLD; ctx.fill();
   ctx.fillStyle = ON_GOLD; ctx.textAlign = "center";
-  fitted(ctx, text, CARD_W / 2, 50.5, 800, 10.5, 8, fonts.body, width - 20);
+  fitted(ctx, text, CARD_W / 2, 50.5 + down, 800, 10.5, 8, fonts.body, width - 20);
+  return down;
 }
 
 /** A frosted glass panel across the card. */

@@ -25,6 +25,7 @@
 .ld-chipbtn { display: inline-flex; align-items: center; gap: 6px; color: var(--white); font: inherit; cursor: pointer; position: relative; min-height: 34px; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); font-weight: 600; font-size: 0.87rem; }
 .ld-chipbtn::after { content: ""; position: absolute; inset: -5px 0; }
 .ld-chipbtn:hover { border-color: var(--gold); }
+.ld-chipbtn.on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 .ld-chipnote { color: var(--gold-text); font-weight: 600; }
 .ld-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--gold); color: var(--on-gold); font-size: 0.72rem; font-weight: 800; }
 .ld-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
