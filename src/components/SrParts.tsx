@@ -6,6 +6,7 @@ import TeamBadge from "@/components/TeamBadge";
 import { STATUS_LABEL, type MatchStatus } from "@/lib/matchRules";
 import type { Status } from "@/lib/series";
 import { matchesText, progress, scoreWord, teamsText, type CardSide, type SeriesState } from "@/lib/seriesView";
+import WideTable from "@/components/WideTable";
 
 const TONE: Record<string, string> = { draft: "", scheduled: "gold", live: "green", paused: "gold", completed: "green", postponed: "", cancelled: "red", abandoned: "red" };
 
@@ -98,21 +99,22 @@ export function PointsTable({ rows }: { rows: TableItem[] }) {
   let rank = 0;
   const ranks = rows.map((r, i) => { const p = rows[i - 1]; if (!p || p.points !== r.points || p.won !== r.won) rank = i + 1; return rank; });
   return (
-    <section className="card sr-table">
-      <div className="sr-table-head"><b>Points table</b><small>Win 2 · tie or no result 1</small></div>
+    <section className="sr-table">
+      <WideTable keep={2} bar={<div className="sr-table-head"><b className="gt-title">Points table</b><small>Win 2 · tie or no result 1</small></div>}
+        foot="A win is 2 points, a tie or no result 1 point each. A level series is shown as drawn: the app never forces a winner.">
       <table className="board" aria-label="Points table">
-        <thead><tr><td className="muted small">#</td><td className="muted small">Team</td><td className="muted small">P</td><td className="muted small">W</td><td className="muted small">L</td><td className="muted small">T</td><td className="muted small">Pts</td></tr></thead>
+        <thead><tr>{["#", "Team", "P", "W", "L", "T", "Pts"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.name} className={r.mine ? "me" : undefined}>
               <td>{ranks[i]}</td>
-              <td><span className="sr-trow"><SideBadge name={r.name} mine={r.mine} size="sm" /><b>{r.name}</b></span></td>
+              <td><span className="sr-trow"><SideBadge name={r.name} mine={r.mine} size="sm" /><b className="gt-nm">{r.name}</b></span></td>
               <td>{r.played}</td><td>{r.won}</td><td>{r.lost}</td><td>{r.tied}</td><td><b>{r.points}</b></td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="muted small" style={{ margin: "6px 0 0" }}>A win is 2 points, a tie or no result 1 point each. A level series is shown as drawn: the app never forces a winner.</p>
+      </WideTable>
     </section>
   );
 }

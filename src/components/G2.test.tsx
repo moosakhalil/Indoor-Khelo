@@ -290,11 +290,11 @@ describe("Player numbers (Admin)", () => {
     const { container } = wrap(<CnNumbers communityId={CID} communityName="KICC" members={people} meId="u4" />);
     const rows = Array.from(container.querySelectorAll("tbody tr"));
     expect(Array.from(container.querySelectorAll("thead th")).map((th) => th.textContent)).toEqual(["No", "Name", "Actions"]);
-    expect(rows[0]!.textContent).toContain("Moiz A.");
+    expect(rows[0]!.textContent).toContain("Moiz Abbasi");
     expect(rows[0]!.textContent).toContain("No number");
     expect(rows[0]!.textContent).toContain("Has not picked a number yet");
     expect(rows[0]!.querySelector("svg.shirt")?.getAttribute("aria-label")).toBe("No player number");
-    expect(rows[1]!.textContent).toContain("Zain M.");
+    expect(rows[1]!.textContent).toContain("Zain M");
     expect(rows[1]!.querySelector("svg.shirt")?.getAttribute("aria-label")).toBe("Player number 3");
     expect(screen.getByRole("link", { name: "Open Ali Raza" }).closest("tr")!.className).toBe("me");
     expect(container.textContent).toContain("4 of 99 members, 3 with a number");
@@ -311,7 +311,7 @@ describe("Player numbers (Admin)", () => {
     expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(screen.getByText("1 of 4 members").getAttribute("role")).toBe("status");
     fireEvent.change(box, { target: { value: "7" } });
-    expect(container.querySelector("tbody tr")?.textContent).toContain("Ali R.");
+    expect(container.querySelector("tbody tr")?.textContent).toContain("Ali Raza");
     fireEvent.change(box, { target: { value: "zzz" } });
     expect(screen.getByText(/No one matches/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));

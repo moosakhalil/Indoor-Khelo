@@ -9,6 +9,7 @@ import { pfDate } from "@/components/PfParts";
 import { Abbr, FigList, FigRow } from "@/components/R6Fig";
 import TabRow from "@/components/TabRow";
 import WideTable from "@/components/WideTable";
+import { AwardIcon } from "@/components/AwardIcons";
 import { fmt, type Career, type MatchLine } from "@/lib/career";
 import { oversText } from "@/lib/engine/engine";
 import "./pf.css";
@@ -55,14 +56,14 @@ const dayText = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
  * One match per row, newest first: number, date, opponent and result, then the figures. The date stays still while the
  * figures swipe. `show` hides the other discipline; `form` is the shorter table under the form chart.
  */
-export function MatchTable({ lines, numbered, communityId, show = "all", form, label }: {
+export function MatchTable({ lines, numbered, communityId, show = "all", form, label, bar }: {
   lines: MatchLine[]; /** Every match of the player, oldest first: the number in the first column. */ numbered: MatchLine[];
-  communityId: string; show?: "all" | "bat" | "bowl"; form?: boolean; label: string;
+  communityId: string; show?: "all" | "bat" | "bowl"; form?: boolean; label: string; bar?: React.ReactNode;
 }) {
   if (!lines.length) return null;
   const bat = show !== "bowl", bowl = show !== "bat" && !form;
   return (
-    <WideTable className="r6-tbl r6-log">
+    <WideTable className="r6-tbl r6-log" keep={2} bar={bar}>
       <table aria-label={label}>
         <thead><tr><th scope="col">#</th><th scope="col">Date</th><th scope="col">Against</th>{bat && <th scope="col">Bat</th>}{bowl && <th scope="col">Bowl</th>}{!form && <th scope="col"><Abbr short="Ct" full="Catches" /></th>}<th scope="col"><Abbr short="No." full="Shirt number worn" /></th><th scope="col"><Abbr short="Pts" full="Player of the Match points" /></th></tr></thead>
         <tbody>
@@ -82,7 +83,7 @@ export function MatchTable({ lines, numbered, communityId, show = "all", form, l
                 {bowl && <td>{l.bowl.length ? l.bowl.map((x) => `${x.wickets}/${x.runs}`).join(", ") : <span title="did not bowl">–</span>}</td>}
                 {!form && <td>{catches > 0 ? catches : "–"}</td>}
                 <td title={l.numberUsed !== null ? `wore #${l.numberUsed}` : undefined}>{l.numberUsed ?? "–"}</td>
-                <td>{l.points}{l.pom && <span className="r6-star" title="Player of the Match"><span aria-hidden="true"> ★</span><span className="r6-sr"> Player of the Match</span></span>}</td>
+                <td>{l.points}{l.pom && <> <AwardIcon kind="match" count={1} /></>}</td>
               </tr>
             );
           })}
@@ -162,18 +163,15 @@ export default function PlayerStats({ c, lines, tab, base, linesFilter, communit
       {tab === "overview" && (
         <>
           <h2 className={title === "Career in this community" ? "pf-career r6-sr" : "pf-career"}>{title}</h2>
-          <Sec title="Batting" />
-          <FigRow label="Batting" items={[{ label: <Abbr short="M" full="Matches" />, value: c.matches }, { label: <Abbr short="R" full="Runs" />, value: b.runs }, { label: "Avg", value: avg }, { label: "SR", value: n1(b.strikeRate) }, { label: "HS", value: highest }]} />
-          <Sec title="Bowling" />
-          <FigRow label="Bowling" items={[{ label: <Abbr short="O" full="Overs" />, value: oversText(w.balls, bpo) }, { label: <Abbr short="W" full="Wickets" />, value: w.wickets }, { label: "Econ", value: n2(w.economy) }, { label: "Avg", value: n2(w.average) }, { label: "Best", value: best }]} />
+          <FigRow bar={<Sec title="Batting" />} label="Batting" items={[{ label: <Abbr short="M" full="Matches" />, value: c.matches }, { label: <Abbr short="R" full="Runs" />, value: b.runs }, { label: "Avg", value: avg }, { label: "SR", value: n1(b.strikeRate) }, { label: "HS", value: highest }]} />
+          <FigRow bar={<Sec title="Bowling" />} label="Bowling" items={[{ label: <Abbr short="O" full="Overs" />, value: oversText(w.balls, bpo) }, { label: <Abbr short="W" full="Wickets" />, value: w.wickets }, { label: "Econ", value: n2(w.economy) }, { label: "Avg", value: n2(w.average) }, { label: "Best", value: best }]} />
           <Strip label="Matches and awards" items={[[c.record.won, "Matches won"], [c.awards.count, "Player of Match"], [c.awards.points, "Award points"]]} />
           <PomBlock c={c} lines={lines} communityId={communityId} />
           <Fold title="Results">
             <FigRow label="Results" items={[{ label: "Won", value: c.record.won }, { label: "Lost", value: c.record.lost }, { label: "Tied", value: c.record.tied }, { label: "Win %", value: pct(c.record.winPercent) }]} />
           </Fold>
           {b.last5.length > 0 && <Fold title={`Last ${b.last5.length} innings`}><Last5 items={b.last5} /></Fold>}
-          <Sec title="Recent matches"><Link href={link("matches")}>All matches</Link></Sec>
-          <MatchTable label="Recent matches" lines={newest.slice(0, 5)} numbered={lines} communityId={communityId} />
+          <MatchTable bar={<Sec title="Recent matches"><Link href={link("matches")}>All matches</Link></Sec>} label="Recent matches" lines={newest.slice(0, 5)} numbered={lines} communityId={communityId} />
           <p className="r6-key">{RESULTS_KEY}</p>
         </>
       )}
@@ -188,8 +186,7 @@ export default function PlayerStats({ c, lines, tab, base, linesFilter, communit
             { label: "Balls per boundary", value: n1(b.ballsPerBoundary) }, { label: "Runs on free hits", value: b.freeHitRuns }, { label: "Scores of 30 or more", value: b.thirties }, { label: "Ducks", value: b.ducks }, { label: "Golden ducks", value: b.goldenDucks },
             ...(b.bestPartnership ? [{ label: "Best partnership", value: `${b.bestPartnership.runs} runs · ${b.bestPartnership.balls} balls with ${b.bestPartnership.withName}` }] : []),
           ]} />
-          <Sec title="How out" />
-          <FigList label="How out" head={["How", "Times"]} items={([["Not out", "not_out"], ["Bowled", "bowled"], ["Caught", "caught"], ["LBW", "lbw"], ["Stumped", "stumped"], ["Hit wicket", "hit_wicket"], ["Run out", "run_out"], ["Retired out", "retired_out"]] as const).map(([label, k]) => ({ label, value: b.howOut[k] ?? 0 }))} />
+          <FigList bar={<Sec title="How out" />} label="How out" head={["How", "Times"]} items={([["Not out", "not_out"], ["Bowled", "bowled"], ["Caught", "caught"], ["LBW", "lbw"], ["Stumped", "stumped"], ["Hit wicket", "hit_wicket"], ["Run out", "run_out"], ["Retired out", "retired_out"]] as const).map(([label, k]) => ({ label, value: b.howOut[k] ?? 0 }))} />
           <Fold title="How the runs were scored">
             <div className="stackedbar" role="img" aria-label={`Run mix: ${mix.map(([, l, v]) => `${l} ${v}`).join(", ")}`}>
               {mix.map(([k, , v]) => <span key={k} className={`seg ${k}`} style={{ flexGrow: v || 0 }} />)}
@@ -211,8 +208,7 @@ export default function PlayerStats({ c, lines, tab, base, linesFilter, communit
             { label: "Wides", value: w.wides }, { label: "No balls", value: w.noballs }, { label: "Free hits given", value: w.freeHits }, { label: "Maidens", value: w.maidens },
             { label: "2+ wickets", value: w.twoWicketHauls }, { label: "3+ wickets", value: w.threeWicketHauls }, { label: "Hat-tricks", value: w.hatTricks },
           ]} />
-          <Sec title="Wickets by type" />
-          <FigList label="Wickets by type" head={["Type", "Wickets"]} items={[
+          <FigList bar={<Sec title="Wickets by type" />} label="Wickets by type" head={["Type", "Wickets"]} items={[
             { label: "Bowled", value: w.byType.bowled }, { label: "Caught", value: w.byType.caught }, { label: "Caught & bowled", value: w.byType.caughtBowled }, { label: "LBW", value: w.byType.lbw }, { label: "Stumped", value: w.byType.stumped }, { label: "Hit wicket", value: w.byType.hit_wicket },
           ]} />
           {w.dotPercent !== null && (

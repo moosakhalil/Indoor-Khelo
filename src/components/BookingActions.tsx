@@ -161,13 +161,12 @@ const STATUS_SHORT: Record<MemberStatus, string> = { unpaid: "Unpaid", pending: 
 
 /** Shirt, name, paid and status. The status (with its plus) records a payment for that person; a cancelled booking shows the word only. */
 export function PeopleTable({ communityId, meId, people, closed }: { communityId: string; meId: string; people: PersonRow[]; closed: boolean }) {
-  const short = shortUnique(people.map((p) => p.name), shortName);
   return (
-    <WideTable className="pay-people">
+    <WideTable className="pay-people" keep={2} bar={<h2>Who shares the cost</h2>}>
       <table className="pay-people-t" aria-label="Who shares the cost">
         <thead><tr><th scope="col"><span className="pb-sr">Shirt</span></th><th scope="col">Name</th><th scope="col">Paid</th><th scope="col">Status</th></tr></thead>
         <tbody>
-          {people.map((p, i) => {
+          {people.map((p) => {
             const me = p.userId === meId;
             const word = STATUS_SHORT[p.status];
             return (
@@ -175,8 +174,8 @@ export function PeopleTable({ communityId, meId, people, closed }: { communityId
                 <td><Shirt number={p.number} size="small" label={p.guest ? "Guest, no player number" : undefined} /></td>
                 <td>
                   {p.userId && !p.guest
-                    ? <Link href={`/c/${communityId}/players/${p.userId}`} className="pay-name" title={p.name} aria-label={me ? `${p.name} (you)` : p.name}>{short[i]}</Link>
-                    : <span title={p.name}>{short[i]}{p.guest ? " (guest)" : ""}</span>}
+                    ? <Link href={`/c/${communityId}/players/${p.userId}`} className="pay-name" aria-label={me ? `${p.name} (you)` : p.name}><span className="gt-nm">{p.name}</span></Link>
+                    : <span className="gt-nm">{p.name}{p.guest ? " (guest)" : ""}</span>}
                 </td>
                 <td>{amountText(Math.max(0, p.net))}</td>
                 <td>

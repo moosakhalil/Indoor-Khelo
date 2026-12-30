@@ -68,13 +68,12 @@ export function StreakTable({ streaks }: { streaks: { team: string; length: numb
   if (streaks.length < 2) return null;
   return (
     <section className="stack">
-      <h2 className="rec-h">Unbeaten runs by team</h2>
-      <WideTable className="rec">
+      <WideTable className="rec" keep={2} bar={<h2 className="rec-h">Unbeaten runs by team</h2>}>
         <table aria-label="Unbeaten runs by team">
           <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Longest</th><th scope="col">Now</th></tr></thead>
           <tbody>
             {streaks.map((s, i) => (
-              <tr key={s.team}><td>{i + 1}</td><th scope="row"><span className="st-who"><TeamBadge name={s.team} size="sm" />{s.team}</span></th><td className="st-main">{s.length}</td><td>{s.now}</td></tr>
+              <tr key={s.team}><td>{i + 1}</td><th scope="row"><span className="st-who"><TeamBadge name={s.team} size="sm" /><span className="gt-nm">{s.team}</span></span></th><td className="st-main">{s.length}</td><td>{s.now}</td></tr>
             ))}
           </tbody>
         </table>
@@ -114,9 +113,8 @@ export function PairTable({ rows, communityId, numberOf, zone = "UTC" }: { rows:
 export function BowlCard({ rows, title, communityId, numberOf }: { rows: OverBowlRow[]; title: string; communityId: string; numberOf: NumberOf }) {
   return (
     <section className="stack">
-      <h2 className="rec-h">{title}</h2>
-      {rows.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No bowling by members yet.</p> : (
-        <WideTable className="st">
+      {rows.length === 0 ? <><h2 className="rec-h">{title}</h2><p className="muted small" style={{ margin: 0 }}>No bowling by members yet.</p></> : (
+        <WideTable className="st" keep={2} bar={<h2 className="rec-h">{title}</h2>}>
           <table aria-label={title}>
             <thead><tr><th scope="col">#</th><th scope="col">Bowler</th><th scope="col">Balls</th><th scope="col">Runs</th><th scope="col">Wkts</th><th scope="col">Econ</th></tr></thead>
             <tbody>
@@ -126,7 +124,7 @@ export function BowlCard({ rows, title, communityId, numberOf }: { rows: OverBow
                   <td>
                     <span className="st-who">
                       <Shirt number={numberOf(r.userId)} size="small" />
-                      <span><Name communityId={communityId} userId={r.userId} name={r.name} />{!r.ranked && <small>needs {BOWL_BY_OVER_MIN_BALLS} balls to be ranked</small>}</span>
+                      <span><span className="gt-nm"><Name communityId={communityId} userId={r.userId} name={r.name} /></span>{!r.ranked && <small>needs {BOWL_BY_OVER_MIN_BALLS} balls to be ranked</small>}</span>
                     </span>
                   </td>
                   <td>{r.balls}</td><td>{r.runs}</td><td>{r.wickets}</td><td className="st-main">{r.economy === null ? "–" : r.economy.toFixed(2)}</td>

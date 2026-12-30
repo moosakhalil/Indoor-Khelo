@@ -4,7 +4,7 @@ import SectionTabs from "@/components/SectionTabs";
 import { FilterSheet } from "@/components/LeaderboardClient";
 import StandingsTable, { type StandingsPerson } from "@/components/StandingsTable";
 import { MonthSoFarCard } from "@/components/MonthParts";
-import { monthKey, monthTables } from "@/lib/monthAward";
+import { monthKey, monthTables, monthsWonBy } from "@/lib/monthAward";
 import { ActiveFilters, GroupTabs, OrderChip, RankCardView, RuleNote, StatChips } from "@/components/LeaderboardParts";
 import { GROUPS, STATS, TIE_TEXT, buildBoard, careerOf, fmt, type Career } from "@/lib/career";
 import { seriesAwardCounts } from "@/lib/seriesCounts";
@@ -49,7 +49,7 @@ export default async function LeaderboardPage({ params, searchParams }: { params
   const entrants = members.map((m) => {
     const base = (careers.get(m.user_id) ?? empty) as Career;
     const career: Career = { ...base, awards: { ...base.awards, series: seriesWins.get(m.user_id) ?? 0 } };
-    people.set(m.user_id, { career, role: roleLabel(m.playing_role) ?? "Player" });
+    people.set(m.user_id, { career, role: roleLabel(m.playing_role) ?? "Player", months: monthsWonBy(months, m.user_id, nowKey) });
     return { userId: m.user_id, name: m.name, number: m.player_number, career };
   });
   const rows = buildBoard(entrants, def, flip);
@@ -88,11 +88,11 @@ export default async function LeaderboardPage({ params, searchParams }: { params
           </div>
         )}
 
-        <StandingsTable communityId={id} rows={rows} def={def} flip={flip} filters={filters} meId={user.id} people={people} hasData={!noData} />
+        <StandingsTable communityId={id} rows={rows} def={def} flip={flip} filters={filters} meId={user.id} people={people} hasData={!noData} nowKey={nowKey} />
         <details className="st-help">
           <summary>How ranking works</summary>
           <RuleNote def={def} />
-          <p>{TIE_TEXT[group]} Gold, silver and bronze mark the top three. ★ PoM: Player of the Match. PoS: Player of the Series.</p>
+          <p>{TIE_TEXT[group]} Gold, silver and bronze medals mark the top three. The trophies beside a name are Player of the Match, Month and Series awards.</p>
           {!noData && <p>{ranked.length} ranked of {rows.length}. Tap a column heading to rank by it.</p>}
         </details>
       </div>

@@ -21,6 +21,7 @@ import { getTeam, listSquad, listTeams, teamsOfPlayer } from "@/lib/teams";
 import { RESULT_LETTER, RESULT_WORD } from "@/lib/teamList";
 import { getZone } from "@/lib/zone";
 import { PLAYING_ROLES, labelOf, ordinal } from "@/lib/validation";
+import WideTable from "@/components/WideTable";
 import "@/components/b4.css";
 import "@/components/home.css";
 import "@/components/ts6.css";
@@ -86,15 +87,14 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
       </section>
       {rec.headToHead.length > 0 && (
         <>
-          <Sec title="Head to head" />
-          <div className="ts-table one">
+          <WideTable className="ts-table one" keep={1} bar={<Sec title="Head to head" />}>
             <table aria-label="Head to head">
               <thead><tr><th scope="col">Against</th><th scope="col">P</th><th scope="col">W</th><th scope="col">L</th><th scope="col">T</th></tr></thead>
               <tbody>
                 {rec.headToHead.map((h) => <tr key={h.opponent}><td>{h.opponent}</td><td>{h.played}</td><td><b>{h.won}</b></td><td>{h.lost}</td><td>{h.tied}</td></tr>)}
               </tbody>
             </table>
-          </div>
+          </WideTable>
           <Fold title="Highest and lowest against each team">
             {rec.headToHead.filter((h) => h.highestFor !== null).map((h) => (
               <p key={h.opponent} className="muted small"><b>v {h.opponent}:</b> this team scored: highest {h.highestFor}, lowest {h.lowestFor}. {h.opponent} scored: highest {h.highestAgainst}, lowest {h.lowestAgainst}.</p>
@@ -104,21 +104,20 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
       )}
       {who.length > 0 && (
         <>
-          <Sec title="Player contributions" />
-          <div className="ts-table">
+          <WideTable className="ts-table" keep={2} bar={<Sec title="Player contributions" />}>
             <table aria-label="Player contributions">
               <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">M</th><th scope="col">Runs</th><th scope="col">Wkts</th></tr></thead>
               <tbody>
                 {who.slice(0, 8).map((w) => (
                   <tr key={`${w.userId ?? w.name}`}>
                     <td><Shirt number={w.userId ? numberOf.get(w.userId) ?? null : null} size="small" /></td>
-                    <td>{w.userId ? <Link href={`/c/${id}/players/${w.userId}`}>{w.name}</Link> : <>{w.name} <small className="muted">(guest)</small></>}</td>
+                    <td><span className="gt-nm">{w.userId ? <Link href={`/c/${id}/players/${w.userId}`}>{w.name}</Link> : <>{w.name} <small className="muted">(guest)</small></>}</span></td>
                     <td>{w.matches}</td><td>{w.runs}</td><td>{w.wickets}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </WideTable>
         </>
       )}
     </div>

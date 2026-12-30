@@ -13,9 +13,8 @@
 .st-you { font-style: normal; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--gold-text); }
 .st-main { font-weight: 800; }
 .st tr.dim td { color: var(--mute); }
-.st-medal { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; font-weight: 800; font-size: 0.8rem; color: #14120a; border: 1.5px solid rgba(0, 0, 0, 0.45); }
-.st-medal.m1 { background: #f5c542; } .st-medal.m2 { background: #cbd3dc; } .st-medal.m3 { background: #e09a64; }
-.st tr.me .st-medal { border: 2px solid #14120a; box-shadow: 0 0 0 1.5px #fff; }
+.st-medal { display: inline-block; width: 25px; height: 30px; vertical-align: middle; }
+.st-medal svg { display: block; width: 25px; height: 30px; }
 .aw-row { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .aw { display: inline-block; padding: 0 6px; border-radius: 99px; background: #6d3fd1; color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.55; white-space: nowrap; }
 .aw.series { background: #0b7275; }
@@ -130,3 +129,12 @@
 .st-name:has(+ .st-you) { display: inline; }
 .st-you { white-space: nowrap; }
 .rec th[scope="row"] { white-space: normal; overflow-wrap: break-word; }
+/* how wide the first fixed column is, so the name can sit right after it */
+.st.wt { --gt-c1: 38px; }
+.st.duel.wt { --gt-c1: 36px; }
+.st.duel .gt-nm { max-width: 6rem; }
+.st-role { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.st-role .gt-awards { margin-top: 0; }
+/* a set width for the name, so a long name takes two lines, not one line for each word */
+.st.wt:not(.duel) td .st-who > span:last-child { width: 7.9rem; max-width: 7.9rem; }
+.st.wt:not(.duel) td .st-who .st-name { max-width: 100%; }

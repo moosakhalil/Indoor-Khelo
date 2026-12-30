@@ -1,11 +1,11 @@
 // The standings as one plain table: rank (gold, silver, bronze for the top three), shirt, name, then every figure of the
 // group, with the ranked figure first. Tap a column heading to rank by it; tap it again to turn the order round.
 import Link from "next/link";
-import { AwardTags } from "@/components/Awards";
+import { AwardIcons, AwardKey } from "@/components/AwardIcons";
 import { lbHref, type LbFilters } from "@/components/LeaderboardParts";
 import Shirt from "@/components/Shirt";
 import WideTable from "@/components/WideTable";
-import { STATS, fmt, type BoardRow, type Career, type StatDef } from "@/lib/career";
+import { GROUPS, STATS, fmt, type BoardRow, type Career, type StatDef } from "@/lib/career";
 import "./ld.css";
 import "./standings.css";
 
@@ -36,15 +36,27 @@ const cell = (s: StatDef, c: Career): string => {
 export const medalFor = (r: BoardRow, def: StatDef, flip: boolean): 1 | 2 | 3 | null =>
   !flip && r.ranked && r.rank !== null && r.rank <= 3 && (def.lowerIsBetter || (r.value ?? 0) > 0) ? (r.rank as 1 | 2 | 3) : null;
 
-export type StandingsPerson = { career: Career; role: string };
+export type StandingsPerson = { career: Career; role: string; /** Finished months won, newest first. */ months?: string[] };
 
-export default function StandingsTable({ communityId, rows, def, flip, filters, meId, people, hasData }: {
-  communityId: string; rows: BoardRow[]; def: StatDef; flip: boolean; filters: LbFilters; meId: string; people: Map<string, StandingsPerson>; hasData: boolean;
+const METAL = ["#f5c542", "#c3ccd7", "#d98c52"];
+/** A medal on its ribbon, for the top three. The words are on the span around it. */
+const Medal = ({ place, rank }: { place: 1 | 2 | 3; rank: number }) => (
+  <svg viewBox="0 0 28 34" aria-hidden="true">
+    <path d="M5 0h7l5 13h-7z" fill="#2a5bd7" /><path d="M23 0h-7l-5 13h7z" fill="#d6393e" />
+    <circle cx="14" cy="22" r="11.5" fill={METAL[place - 1]} />
+    <circle cx="14" cy="22" r="8.4" fill="none" stroke="#fff" strokeOpacity=".65" />
+    <path d="M4.6 18.4A10.6 10.6 0 0 1 23.4 18.4C18 21.4 10 21.4 4.6 18.4Z" fill="#fff" fillOpacity=".38" />
+    <text x="14" y="26.6" textAnchor="middle" fontWeight="800" fontSize="13" fill="#1b1408">{rank}</text>
+  </svg>
+);
+
+export default function StandingsTable({ communityId, rows, def, flip, filters, meId, people, hasData, nowKey = "" }: {
+  communityId: string; rows: BoardRow[]; def: StatDef; flip: boolean; filters: LbFilters; meId: string; people: Map<string, StandingsPerson>; hasData: boolean; nowKey?: string;
 }) {
   const columns = [def, ...STATS.filter((s) => s.group === def.group && s.key !== def.key)];
   const lowFirst = (def.lowerIsBetter ?? false) !== flip;
   return (
-    <WideTable className="st">
+    <WideTable className="st" keep={2} bar={<><h2>{GROUPS.find((g) => g.key === def.group)?.label}</h2><small>Tap a heading to rank</small></>} foot={<AwardKey />}>
       <table aria-label={`${def.label} standings`}>
         <thead>
           <tr>
@@ -70,9 +82,9 @@ export default function StandingsTable({ communityId, rows, def, flip, filters, 
             const medal = hasData ? medalFor(r, def, flip) : null;
             const rank = hasData && r.rank !== null ? r.rank : null;
             return (
-              <tr key={r.userId} className={`${me ? "me" : ""}${r.ranked ? "" : " dim"}`.trim() || undefined}>
+              <tr key={r.userId} className={[me && "me", !r.ranked && "dim", medal && `r${medal}`].filter(Boolean).join(" ") || undefined}>
                 <td>
-                  {rank === null ? <span aria-label="Not ranked">–</span> : medal ? <span className={`st-medal m${medal}`} aria-label={`Rank ${rank}, ${["gold", "silver", "bronze"][medal - 1]}${r.tied ? ", tied" : ""}`}>{rank}</span> : <span aria-label={`Rank ${rank}${r.tied ? ", tied" : ""}`}>{rank}{r.tied ? "=" : ""}</span>}
+                  {rank === null ? <span aria-label="Not ranked">–</span> : medal ? <span className={`st-medal m${medal}`} aria-label={`Rank ${rank}, ${["gold", "silver", "bronze"][medal - 1]}${r.tied ? ", tied" : ""}`}><Medal place={medal} rank={rank} /></span> : <span aria-label={`Rank ${rank}${r.tied ? ", tied" : ""}`}>{rank}{r.tied ? "=" : ""}</span>}
                 </td>
                 <td>
                   <span className="st-who">
@@ -80,8 +92,10 @@ export default function StandingsTable({ communityId, rows, def, flip, filters, 
                     <span>
                       <Link href={`/c/${communityId}/players/${r.userId}`} className="pl st-name">{r.name}</Link>
                       {me && <i className="st-you"> you</i>}
-                      <small>{!r.ranked && r.note ? r.note : person.role}</small>
-                      <AwardTags pom={person.career.awards.count} series={person.career.awards.series} />
+                      <span className="st-role">
+                        <small>{!r.ranked && r.note ? r.note : person.role}</small>
+                        <AwardIcons pom={person.career.awards.count} series={person.career.awards.series} months={person.months} nowKey={nowKey} />
+                      </span>
                     </span>
                   </span>
                 </td>

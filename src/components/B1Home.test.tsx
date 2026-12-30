@@ -157,7 +157,7 @@ describe("Home scenario 1: Admin, live match, unanswered next match, 3 requests,
     const top = screen.getByRole("region", { name: "Top scorers" });
     expect(within(top).getByRole("link", { name: "All stats" }).getAttribute("href")).toBe("/c/c1/leaderboard");
     expect(within(top).getByRole("link", { name: /Ali Raza/ }).getAttribute("href")).toBe("/c/c1/players/u1");
-    expect(top.querySelector("tr.me")!.textContent).toContain("Sara K. you");             // short name, "you" on the same line
+    expect(top.querySelector("tr.me")!.textContent).toContain("Sara Khan you");          // full name, "you" after it
     expect(top.querySelector("tr.me")!.textContent).toContain("–");
   });
   it("a player who has not played sees dashes for ranks, and no top scorers table when nobody has played", () => {

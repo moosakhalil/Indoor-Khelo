@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Strip } from "@/components/Dk";
 import { IconInfo, IconSwap } from "@/components/LdIcons";
 import { shortNames } from "@/components/R6Names";
+import "./glass-table.css";
 import type { CompareRow } from "@/lib/analytics";
 import { LOWER_IS_BETTER_KEYS, compareHref, compareScore, type QuickPick } from "@/lib/ldView";
 
@@ -29,8 +30,8 @@ export function QuickPicks({ communityId, picks }: { communityId: string; picks:
 export function CompareBoard({ rows, aName, bName, aMatches, bMatches, aHref, bHref, shareHref }: { rows: CompareRow[]; aName: string; bName: string; aMatches: number; bMatches: number; aHref?: string; bHref?: string; /** The comparison card to share. */ shareHref?: string }) {
   const short = shortNames([aName, bName]);
   const named = (name: string, href?: string) => (href
-    ? <Link href={href} className="pl ld-score-name" {...(short(name) === name ? {} : { "aria-label": name, title: name })}>{short(name)}</Link>
-    : <span title={name}>{short(name)}</span>);
+    ? <Link href={href} className="pl ld-score-name">{name}</Link>
+    : <span>{name}</span>);
   const s = compareScore(rows);
   const none = [aMatches === 0 ? aName : null, bMatches === 0 ? bName : null].filter((x): x is string => !!x);
   const groups = GROUPS.map((g) => ({ g, list: rows.filter((r) => r.group === g) })).filter((x) => x.list.length > 0);

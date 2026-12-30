@@ -7,7 +7,6 @@ import { resetNumberB3 } from "@/app/actionsB3";
 import CnIc from "@/components/CnIcons";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Fold } from "@/components/Dk";
-import { shortName } from "@/components/padInfo";
 import Shirt from "@/components/Shirt";
 import { useSnackbar } from "@/components/Snackbar";
 import WideTable from "@/components/WideTable";
@@ -86,7 +85,7 @@ export default function CnNumbers({ communityId, communityName, members, meId }:
       {rows.length === 0 ? (
         <p className="cn-none">No one matches. Search a name, or an exact number.</p>
       ) : (
-        <WideTable className="cm6-nums">
+        <WideTable className="cm6-nums" keep={2} bar={<><h2>All members</h2><small>{members.length} of 99</small></>}>
           <table aria-label={`All members (${members.length} of 99)`}>
             <thead><tr><th scope="col">No</th><th scope="col">Name</th><th scope="col">Actions</th></tr></thead>
             <tbody>
@@ -96,7 +95,7 @@ export default function CnNumbers({ communityId, communityName, members, meId }:
                   <tr key={m.user_id} className={m.user_id === meId ? "me" : undefined}>
                     <td><Shirt number={m.player_number} size="small" /></td>
                     <td>
-                      <Link href={`/c/${communityId}/players/${m.user_id}`} className="cm6-link cm6-name" title={m.name} aria-label={`Open ${m.name}`}>{shortName(m.name)}</Link>
+                      <Link href={`/c/${communityId}/players/${m.user_id}`} className="cm6-link cm6-name" aria-label={`Open ${m.name}`}><span className="gt-nm">{m.name}</span></Link>
                       {m.user_id === meId && <span className="cm6-sr"> (you)</span>}
                       {none && <span className="cm6-under"><span className="cn-badge orange">No number</span> Has not picked a number yet</span>}
                     </td>

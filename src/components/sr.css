@@ -284,3 +284,4 @@
 .sr-players .board tbody tr:last-child > * { border-bottom: 0; }
 .sr-players .board tr.me th { background: rgba(245, 200, 75, 0.1); }
 .sr-prow { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.sr-table .board th { padding: 7px 3px; text-align: center; font-size: 0.75rem; color: var(--mute); text-transform: uppercase; }

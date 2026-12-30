@@ -87,3 +87,4 @@ button.cm6-act:disabled b { color: var(--mute); }
 .cm6-succ { display: flex; align-items: center; gap: 10px; }
 .cm6-succ > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cm6-succ .btn { flex: 0 0 auto; }
+.cm6-members.wt, .cm6-nums.wt { --gt-c1: 44px; }

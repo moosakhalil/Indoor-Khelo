@@ -9,6 +9,7 @@ import { IconPlus, IconSearch, IconUsers } from "@/components/B4Icons";
 import { Fold, Sec } from "@/components/Dk";
 import TeamBadge from "@/components/TeamBadge";
 import TeamDeleteDialog from "@/components/TeamDeleteDialog";
+import WideTable from "@/components/WideTable";
 import {
   MIN_PLAYERS, RESULT_LETTER, RESULT_WORD, filterTeams, leadersText, matchesText, playersText, sortTeams,
   type TableRow, type TeamItem,
@@ -71,22 +72,21 @@ export function TeamTable({ communityId, rows, placeholder }: { communityId: str
   }
   return (
     <>
-      <Sec title="Table" />
-      <div className="ts-table">
+      <WideTable className="ts-table" keep={2} bar={<Sec title="Table" />}>
         <table aria-label="Team table">
           <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">W</th><th scope="col">L</th><th scope="col">T</th><th scope="col">Win%</th><th scope="col">Runs</th></tr></thead>
           <tbody>
             {rows.map((t) => (
               <tr key={t.id} className={t.mine ? "me" : undefined}>
                 <td>{t.rank}</td>
-                <td><Link href={`/c/${communityId}/teams/${t.id}`}>{t.name}</Link>{t.mine && <span className="ld-sr"> (your team)</span>}</td>
+                <td><span className="gt-nm"><Link href={`/c/${communityId}/teams/${t.id}`}>{t.name}</Link></span>{t.mine && <span className="ld-sr"> (your team)</span>}</td>
                 <td>{t.played}</td><td><b>{t.won}</b></td><td>{t.lost}</td><td>{t.tied}</td>
                 <td>{t.winPercent === null ? "–" : `${t.winPercent.toFixed(0)}%`}</td><td>{t.totalRuns}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
     </>
   );
 }

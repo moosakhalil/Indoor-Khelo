@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { FormView } from "@/components/FormCard";
 import { FormBars } from "@/components/AnalyticsParts";
 import { IconChart, IconDown, IconInfo, IconMinus, IconUp } from "@/components/LdIcons";
-import { ShortLink, You, shortNames } from "@/components/R6Names";
+import { You } from "@/components/R6Names";
 import Shirt from "@/components/Shirt";
 import WideTable from "@/components/WideTable";
 import "./standings.css";
@@ -191,10 +191,9 @@ export function DuelCard({ rows, kind, communityId, title, numberOf, meId, help 
   /** The duel card for this table; the button appears once some duel has had enough balls. */
   shareHref?: string;
 }) {
-  const short = shortNames(rows.map((d) => d.name));
   return (
     <section className="ld-duel">
-      <h2 className="r6-sec" aria-label={title}>{kind === "bat" ? "Batting against" : "Bowling to"}</h2>
+      {!rows.length && <h2 className="r6-sec" aria-label={title}>{kind === "bat" ? "Batting against" : "Bowling to"}</h2>}
       {!rows.length ? (
         <div className="ld-empty dashed inner">
           <span className="ld-empty-ic" aria-hidden="true"><IconChart size={26} /></span>
@@ -202,14 +201,14 @@ export function DuelCard({ rows, kind, communityId, title, numberOf, meId, help 
           <small className="muted">{kind === "bat" ? "Bowlers appear after this player has faced them in a finished match." : "Batters appear after this player has bowled to them in a finished match."}</small>
         </div>
       ) : (
-        <WideTable className="st duel">
+        <WideTable className="st duel" keep={2} bar={<h2 className="r6-sec" aria-label={title}>{kind === "bat" ? "Batting against" : "Bowling to"}</h2>}>
           <table aria-label={kind === "bat" ? "Batter against each bowler" : "Bowler against each batter"}>
             <thead><tr><th scope="col"><span className="ld-sr">Number</span></th><th scope="col">{kind === "bat" ? "Bowler" : "Batter"}</th><th scope="col">B</th><th scope="col">R</th><th scope="col">0s</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col">{kind === "bat" ? "Out" : "W"}</th><th scope="col">SR</th></tr></thead>
             <tbody>
               {rows.map((d) => (
                 <tr key={d.opponentUserId} className={d.opponentUserId === meId ? "me" : undefined}>
                   <td><Shirt number={numberOf(d.opponentUserId)} size="small" /></td>
-                  <th scope="row"><ShortLink href={`/c/${communityId}/players/${d.opponentUserId}`} className="st-name" name={d.name} short={short(d.name)} />{d.opponentUserId === meId && <You />}</th>
+                  <th scope="row"><span className="gt-nm"><Link href={`/c/${communityId}/players/${d.opponentUserId}`} className="pl st-name">{d.name}</Link>{d.opponentUserId === meId && <You />}</span></th>
                   <td>{d.balls}</td><td className="st-main">{d.runs}</td><td>{d.dots}</td><td>{d.fours}</td><td>{d.sixes}</td><td>{d.dismissals}</td>
                   <td>{d.strikeRate !== null && d.strikeRate > STRIKE_RATE_HIGHLIGHT ? <span className="ld-hot">{f1(d.strikeRate)}</span> : d.strikeRate === null ? "–" : f1(d.strikeRate)}</td>
                 </tr>

@@ -6,6 +6,7 @@ import PdfActions from "@/components/PdfActions";
 import { OversChart, WinView, WormView } from "@/components/ReportCharts";
 import { BallBubble, BallsView, InningsTabs, PomSheet, type BallRow, type InningsGroup } from "@/components/ReportClient";
 import { AwardTags } from "@/components/Awards";
+import { AwardIcons } from "@/components/AwardIcons";
 import { Strip } from "@/components/Dk";
 import { You, shortNames } from "@/components/R6Names";
 import RpIcon, { type RpIconName } from "@/components/RpIcons";
@@ -199,18 +200,17 @@ function Tiles({ m }: { m: MatchState }) {
 }
 
 /** A small table of players: rank, shirt and short name (opens the player) and the figures. */
-function PlayerTable({ m, communityId, matchId, label, who, head, rows, pom, meId }: Common & { label: string; who: string; head: string[]; rows: { id: string; cells: React.ReactNode[] }[]; pom?: ReadonlySet<string>; meId?: string | null }) {
+function PlayerTable({ m, communityId, matchId, label, who, head, rows, pom, meId, bar }: Common & { bar?: React.ReactNode; label: string; who: string; head: string[]; rows: { id: string; cells: React.ReactNode[] }[]; pom?: ReadonlySet<string>; meId?: string | null }) {
   if (!rows.length) return null;
-  const short = shortsOf(m);
   return (
-    <WideTable className="r6-tbl r6-lead">
+    <WideTable className="r6-tbl r6-lead" keep={2} bar={bar}>
       <table className="rp-tbl" aria-label={label}>
         <thead><tr><th scope="col">#</th><th scope="col">{who}</th>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.id} className={meId === r.id ? "me" : undefined}>
               <td>{i + 1}</td>
-              <td><div className="rp-who"><PlayerShirt m={m} id={r.id} communityId={communityId} /><span><b><PlayerName m={m} id={r.id} communityId={communityId} matchId={matchId} short={short} />{meId === r.id && <You />}</b>{pom?.has(r.id) && <AwardTags pom={1} series={0} />}</span></div></td>
+              <td><div className="rp-who"><PlayerShirt m={m} id={r.id} communityId={communityId} /><span className="gt-nm"><b><PlayerName m={m} id={r.id} communityId={communityId} matchId={matchId} />{meId === r.id && <You />}</b>{pom?.has(r.id) && <AwardIcons pom={1} series={0} />}</span></div></td>
               {r.cells.map((c, k) => <td key={k}>{c}</td>)}
             </tr>
           ))}
@@ -225,11 +225,9 @@ function Performers({ m, communityId, matchId, meId }: Common & { meId?: string 
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   return (
     <>
-      {f.topBatters.length > 0 && <h2 className="r6-sec">Top batters</h2>}
-      <PlayerTable m={m} communityId={communityId} matchId={matchId} meId={meId} label="Top batters" who="Batter" head={["R", "B"]}
+      <PlayerTable bar={<h2 className="r6-sec">Top batters</h2>} m={m} communityId={communityId} matchId={matchId} meId={meId} label="Top batters" who="Batter" head={["R", "B"]}
         rows={f.topBatters.map((p) => ({ id: p.entryId, cells: [<b key="r">{sum(p.bat.map((x) => x.runs))}</b>, sum(p.bat.map((x) => x.balls))] }))} />
-      {f.topBowlers.length > 0 && <h2 className="r6-sec">Top bowlers</h2>}
-      <PlayerTable m={m} communityId={communityId} matchId={matchId} meId={meId} label="Top bowlers" who="Bowler" head={["O", "R", "W"]}
+      <PlayerTable bar={<h2 className="r6-sec">Top bowlers</h2>} m={m} communityId={communityId} matchId={matchId} meId={meId} label="Top bowlers" who="Bowler" head={["O", "R", "W"]}
         rows={f.topBowlers.map((p) => ({ id: p.entryId, cells: [oversText(sum(p.bowl.map((x) => x.balls)), bpo), sum(p.bowl.map((x) => x.runs)), <b key="w">{sum(p.bowl.map((x) => x.wickets))}</b>] }))} />
     </>
   );
@@ -291,7 +289,7 @@ function InningsCard({ m, inn, communityId, matchId, pom, meId }: { m: MatchStat
         <div className="rp-inn-title"><b>{team}</b></div>
         <div className="rp-inn-score"><b className="score-num">{inn.runs}/{inn.wickets}</b> <small className="muted">{oversText(inn.legalBalls, bpo)} ov</small></div>
       </div>
-      <WideTable className="r6-tbl r6-card">
+      <WideTable className="r6-tbl r6-card" keep={1}>
         <table className="rp-tbl" aria-label={`${name} batting`}>
           <thead><tr><th scope="col">Batter</th><th scope="col">R</th><th scope="col">B</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col">0s</th><th scope="col">SR</th></tr></thead>
           <tbody>
@@ -300,7 +298,7 @@ function InningsCard({ m, inn, communityId, matchId, pom, meId }: { m: MatchStat
                 <td>
                   <div className="rp-who">
                     <PlayerShirt m={m} id={b.id} communityId={communityId} />
-                    <span><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} short={short} />{b.status === "batting" && <span className="rp-star" aria-hidden="true">*</span>}{meId === b.id && <You />}{pom.has(b.id) && <AwardTags pom={1} series={0} />}</b><small className="muted">{dismissalText(m, b)}</small></span>
+                    <span className="gt-nm"><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} />{b.status === "batting" && <span className="rp-star" aria-hidden="true">*</span>}{meId === b.id && <You />}{pom.has(b.id) && <AwardIcons pom={1} series={0} />}</b><small className="muted">{dismissalText(m, b)}</small></span>
                   </div>
                 </td>
                 <td className={b.runs >= 30 ? "hi" : undefined}><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{dots(b.id)}</td><td>{strikeRate(b).toFixed(1)}</td>
@@ -314,7 +312,7 @@ function InningsCard({ m, inn, communityId, matchId, pom, meId }: { m: MatchStat
       {inn.fow.length > 0 && (
         <p className="muted small rp-line">Fall of wickets: {inn.fow.map((w, i) => <span key={w.n}>{i > 0 && ", "}{w.n}-{w.runs} (<PlayerName m={m} id={w.player} communityId={communityId} matchId={matchId} short={short} />, {w.over})</span>)}</p>
       )}
-      <WideTable className="r6-tbl r6-lead r6-one">
+      <WideTable className="r6-tbl r6-lead r6-one" keep={1}>
         <table className="rp-tbl" aria-label={`${name} bowling`}>
           <thead><tr><th scope="col">Bowler</th><th scope="col">O</th><th scope="col">M</th><th scope="col">R</th><th scope="col">W</th>{stats && <><th scope="col">0s</th><th scope="col">4s</th><th scope="col">6s</th></>}<th scope="col">Econ</th></tr></thead>
           <tbody>
@@ -322,7 +320,7 @@ function InningsCard({ m, inn, communityId, matchId, pom, meId }: { m: MatchStat
               const g = given(b.id);
               return (
                 <tr key={b.id} className={meId === b.id ? "me" : undefined}>
-                  <td><div className="rp-who"><PlayerShirt m={m} id={b.id} communityId={communityId} /><span><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} short={short} />{meId === b.id && <You />}</b></span></div></td>
+                  <td><div className="rp-who"><PlayerShirt m={m} id={b.id} communityId={communityId} /><span className="gt-nm"><b><PlayerName m={m} id={b.id} communityId={communityId} matchId={matchId} />{meId === b.id && <You />}</b></span></div></td>
                   <td>{oversText(b.legalBalls, bpo)}</td><td>{b.maidens}</td><td>{b.runs}</td><td className={b.wickets > 0 ? "hi" : undefined}><b>{b.wickets}</b></td>
                   {stats && <><td>{g?.dots ?? "–"}</td><td>{g?.fours ?? "–"}</td><td>{g?.sixes ?? "–"}</td></>}
                   <td>{economy(b, bpo).toFixed(1)}</td>
@@ -431,7 +429,6 @@ export function BallsTab({ m, communityId, matchId }: Common & { matchId: string
 /* ---------- Over by over ---------- */
 export function OversTab({ m, communityId = null, matchId }: { m: MatchState; communityId?: string | null; matchId?: string }) {
   const all = oversSummary(m);
-  const short = shortsOf(m);
   const one = (inn: InningsState) => {
     let total = 0;
     const groups = ballGroups(m).find((g) => g.key === `i${inn.index}`)!;
@@ -439,7 +436,7 @@ export function OversTab({ m, communityId = null, matchId }: { m: MatchState; co
     return (
       <div className="stack">
         <OversChart team={side(m, inn.batting)} overs={overs} />
-        <WideTable className="r6-tbl r6-lead">
+        <WideTable className="r6-tbl r6-lead" keep={2}>
           <table className="rp-tbl rp-overtbl" aria-label={`Overs, ${inningsTab(m, inn)}`}>
             <thead><tr><th scope="col"><abbr title="Over">Ov</abbr></th><th scope="col">Bowler</th><th scope="col">R</th><th scope="col">W</th><th scope="col">Total</th><th scope="col">Balls</th></tr></thead>
             <tbody>
@@ -448,7 +445,7 @@ export function OversTab({ m, communityId = null, matchId }: { m: MatchState; co
                 const balls = groups.overs.find((g) => g.number === o.over + 1)?.balls ?? [];
                 return (
                   <tr key={o.over} aria-label={`Over ${o.over + 1}`}>
-                    <td>{o.over + 1}</td><td><PlayerName m={m} id={o.bowler} communityId={communityId} matchId={matchId} short={short} /></td><td><b>{o.runs}</b></td>
+                    <td>{o.over + 1}</td><td><span className="gt-nm"><PlayerName m={m} id={o.bowler} communityId={communityId} matchId={matchId} /></span></td><td><b>{o.runs}</b></td>
                     <td className={o.wickets ? "rp-wk" : undefined}>{o.wickets}</td><td>{total}</td>
                     <td><span className="rp-overballs">{balls.map((b) => <BallBubble key={b.id} b={b} />)}</span></td>
                   </tr>
@@ -484,14 +481,13 @@ export function StatsTab({ m, communityId, matchId, meId }: Common & { meId?: st
     };
   });
   const table = (label: string, rows: [string, keyof (typeof figures)[number]][]) => (
-    <WideTable className="r6-tbl">
+    <WideTable className="r6-tbl" keep={1}>
       <table className="rp-tbl rp-cmp" aria-label={label}>
         <thead><tr><th scope="col">Measure</th>{sides.map((s) => <th key={s} scope="col">{side(m, s)}</th>)}</tr></thead>
         <tbody>{rows.map(([name, key]) => <tr key={name}><td>{name}</td>{figures.map((x, i) => <td key={i}>{x[key]}</td>)}</tr>)}</tbody>
       </table>
     </WideTable>
   );
-  const short = shortsOf(m);
   return (
     <div className="stack">
       <Tiles m={m} />
@@ -509,7 +505,7 @@ export function StatsTab({ m, communityId, matchId, meId }: Common & { meId?: st
               {f.bestPartnerships.map((x, i) => (
                 <tr key={i}>
                   <td>{i + 1}</td>
-                  <td><PlayerName m={m} id={x.a} communityId={communityId} matchId={matchId} short={short} />{x.b && <> &amp; <PlayerName m={m} id={x.b} communityId={communityId} matchId={matchId} short={short} /></>}</td>
+                  <td><PlayerName m={m} id={x.a} communityId={communityId} matchId={matchId} />{x.b && <> &amp; <PlayerName m={m} id={x.b} communityId={communityId} matchId={matchId} /></>}</td>
                   <td><b>{x.runs}</b></td><td>{x.balls}</td>
                 </tr>
               ))}
@@ -550,7 +546,7 @@ function Correction({ c, tz, by }: { c: CorrectionRecord; tz?: string; by?: stri
       {c.ballText && <p className="rp-corr-ball"><b>{c.inningsLabel ? `${c.inningsLabel} · ` : ""}{c.ballText}</b></p>}
       {c.changes.length === 0 && <p className="rp-corr-ba"><span className="muted">Was</span> {c.before} <RpIcon name="swap" size={14} /> <span className="muted">Now</span> <b>{c.after}</b></p>}
       {(c.changes.length > 0 || c.scores.length > 0 || (c.resultBefore && c.resultAfter && c.resultBefore !== c.resultAfter) || c.pomBefore !== c.pomAfter) && (
-        <WideTable className="r6-tbl r6-wrap">
+        <WideTable className="r6-tbl r6-wrap" keep={1}>
           <table className="rp-tbl rp-corr-tbl" aria-label="What the correction changed">
             <thead><tr><th scope="col">Field</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
             <tbody>

@@ -9,6 +9,7 @@ import TeamBadge from "@/components/TeamBadge";
 import { IconRefresh } from "@/components/LvIcons";
 import PanelTabs from "@/components/PanelTabs";
 import Link from "next/link";
+import WideTable from "@/components/WideTable";
 import "./lv.css";
 
 const f1 = (n: number) => n.toFixed(1);
@@ -199,6 +200,7 @@ export function ScorecardView({ m, only, communityId }: {
               <span className="lv-sct"><small>{inn.superOver ? "Super over" : `Innings ${inn.index + 1}`}</small><b>{team}</b></span>
               <span className="lv-sctot"><b>{inn.runs}/{inn.wickets}</b><small>{oversText(inn.legalBalls, bpo)} ov · RR {f2(runRate(inn, bpo))}</small></span>
             </div>
+            <WideTable className="lv-box" keep={1}>
             <table className="lv-t" aria-label={`${name} batting`}>
               <thead><tr><th scope="col">Batter</th><th scope="col">R</th><th scope="col">B</th><th scope="col">4s</th><th scope="col">6s</th><th scope="col">SR</th></tr></thead>
               <tbody>
@@ -210,6 +212,7 @@ export function ScorecardView({ m, only, communityId }: {
                 ))}
               </tbody>
             </table>
+            </WideTable>
             <p className="lv-ext">
               <b>Extras {totalExtras(inn)}</b> (wides {inn.extras.wide}, no balls {inn.extras.noball}, byes {inn.extras.bye}, leg-byes {inn.extras.legbye}{inn.extras.penalty ? `, penalty ${inn.extras.penalty}` : ""})
               {dnb.length > 0 && <><br />Did not bat: {dnb.map((p) => p.name).join(", ")}</>}
@@ -220,6 +223,7 @@ export function ScorecardView({ m, only, communityId }: {
                 <ul className="lv-fow">{inn.fow.map((w) => <li key={w.n}><b>{w.n}-{w.runs}</b> {nameOf(m, w.player)} · {w.over} ov</li>)}</ul>
               </>
             )}
+            <WideTable className="lv-box" keep={1}>
             <table className="lv-t" aria-label={`${name} bowling`}>
               <thead><tr><th scope="col">Bowler</th><th scope="col">O</th><th scope="col">M</th><th scope="col">R</th><th scope="col">W</th><th scope="col">Econ</th></tr></thead>
               <tbody>
@@ -231,6 +235,7 @@ export function ScorecardView({ m, only, communityId }: {
                 ))}
               </tbody>
             </table>
+            </WideTable>
           </section>
         );
       })}

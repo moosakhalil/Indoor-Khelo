@@ -135,3 +135,4 @@ button.pay-st::after { content: ""; position: absolute; inset: -5px -6px; }
 
 /* a list with a three-dots menu must let the menu hang over its edge */
 .dk-list:has(.menu) { overflow: visible; }
+.pay-people.wt { --gt-c1: 36px; }

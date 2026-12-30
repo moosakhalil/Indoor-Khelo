@@ -6,7 +6,6 @@ import { useState } from "react";
 import Ic from "@/components/B3Icons";
 import { Fold } from "@/components/Dk";
 import ManageMember from "@/components/ManageMember";
-import { shortName } from "@/components/padInfo";
 import Shirt from "@/components/Shirt";
 import WideTable from "@/components/WideTable";
 import { COMMUNITY_MEMBER_CAP } from "@/lib/validation";
@@ -96,7 +95,7 @@ export default function MembersList({
           <button type="button" className="btn ghost" onClick={clearAll}>{searching ? "Clear search" : "Show everyone"}</button>
         </section>
       ) : (
-        <WideTable className="cm6-members">
+        <WideTable className="cm6-members" keep={2} bar={<><h2>Members</h2><small>{shown.length} shown</small></>}>
           <table aria-label="Members">
             <thead>
               <tr>
@@ -132,7 +131,7 @@ export default function MembersList({
                       ) : shirt}
                     </td>
                     <td>
-                      <Link href={player} className="cm6-link cm6-name" title={m.name} aria-label={`Open ${m.name}${me ? " (you)" : ""}`}>{shortName(m.name)}</Link>
+                      <Link href={player} className="cm6-link cm6-name" aria-label={`Open ${m.name}${me ? " (you)" : ""}`}><span className="gt-nm">{m.name}</span></Link>
                       {m.role === "admin" && <span className="cm6-admin">Admin</span>}
                       {m.player_number === null && <small className="cm6-under">Choosing a new number</small>}
                     </td>

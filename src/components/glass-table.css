@@ -1,0 +1,102 @@
+/* One glass look for every table (approved 2026-12-30): a slanted reflection on the title bar, a shine on the headings and
+   the top three, a bright rim. Headings and names stay in place inside the box while the figures swipe. Dark and light.
+   `.wt.gt.gt` is repeated on purpose: these rules must win over each table's older rules, whatever order the files load in. */
+:root {
+  --gt-rim: rgba(255, 255, 255, 0.2);
+  --gt-edge: rgba(255, 255, 255, 0.17);
+  --gt-shade: rgba(0, 0, 0, 0.55);
+  --gt-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.055) 49%, rgba(255, 255, 255, 0) 49.5%, rgba(255, 255, 255, 0.035));
+  --gt-cap: linear-gradient(118deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.055) 36%, transparent 36.3%), linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.015));
+  --gt-t1: rgba(245, 197, 66, 0.15);
+  --gt-t2: rgba(203, 211, 220, 0.11);
+  --gt-t3: rgba(224, 154, 100, 0.13);
+  --gt-tint: rgba(245, 197, 66, 0.08);
+  --gt-match: #b99bff;
+  --gt-month: #ffd66b;
+  --gt-series: #72dbcf;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --gt-rim: #fff; --gt-edge: #c6cdc0; --gt-shade: rgba(0, 0, 0, 0.18);
+    --gt-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.4) 49%, rgba(255, 255, 255, 0) 49.5%, rgba(255, 255, 255, 0.25));
+    --gt-cap: linear-gradient(118deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.55) 36%, transparent 36.3%), linear-gradient(180deg, #f1f4ee, #e2e7dd);
+    --gt-t1: rgba(245, 197, 66, 0.3); --gt-t2: rgba(120, 140, 165, 0.2); --gt-t3: rgba(224, 154, 100, 0.26); --gt-tint: rgba(245, 197, 66, 0.14);
+    --gt-match: #5a32b8; --gt-month: #855c00; --gt-series: #0a6f68;
+  }
+}
+:root[data-theme="light"] {
+  --gt-rim: #fff; --gt-edge: #c6cdc0; --gt-shade: rgba(0, 0, 0, 0.18);
+  --gt-gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.4) 49%, rgba(255, 255, 255, 0) 49.5%, rgba(255, 255, 255, 0.25));
+  --gt-cap: linear-gradient(118deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.55) 36%, transparent 36.3%), linear-gradient(180deg, #f1f4ee, #e2e7dd);
+  --gt-t1: rgba(245, 197, 66, 0.3); --gt-t2: rgba(120, 140, 165, 0.2); --gt-t3: rgba(224, 154, 100, 0.26); --gt-tint: rgba(245, 197, 66, 0.14);
+  --gt-match: #5a32b8; --gt-month: #855c00; --gt-series: #0a6f68;
+}
+
+/* ---------- the box ---------- */
+.wt.gt { min-width: 0; overflow: hidden; border: 1px solid var(--gt-edge); border-radius: var(--radius); background: var(--card); box-shadow: inset 0 1px 0 var(--gt-rim); }
+.gt-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 8px 12px; background: var(--gt-cap); border-bottom: 1px solid var(--gt-edge); box-shadow: inset 0 1px 0 var(--gt-rim); }
+.gt-bar > :only-child { flex: 1; min-width: 0; }
+.wt.gt.gt .gt-bar > *, .r6-fig.gt-framed .gt-bar > * { margin: 0; padding: 0; }
+.wt.gt.gt .gt-bar h2, .r6-fig.gt-framed .gt-bar h2, .wt.gt.gt .gt-bar b.gt-title { margin: 0; padding: 0; font-size: 1rem; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--white); line-height: 1.2; }
+.gt-bar small { color: var(--mute); font-size: 0.78rem; font-weight: 600; text-align: right; }
+.gt-body { position: relative; }
+.wt.gt.gt .wt-box { max-height: min(28rem, 70vh); overflow: auto; overscroll-behavior-x: contain; scrollbar-width: none; border: 0; border-radius: 0; background: var(--card); }
+.wt.gt.gt .wt-box::-webkit-scrollbar { display: none; }
+.wt.gt.gt .wt-box table { margin: 0; border-collapse: separate; border-spacing: 0; }
+.wt.gt .wt-fade { z-index: 3; }
+.wt.gt .wt-go { z-index: 6; }
+.gt-foot { margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--mute); font-size: 0.8rem; }
+
+/* ---------- headings stay at the top ---------- */
+.wt.gt.gt .wt-box table thead tr > * { position: sticky; top: 0; z-index: 4; background: var(--gt-gloss), var(--card2); border-top: 0; border-bottom: 1px solid var(--gt-edge); box-shadow: inset 0 1px 0 var(--gt-rim); font-weight: 800; }
+.wt.gt.gt .wt-box table thead tr > [aria-sort] { box-shadow: inset 0 1px 0 var(--gt-rim), inset 0 -2px 0 var(--gold); }
+
+/* ---------- the first column, or the first two, stay at the left ---------- */
+.wt.gt.gt.gt-keep1 .wt-box table tr > :first-child { position: sticky; left: 0; z-index: 2; text-align: left; border-right: 1px solid var(--line); }
+.wt.gt.gt.gt-keep2 .wt-box table tr > :first-child { position: sticky; left: 0; z-index: 2; width: var(--gt-c1, 30px); min-width: var(--gt-c1, 30px); max-width: var(--gt-c1, 30px); padding-left: 7px; padding-right: 3px; text-align: left; border-right: 0; }
+.wt.gt.gt.gt-keep2 .wt-box table tr > :nth-child(2) { position: sticky; left: var(--gt-c1, 30px); z-index: 2; text-align: left; border-right: 1px solid var(--line); }
+.wt.gt.gt.gt-keep1 .wt-box table thead tr > :first-child, .wt.gt.gt.gt-keep2 .wt-box table thead tr > :nth-child(-n+2) { z-index: 5; }
+.wt.gt.gt.gt-keep1.moved .wt-box table tbody tr > :first-child, .wt.gt.gt.gt-keep2.moved .wt-box table tbody tr > :nth-child(2) { box-shadow: 9px 0 9px -8px var(--gt-shade); }
+
+/* ---------- rows: solid behind the fixed columns, so nothing shows through ---------- */
+.wt.gt.gt .wt-box table tbody tr.me > * { background: var(--me); }
+.wt.gt.gt .wt-box table tbody tr.dim > * { opacity: 1; color: var(--mute); }
+.wt.gt.gt .wt-box table tbody tr.r1 > * { background: var(--gt-gloss), linear-gradient(var(--gt-t1), var(--gt-t1)), var(--card); box-shadow: inset 0 1px 0 var(--gt-rim); }
+.wt.gt.gt .wt-box table tbody tr.r2 > * { background: var(--gt-gloss), linear-gradient(var(--gt-t2), var(--gt-t2)), var(--card); box-shadow: inset 0 1px 0 var(--gt-rim); }
+.wt.gt.gt .wt-box table tbody tr.r3 > * { background: var(--gt-gloss), linear-gradient(var(--gt-t3), var(--gt-t3)), var(--card); box-shadow: inset 0 1px 0 var(--gt-rim); }
+.wt.gt.gt .wt-box table tbody tr.me:is(.r1, .r2, .r3) > * { background: var(--gt-gloss), var(--me); }
+.wt.gt.gt .wt-box table tbody tr.r1 > :first-child { box-shadow: inset 3px 0 0 #f5c542, inset 0 1px 0 var(--gt-rim); }
+.wt.gt.gt .wt-box table tbody tr.r2 > :first-child { box-shadow: inset 3px 0 0 #b9c4d0, inset 0 1px 0 var(--gt-rim); }
+.wt.gt.gt .wt-box table tbody tr.r3 > :first-child { box-shadow: inset 3px 0 0 #d98c52, inset 0 1px 0 var(--gt-rim); }
+/* the figure the table is ranked by */
+.wt.gt.gt .wt-box table td.st-main { color: var(--gold-text); font-size: 1.08rem; font-weight: 800; }
+.wt.gt.gt .wt-box table tbody tr:not(.r1, .r2, .r3, .me) > td.st-main { background: linear-gradient(var(--gt-tint), var(--gt-tint)), var(--card); }
+
+/* ---------- full names, on two lines when long ---------- */
+.gt-nm { display: inline-block; width: max-content; max-width: 8.5rem; white-space: normal; overflow-wrap: break-word; text-align: left; line-height: 1.2; vertical-align: middle; }
+.wt.gt.gt .wt-box .gt-nm .st-name, .wt.gt.gt .wt-box .gt-nm a { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
+.wt.gt.gt .wt-box .hm-table tr > :nth-child(2), .wt.gt.gt .wt-box .mo-table tr > :nth-child(2) { max-width: none; overflow: visible; white-space: normal; }
+
+/* ---------- the small figure tables and the comparison: the same finish, nothing to swipe ---------- */
+.r6-fig, .r6-cmp { border-color: var(--gt-edge); box-shadow: inset 0 1px 0 var(--gt-rim); }
+.r6-fig thead th, .r6-cmp .ld-cmp thead:not(.r6-quiet) th { background: var(--gt-gloss), var(--card2); box-shadow: inset 0 1px 0 var(--gt-rim); border-bottom-color: var(--gt-edge); }
+.r6-cmp .ld-cmp thead th .ld-score-name, .r6-cmp .ld-cmp thead th > span { overflow-wrap: break-word; line-height: 1.2; }
+
+/* ---------- awards as the trophy cabinet's trophies ---------- */
+.gt-awards { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; }
+.gt-aw { display: inline-flex; align-items: center; gap: 1px; vertical-align: middle; white-space: nowrap; }
+.gt-aw svg { display: block; flex: 0 0 auto; width: 15px; height: 19px; }
+.gt-aw b { font-family: var(--font-num); font-size: 0.8rem; font-weight: 700; }
+.gt-aw.match { color: var(--gt-match); } .gt-aw.month { color: var(--gt-month); } .gt-aw.series { color: var(--gt-series); }
+.gt-key { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.gt-key > span { display: inline-flex; align-items: center; gap: 4px; }
+.gt-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.ld-tbl.ld-src thead th { background: var(--gt-gloss), var(--card2); box-shadow: inset 0 1px 0 var(--gt-rim); }
+/* the scorer's sheet and the live page */
+.sc-box { margin-top: 8px; }
+.wt.gt.gt .wt-box table.sc td.muted { min-width: 4.5rem; white-space: normal; }
+.wt.gt.gt .wt-box table.sc .gt-nm { max-width: 6.5rem; }
+.lv-box { margin: 8px 0; }
+.wt.gt.gt .wt-box table.lv-t td:first-child { min-width: 9rem; max-width: 11rem; padding-left: 8px; white-space: normal; }
+.wt.gt.gt .wt-box table.lv-t th:first-child { padding-left: 8px; }
+.wt.gt .wt-box abbr { text-decoration: none; }

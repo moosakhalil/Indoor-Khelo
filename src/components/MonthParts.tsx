@@ -2,6 +2,7 @@
 import Link from "next/link";
 import PlayerCard from "@/components/PlayerCard";
 import Shirt from "@/components/Shirt";
+import WideTable from "@/components/WideTable";
 import type { CardData } from "@/lib/cardPicture";
 import { monthLabel, myStanding, type MonthEntry, type MonthTable } from "@/lib/monthAward";
 import "./month.css";
@@ -104,21 +105,21 @@ export function MonthPageView({ communityId, tables, selected, nowKey, meId, mem
         );
       })}
 
-      <div className="mo-box">
+      <WideTable className="mo-box" keep={2} bar={<><h2>Top five</h2><small>{label}</small></>}>
         <table className="mo-table" aria-label={`Top five, ${label}`}>
           <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col"><abbr title="Matches">M</abbr></th><th scope="col"><abbr title="Points">Pts</abbr></th></tr></thead>
           <tbody>
             {selected.entries.slice(0, 5).map((e) => (
               <tr key={e.userId} className={e.userId === meId ? "me" : undefined}>
                 <td>{e.rank}</td>
-                <td><span className="mo-who"><Shirt number={e.number} size="small" /><span>{name(e)}</span></span></td>
+                <td><span className="mo-who"><Shirt number={e.number} size="small" /><span className="gt-nm">{name(e)}</span></span></td>
                 <td>{e.matches}</td>
                 <td><b>{e.points}</b></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
 
       {earlier.length > 0 && (
         <section aria-label="Earlier winners">

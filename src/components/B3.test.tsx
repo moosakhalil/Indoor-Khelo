@@ -61,7 +61,7 @@ describe("Members list", () => {
     expect(screen.getAllByText("Admin")).toHaveLength(2);
     const mine = screen.getByLabelText("Open Ali Raza (you)");
     expect(mine.getAttribute("href")).toBe("/c/c1/players/me");
-    expect(mine.textContent).toBe("Ali R.");
+    expect(mine.textContent).toBe("Ali Raza"); // tables show full names
     expect(mine.closest("tr")!.className).toBe("me"); // my row is highlighted; the link's name says "(you)"
     expect(screen.getByLabelText("Open Bilal Ahmed").closest("tr")!.textContent).toContain("Bowler");
     expect(container.querySelector(".mb-avatar, .avatar")).toBeNull(); // the shirt rule: no initials avatar
@@ -186,7 +186,7 @@ describe("Members list", () => {
     expect(screen.getByText("Sort: Name")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Sort members" })).getByRole("button", { name: "Number" }));
     expect(screen.getByText("Sort: Number")).toBeTruthy();
-    const names = Array.from(container.querySelectorAll("tbody .cm6-name")).map((a) => a.getAttribute("title"));
+    const names = Array.from(container.querySelectorAll("tbody .cm6-name")).map((a) => a.textContent);
     expect(names[0]).toBe("Imran Javed"); // number 5
     expect(names[names.length - 1]).toBe("Arsalan Mir");
   });

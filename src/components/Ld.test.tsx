@@ -118,14 +118,16 @@ describe("standings table", () => {
     expect(screen.getByRole("link", { name: "Rank by Strike rate" }).getAttribute("href")).toBe("/c/c1/leaderboard?stat=bat_sr&team=t1");
     expect(screen.getByRole("link", { name: /Tap to turn the order round/ }).getAttribute("href")).toBe("/c/c1/leaderboard?stat=runs&flip=1&team=t1");
   });
-  it("names link to player pages, your row is marked, roles and award tags show", () => {
+  it("names link to player pages, your row is marked, roles and award trophies show", () => {
     const { container } = draw("runs");
     expect(screen.getByRole("link", { name: "Ana" }).getAttribute("href")).toBe("/c/c1/players/a");
     const mine = container.querySelector("tr.me")!;
     expect(mine.textContent).toContain("you");
     expect(mine.textContent).toContain("Batter");
-    expect(mine.textContent).toContain("★ PoM ×2");
-    expect(mine.textContent).toContain("PoS");
+    expect(mine.querySelector(".gt-aw.match")!.getAttribute("title")).toBe("Player of the Match 2 times");
+    expect(mine.querySelector(".gt-aw.match b")!.textContent).toBe("2");
+    expect(mine.querySelector(".gt-aw.series")).toBeTruthy();
+    expect(mine.querySelector(".gt-aw.series b")).toBeNull(); // no number when won once
   });
   it("gold, silver, bronze for the top three only", () => {
     const { container } = draw("runs");

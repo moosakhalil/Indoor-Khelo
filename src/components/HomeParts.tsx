@@ -14,7 +14,7 @@ import "./home.css";
 import "./standings.css";
 import "./r6.css";
 import { PomName } from "@/components/Awards";
-import { ShortLink, shortNames } from "@/components/R6Names";
+import WideTable from "@/components/WideTable";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -251,18 +251,16 @@ export function NumbersCard({ id, mine }: { id: string; mine: MyNumbers }) {
 /* ---------- top scorers as a plain table, your row highlighted ---------- */
 export function TopScorers({ id, rows, meId }: { id: string; rows: TopScorer[]; meId: string }) {
   if (rows.length === 0) return null;
-  const short = shortNames(rows.map((r) => r.name));
   return (
     <section className="hm-top" aria-label="Top scorers">
-      <div className="hm-sec"><h2>Top scorers</h2><Link href={`/c/${id}/leaderboard`}>All stats</Link></div>
-      <div className="hm-tablebox">
+      <WideTable className="hm-tablebox" keep={2} bar={<div className="hm-sec"><h2>Top scorers</h2><Link href={`/c/${id}/leaderboard`}>All stats</Link></div>}>
         <table className="hm-table">
           <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Strike rate">SR</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th></tr></thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.userId} className={r.userId === meId ? "me" : undefined}>
                 <td>{i + 1}</td>
-                <td><span className="hm-who"><Shirt number={r.number} size="small" /><span><ShortLink href={`/c/${id}/players/${r.userId}`} name={r.name} short={short(r.name)} />{r.userId === meId && <i> you</i>}</span></span></td>
+                <td><span className="hm-who"><Shirt number={r.number} size="small" /><span className="gt-nm"><Link href={`/c/${id}/players/${r.userId}`} className="pl">{r.name}</Link>{r.userId === meId && <i> you</i>}</span></span></td>
                 <td><b>{r.runs}</b></td>
                 <td>{r.strikeRate === null ? "–" : r.strikeRate.toFixed(1)}</td>
                 <td>{r.wickets}</td>
@@ -270,7 +268,7 @@ export function TopScorers({ id, rows, meId }: { id: string; rows: TopScorer[]; 
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
     </section>
   );
 }

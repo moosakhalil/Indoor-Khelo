@@ -95,9 +95,9 @@ describe("summary, scorecard, stats", () => {
     expect(html).toContain("Nobody picks the winner");
     expect(html).toContain("class=\"shirt");                  // gold shirts for players
     expect(html).toContain("Player of the Match · ");        // one-row card: the team in words
-    expect(html).not.toContain("rp-who-team");                // small tables: shirt and short name, no team line
-    expect(html).toContain("aria-label=\"Alpha One\"");        // the short name is still read out in full
-    expect(html).toContain(">Alpha O.<");
+    expect(html).not.toContain("rp-who-team");                // small tables: shirt and full name, no team line
+    expect(html).toContain(">Alpha One<");                     // tables show full names
+    expect(html).not.toContain(">Alpha O.<");
     expect(html).toContain("Dot balls");
     expect(html).toContain("Created by");
     expect(html).not.toContain(won.result!.text);             // the result is in the header, not repeated

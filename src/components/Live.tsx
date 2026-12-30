@@ -4,6 +4,7 @@ import {
   bowlerAllowance, currentInnings, dismissalText, economy, effectiveTarget, oversText, requiredRate, runRate, strikeRate, totalExtras,
 } from "@/lib/engine/engine";
 import type { InningsState, MatchState } from "@/lib/engine/types";
+import WideTable from "@/components/WideTable";
 
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
@@ -119,18 +120,20 @@ export function Scorecard({ m }: { m: MatchState }) {
         return (
           <section key={inn.index} className="card">
             <div className="row space"><b>{name}</b><b>{inn.runs}/{inn.wickets} <small className="muted">({oversText(inn.legalBalls, bpo)} ov)</small></b></div>
+            <WideTable className="sc-box" keep={1}>
             <table className="sc" aria-label={`${name} batting`}>
               <thead><tr><th>Batter</th><th></th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
               <tbody>
                 {batted.map((b) => (
                   <tr key={b.id}>
-                    <td><b>{nameOf(m, b.id)}</b>{m.players[b.id]?.kind === "guest" && <small className="muted"> (guest)</small>}</td>
+                    <td><span className="gt-nm"><b>{nameOf(m, b.id)}</b>{m.players[b.id]?.kind === "guest" && <small className="muted"> (guest)</small>}</span></td>
                     <td className="muted">{dismissalText(m, b)}</td>
                     <td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{f1(strikeRate(b))}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </WideTable>
             {dnb.length > 0 && <p className="muted small" style={{ margin: "6px 0" }}>Did not bat: {dnb.map((p) => p.name).join(", ")}</p>}
             <p className="small" style={{ margin: "6px 0" }}>
               <b>Extras {totalExtras(inn)}</b> <span className="muted">(wides {inn.extras.wide}, no balls {inn.extras.noball}, byes {inn.extras.bye}, leg-byes {inn.extras.legbye}{inn.extras.penalty ? `, penalty ${inn.extras.penalty}` : ""})</span>
@@ -140,17 +143,19 @@ export function Scorecard({ m }: { m: MatchState }) {
                 <b style={{ color: "var(--white)" }}>Fall of wickets:</b> {inn.fow.map((w) => `${w.n}-${w.runs} (${nameOf(m, w.player)}, ${w.over} ov)`).join(", ")}
               </p>
             )}
+            <WideTable className="sc-box" keep={1}>
             <table className="sc" aria-label={`${name} bowling`}>
               <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
               <tbody>
                 {bowlers.map((b) => (
                   <tr key={b.id}>
-                    <td><b>{nameOf(m, b.id)}</b>{m.players[b.id]?.kind === "guest" && <small className="muted"> (guest)</small>}</td>
+                    <td><span className="gt-nm"><b>{nameOf(m, b.id)}</b>{m.players[b.id]?.kind === "guest" && <small className="muted"> (guest)</small>}</span></td>
                     <td>{oversText(b.legalBalls, bpo)}</td><td>{b.maidens}</td><td>{b.runs}</td><td>{b.wickets}</td><td>{f1(economy(b, bpo))}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </WideTable>
           </section>
         );
       })}
